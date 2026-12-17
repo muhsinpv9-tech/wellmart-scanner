@@ -1,1 +1,1 @@
-# kmart-scanner
+# Wellmart-scanner
