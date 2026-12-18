@@ -740,8 +740,12 @@ function listItemCost(it){
 // Cost including 5% VAT
 function listItemCostInc(it){ return listItemCost(it) * 1.05; }
 function listTextLines(){
-  return exportOrder().map(it =>
-    `${(it.name||'').toUpperCase()} (${listItemCostInc(it).toFixed(2)}) - ${it.qty}`);
+  return exportOrder().map(it => {
+    const p = PRODUCTS.find(x=>x.barcode===it.barcode);
+    const cf = parseFloat(it.cf || (p ? p.cf : 0)) || 0;
+    const qtyTxt = cf > 1 ? `${it.qty} (1x${cf})` : `${it.qty} pc`;
+    return `${(it.name||'').toUpperCase()} (${listItemCostInc(it).toFixed(2)}) - ${qtyTxt}`;
+  });
 }
 async function copyListText(){
   if(!LIST.length){ alert('List empty aanu'); return; }
