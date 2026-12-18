@@ -724,6 +724,76 @@ function exportExcel(){
   XLSX.writeFile(wb, 'wellmart-list-' + new Date().toISOString().slice(0,10) + '.xlsx');
 }
 
+function openExport(){
+  if(!LIST.length){ alert('List empty aanu'); return; }
+  const m = document.getElementById('exportModal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+function closeExport(){
+  const m = document.getElementById('exportModal');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+function listItemCost(it){
+  const p = PRODUCTS.find(x=>x.barcode===it.barcode);
+  return Number(it.cost || (p ? p.cost : 0)) || 0;
+}
+function exportText(){
+  if(!LIST.length){ alert('List empty aanu'); return; }
+  const lines = exportOrder().map(it =>
+    `${(it.name||'').toUpperCase()} (${listItemCost(it).toFixed(2)}) - ${it.qty}`);
+  const blob = new Blob([lines.join('\n') + '\n'], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'wellmart-list-' + new Date().toISOString().slice(0,10) + '.txt';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+function exportPDF(){
+  if(!LIST.length){ alert('List empty aanu'); return; }
+  if(!window.jspdf){ alert('PDF library load aayilla. Internet check cheyyu.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const rows = exportOrder();
+  let grand = 0;
+  const body = rows.map((it,i)=>{
+    const cost = listItemCost(it);
+    const amount = cost * it.qty;
+    grand += amount;
+    const p = PRODUCTS.find(x=>x.barcode===it.barcode);
+    return [i+1, String(it.barcode), (it.name||'').toUpperCase(),
+      it.cf || (p ? p.cf : ''), it.qty, cost.toFixed(2),
+      Number(it.mrp||0).toFixed(2), amount.toFixed(2)];
+  });
+  const header = ()=>{
+    doc.setFillColor(5,150,105); doc.rect(0,0,210,24,'F');
+    doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(20);
+    doc.text('WELLMART', 14, 15);
+    doc.setFont('helvetica','normal'); doc.setFontSize(11);
+    doc.text('Supermarket - Item List', 14, 21);
+    const d = new Date().toLocaleDateString('en-GB');
+    doc.text(d, 196 - doc.getTextWidth(d), 15);
+    doc.text(rows.length + ' items', 196 - doc.getTextWidth(rows.length + ' items'), 21);
+  };
+  doc.autoTable({
+    startY: 30,
+    head: [['#','Barcode','Item Name','CF','Qty','Cost','MRP','Amount']],
+    body,
+    theme: 'grid',
+    styles: {fontSize: 9, cellPadding: 2},
+    headStyles: {fillColor: [15,23,42], textColor: 255, fontStyle: 'bold'},
+    columnStyles: {0:{cellWidth:10},1:{cellWidth:32},3:{cellWidth:12,halign:'center'},
+      4:{cellWidth:14,halign:'center'},5:{cellWidth:20,halign:'right'},
+      6:{cellWidth:20,halign:'right'},7:{cellWidth:24,halign:'right'}},
+    didDrawPage: header
+  });
+  let y = doc.lastAutoTable.finalY + 10;
+  if(y > 280){ doc.addPage(); header(); y = 36; }
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(15,23,42);
+  const totalTxt = 'Grand Total (Cost): AED ' + grand.toFixed(2);
+  doc.text(totalTxt, 196 - doc.getTextWidth(totalTxt), y);
+  doc.save('wellmart-list-' + new Date().toISOString().slice(0,10) + '.pdf');
+}
+
 window.handleSearch=handleSearch;
 window.searchEnter=searchEnter;
 window.handlePaste=handlePaste;

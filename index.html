@@ -10,6 +10,8 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
@@ -84,7 +86,7 @@
       <span class="text-slate-400 text-sm">Total (MRP)</span>
       <b id="totalAmount" class="text-white">Total: AED 0.00</b>
     </div>
-    <button onclick="exportExcel()" class="w-full mt-4 bg-emerald-600 text-white py-3.5 rounded-2xl font-bold text-[15px]">⬇ Download XLSX</button>
+    <button onclick="openExport()" class="w-full mt-4 bg-emerald-600 text-white py-3.5 rounded-2xl font-bold text-[15px]">⬆ EXPORT</button>
     <button onclick="clearList()" class="w-full mt-2 bg-transparent border border-red-500/50 text-red-400 py-3 rounded-2xl font-bold text-sm">Clear List</button>
   </div>
 
@@ -143,6 +145,19 @@
   </div>
 </div>
 
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
+
+<!-- EXPORT MODAL -->
+<div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
+  <div class="w-full max-w-sm bg-slate-800 rounded-3xl p-5 border border-slate-700">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-white font-black text-lg">EXPORT</h3>
+      <button onclick="closeExport()" class="w-9 h-9 rounded-full bg-slate-700 text-white">✕</button>
+    </div>
+    <button onclick="closeExport();exportExcel()" class="w-full mb-2.5 bg-emerald-600 text-white py-3.5 rounded-2xl font-bold">📊 EXCEL</button>
+    <button onclick="closeExport();exportPDF()" class="w-full mb-2.5 bg-red-600 text-white py-3.5 rounded-2xl font-bold">📄 PDF</button>
+    <button onclick="closeExport();exportText()" class="w-full bg-slate-700 text-white py-3.5 rounded-2xl font-bold">📝 TEXT</button>
+  </div>
+</div>
 </body>
 </html>
