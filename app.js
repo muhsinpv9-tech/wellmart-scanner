@@ -321,7 +321,9 @@ function openGroupPopup(p){
   document.getElementById('popup-rows').innerHTML = `
     <tr><td class="px-3 py-2">${p.cf||'-'}</td><td class="px-3 py-2 font-mono">${p.barcode}</td><td class="px-3 py-2 text-right">${p.cost.toFixed(2)}</td><td class="px-3 py-2 text-right">${p.mrp.toFixed(2)}</td><td class="px-3 py-2 text-right">${p.stock}</td></tr>`;
   const addBtn=document.getElementById('popup-add-btn');
-  if(addBtn){ addBtn.textContent = '➕ Add to List'; addBtn.onclick = ()=> addFromPopup(p.barcode); }
+  if(addBtn){ addBtn.textContent = '➕ Add to List'; addBtn.classList.remove('hidden'); addBtn.onclick = ()=> addFromPopup(p.barcode); }
+  const qc=document.getElementById('popup-qty-controls');
+  if(qc){ qc.classList.add('hidden'); qc.classList.remove('flex'); }
   const share=document.getElementById('share-btn');
   if(share){
     share.onclick = ()=>{
@@ -529,7 +531,23 @@ function viewListItem(barcode){
       group: it.isManual ? 'MANUAL ADDED' : '', stock: it.stock, cf: it.cf, isManual: it.isManual };
   openGroupPopup(p);
   const addBtn=document.getElementById('popup-add-btn');
-  if(addBtn) addBtn.textContent = '➕ Add One More';
+  if(addBtn) addBtn.classList.add('hidden');
+  const qc=document.getElementById('popup-qty-controls');
+  if(qc){ qc.classList.remove('hidden'); qc.classList.add('flex'); }
+  const qtyEl=document.getElementById('popup-qty');
+  if(qtyEl) qtyEl.textContent = it.qty;
+  const minus=document.getElementById('popup-minus-btn');
+  const plus=document.getElementById('popup-plus-btn');
+  if(minus) minus.onclick = ()=> popupChangeQty(barcode, -1);
+  if(plus) plus.onclick = ()=> popupChangeQty(barcode, 1);
+}
+
+function popupChangeQty(barcode, delta){
+  changeQty(barcode, delta);
+  const it = LIST.find(x=>x.barcode===barcode);
+  if(!it){ closeItemModal(); showToast('Removed from list'); return; }
+  const qtyEl=document.getElementById('popup-qty');
+  if(qtyEl) qtyEl.textContent = it.qty;
 }
 
 function renderList(){
@@ -653,6 +671,7 @@ document.addEventListener('keydown', (e)=>{
 setMode(MODE);
 window.setListView=setListView;
 window.viewListItem=viewListItem;
+window.popupChangeQty=popupChangeQty;
 setListView(LIST_VIEW);
 
 loadProducts();
