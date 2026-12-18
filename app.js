@@ -739,10 +739,28 @@ function listItemCost(it){
 }
 // Cost including 5% VAT
 function listItemCostInc(it){ return listItemCost(it) * 1.05; }
+function listTextLines(){
+  return exportOrder().map(it =>
+    `${(it.name||'').toUpperCase()} (${listItemCostInc(it).toFixed(2)}) - ${it.qty}`);
+}
+async function copyListText(){
+  if(!LIST.length){ alert('List empty aanu'); return; }
+  const text = listTextLines().join('\n');
+  try{
+    await navigator.clipboard.writeText(text);
+    showToast('Copied! WhatsApp-il paste cheyyam');
+  }catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); showToast('Copied! WhatsApp-il paste cheyyam'); }
+    catch(err){ alert('Copy cheyyan pattiyilla'); }
+    ta.remove();
+  }
+}
 function exportText(){
   if(!LIST.length){ alert('List empty aanu'); return; }
-  const lines = exportOrder().map(it =>
-    `${(it.name||'').toUpperCase()} (${listItemCostInc(it).toFixed(2)}) - ${it.qty}`);
+  const lines = listTextLines();
   const blob = new Blob([lines.join('\n') + '\n'], {type:'text/plain;charset=utf-8'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

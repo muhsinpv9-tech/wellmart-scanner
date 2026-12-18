@@ -145,7 +145,7 @@
   </div>
 </div>
 
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
@@ -156,7 +156,8 @@
     </div>
     <button onclick="closeExport();exportExcel()" class="w-full mb-2.5 bg-emerald-600 text-white py-3.5 rounded-2xl font-bold">📊 EXCEL</button>
     <button onclick="closeExport();exportPDF()" class="w-full mb-2.5 bg-red-600 text-white py-3.5 rounded-2xl font-bold">📄 PDF</button>
-    <button onclick="closeExport();exportText()" class="w-full bg-slate-700 text-white py-3.5 rounded-2xl font-bold">📝 TEXT</button>
+    <button onclick="closeExport();exportText()" class="w-full mb-2.5 bg-slate-700 text-white py-3.5 rounded-2xl font-bold">📝 TEXT</button>
+    <button onclick="closeExport();copyListText()" class="w-full bg-sky-600 text-white py-3.5 rounded-2xl font-bold">📋 COPY</button>
   </div>
 </div>
 </body>
