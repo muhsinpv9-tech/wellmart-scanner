@@ -14,6 +14,35 @@ const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tq
 
 let PRODUCTS = [];
 let LIST = JSON.parse(localStorage.getItem('wellmart_list') || '[]');
+let UNDO_STACK = [];
+let lastListState = JSON.stringify(LIST);
+function saveList(){
+  const cur = JSON.stringify(LIST);
+  if(cur !== lastListState){
+    UNDO_STACK.push(lastListState);
+    if(UNDO_STACK.length > 50) UNDO_STACK.shift();
+    lastListState = cur;
+  }
+  localStorage.setItem('wellmart_list', cur);
+  updateUndoBtn();
+}
+function updateUndoBtn(){
+  const b = document.getElementById('undoBtn');
+  if(!b) return;
+  const empty = UNDO_STACK.length === 0;
+  b.disabled = empty;
+  b.classList.toggle('opacity-40', empty);
+  b.classList.toggle('grayscale', empty);
+}
+function undoList(){
+  if(!UNDO_STACK.length) return;
+  const prev = UNDO_STACK.pop();
+  LIST = JSON.parse(prev);
+  lastListState = prev;
+  localStorage.setItem('wellmart_list', prev);
+  renderList();
+  updateUndoBtn();
+}
 let MANUAL_ITEMS = JSON.parse(localStorage.getItem('wellmart_manual') || '[]');
 let html5QrCode = null;
 let cameraOn = false;
@@ -546,7 +575,7 @@ function addManualItem(){
   const ex = LIST.find(x=>x.barcode===barcode);
   if(ex){ ex.qty += 1; ex.touched = Date.now(); }
   else LIST.push({ barcode, name, mrp, cost, stock: stock||'', cf: cf||'', qty:1, isManual:true, seq: nextSeq(), touched: Date.now() });
-  localStorage.setItem('wellmart_list', JSON.stringify(LIST));
+  saveList();
   renderList();
   ['m-barcode','m-name','m-mrp','m-cost','m-cf','m-stock'].forEach(id=>{ document.getElementById(id).value=''; });
   closeManualPopup();
@@ -563,7 +592,7 @@ function addToList(barcode){
   const ex = LIST.find(x=>x.barcode===barcode);
   if(ex){ ex.qty += 1; ex.touched = Date.now(); }
   else LIST.push({ barcode: p.barcode, name: (p.name||'').toUpperCase(), mrp: p.mrp, cost: p.cost, stock: p.stock, cf: p.cf, qty: 1, isManual: !!p.isManual, seq: nextSeq(), touched: Date.now() });
-  localStorage.setItem('wellmart_list', JSON.stringify(LIST));
+  saveList();
   renderList();
   showToast('Added: ' + p.name);
 }
@@ -595,29 +624,20 @@ function changeQty(barcode, delta){
   if(!it) return;
   it.qty += delta;
   if(it.qty<=0) LIST = LIST.filter(x=>x.barcode!==barcode);
-  localStorage.setItem('wellmart_list', JSON.stringify(LIST));
+  saveList();
   renderList();
 }
 
 function removeItem(barcode){
   LIST = LIST.filter(x=>x.barcode!==barcode);
-  localStorage.setItem('wellmart_list', JSON.stringify(LIST));
+  saveList();
   renderList();
 }
 
 function clearList(){
-  if(LIST.length) localStorage.setItem('wellmart_list_backup', JSON.stringify(LIST));
-  LIST = []; localStorage.setItem('wellmart_list', '[]'); renderList();
-  showToast('List cleared. UNDO amarthiyal thirike varum');
-}
-function undoClear(){
-  const backup = localStorage.getItem('wellmart_list_backup');
-  if(!backup || backup === '[]'){ showToast('Undo cheyyan onnumilla'); return; }
-  LIST = JSON.parse(backup);
-  localStorage.setItem('wellmart_list', backup);
-  localStorage.removeItem('wellmart_list_backup');
-  renderList();
-  showToast('List thirike vannu');
+  if(!LIST.length) return;
+  LIST = []; saveList(); renderList();
+  showToast('List cleared. Undo amarthiyal thirike varum');
 }
 
 function viewListItem(barcode){
@@ -691,6 +711,7 @@ function renderList(){
       </div></div>`;
   }).join('') || '';
   if(listCount) listCount.textContent = LIST.length + ' items';
+  updateUndoBtn();
   if(totalEl) totalEl.textContent = total.toFixed(2);
   const tc = document.getElementById('totalCost');
   if(tc) tc.textContent = totalCost.toFixed(2);
