@@ -344,18 +344,10 @@ function openGroupPopup(p){
 
 // Draw the item popup as an image card so Share sends text + image.
 function makeItemImage(p){
-  const W = 880, pad = 48;
-  const rows = [
-    ['Barcode', String(p.barcode||'-')],
-    ['Category', String(p.group||'-')],
-    ['MRP', 'AED ' + Number(p.mrp||0).toFixed(2)],
-    ['Cost', 'AED ' + Number(p.cost||0).toFixed(2)],
-    ['Stock', String(p.stock ?? '-')],
-    ['CF', String(p.cf || '-')]
-  ];
+  const W = 960, pad = 48;
   const canvas = document.createElement('canvas');
   const measure = canvas.getContext('2d');
-  measure.font = '700 44px system-ui, sans-serif';
+  measure.font = '800 46px system-ui, sans-serif';
   const words = String(p.name||'').toUpperCase().split(' ');
   const lines = []; let line = '';
   for(const w of words){
@@ -364,29 +356,41 @@ function makeItemImage(p){
     else line = test;
   }
   if(line) lines.push(line);
-  const H = 150 + lines.length*56 + 30 + rows.length*64 + 70;
+  const H = 120 + 56 + lines.length*58 + 52 + 36 + 170 + 48;
   canvas.width = W; canvas.height = H;
   const c = canvas.getContext('2d');
-  c.fillStyle = '#0f172a'; c.fillRect(0,0,W,H);
-  c.fillStyle = '#059669'; c.fillRect(0,0,W,110);
-  c.fillStyle = '#ffffff'; c.font = '900 46px system-ui, sans-serif';
-  c.fillText('WELLMART', pad, 72);
-  c.font = '400 28px system-ui, sans-serif'; c.fillStyle = '#a7f3d0';
-  c.fillText('Item Master', W - pad - c.measureText('Item Master').width, 70);
-  let y = 110 + 64;
-  c.fillStyle = '#ffffff'; c.font = '700 44px system-ui, sans-serif';
-  for(const l of lines){ c.fillText(l, pad, y); y += 56; }
-  y += 14;
-  for(const [label, value] of rows){
-    c.strokeStyle = '#334155'; c.beginPath(); c.moveTo(pad, y-38); c.lineTo(W-pad, y-38); c.stroke();
-    c.fillStyle = '#94a3b8'; c.font = '400 32px system-ui, sans-serif';
-    c.fillText(label, pad, y);
-    c.fillStyle = (label==='Cost' && Number(p.cost)>Number(p.mrp) && Number(p.mrp)>0) ||
-                  (label==='Stock' && parseFloat(p.stock) < 0) ? '#f87171' : '#ffffff';
-    c.font = '700 34px system-ui, sans-serif';
-    c.fillText(value, W - pad - c.measureText(value).width, y);
-    y += 64;
-  }
+  c.fillStyle = '#1e293b'; c.fillRect(0,0,W,H);
+  c.fillStyle = '#059669'; c.fillRect(0,0,W,120);
+  c.fillStyle = '#ffffff'; c.font = '900 52px system-ui, sans-serif';
+  c.fillText('WELLMART', pad, 80);
+  c.font = '400 30px system-ui, sans-serif'; c.fillStyle = '#a7f3d0';
+  const sub = 'Supermarket • Item Master';
+  c.fillText(sub, W - pad - c.measureText(sub).width, 78);
+  let y = 120 + 76;
+  c.fillStyle = '#ffffff'; c.font = '800 46px system-ui, sans-serif';
+  for(const l of lines){ c.fillText(l, pad, y); y += 58; }
+  y += 6;
+  c.fillStyle = '#94a3b8'; c.font = '400 32px system-ui, sans-serif';
+  const meta = [p.group, p.barcode, 'CF ' + (p.cf || '-')].filter(Boolean).join('  •  ');
+  c.fillText(meta, pad, y);
+  y += 40;
+  const gap = 20, bw = (W - pad*2 - gap*2) / 3, bh = 170;
+  const boxes = [
+    ['Cost', 'AED ' + Number(p.cost||0).toFixed(2), Number(p.cost)>Number(p.mrp) && Number(p.mrp)>0],
+    ['MRP', 'AED ' + Number(p.mrp||0).toFixed(2), Number(p.cost)>Number(p.mrp) && Number(p.mrp)>0],
+    ['Stock', String(p.stock ?? '-'), parseFloat(p.stock) < 0]
+  ];
+  boxes.forEach(([label, value, warn], i)=>{
+    const x = pad + i*(bw+gap);
+    c.fillStyle = '#334155';
+    c.beginPath(); c.roundRect(x, y, bw, bh, 28); c.fill();
+    c.textAlign = 'center';
+    c.fillStyle = '#94a3b8'; c.font = '400 34px system-ui, sans-serif';
+    c.fillText(label, x + bw/2, y + 62);
+    c.fillStyle = warn ? '#f87171' : '#ffffff'; c.font = '800 46px system-ui, sans-serif';
+    c.fillText(value, x + bw/2, y + 128);
+    c.textAlign = 'left';
+  });
   return new Promise(res => canvas.toBlob(res, 'image/png'));
 }
 
