@@ -82,10 +82,10 @@
     <h3 id="passwordTitle" class="text-white font-black text-lg mb-1">Password</h3>
     <p id="passwordHint" class="text-slate-400 text-xs mb-4"></p>
     <div id="setupFields" class="hidden space-y-2.5">
-      <input id="setupAdminPass" type="password" inputmode="numeric" placeholder="Admin password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-      <input id="setupStaffPass" type="password" inputmode="numeric" placeholder="Staff password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+      <input id="setupAdminPass" type="password" autocapitalize="off" autocomplete="off" placeholder="Admin password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+      <input id="setupStaffPass" type="password" autocapitalize="off" autocomplete="off" placeholder="Staff password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
     </div>
-    <input id="enterPass" type="password" inputmode="numeric" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+    <input id="enterPass" type="password" autocapitalize="off" autocomplete="off" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
     <div id="passwordError" class="hidden text-red-400 text-xs font-bold mt-2">Password thettaanu</div>
     <button onclick="submitPassword()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">OPEN</button>
     <button onclick="closePassword()" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Cancel</button>
@@ -246,7 +246,7 @@
   </div>
 </div>
 
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

@@ -912,8 +912,17 @@ function exportPDF(){
 
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
+let CURRENT_STAFF = '';
 const ADMIN_PASS_HASH = '322103b4740bf181d8bb5f69e1846ff16601b15131f2a7d6fac1ef1bc8955b43';
-const STAFF_PASS_HASH = '5eb07337c2d784c4bbd6214b2a9160e4a5843932ce324371585e4a517a317605';
+const STAFF_PASS_HASHES = {
+  '9cd03a6a2745a28d25e195330be91b91620451f351b929bef31da73936b04202':'Ashiq',
+  'edfb9eeb8a0a5f9db53ac0789efcec994b2cf1bab1ecfebd37fd457873345c6f':'Sruthi',
+  'b26dcaff5348482633234f4cda13e696cafb110ef3a9c826ffe8fb4c2ecfac86':'Vyshakh',
+  'e2a4e09b240be99a3eecd36623db2c1cdfef45a6a4a5c90029f2d45b9a369530':'Muhsin',
+  'd9505f1f7b173fbddd2c65dd68e8924757fda556c587af0ae721cef83ba7b9cf':'Simon',
+  '70173e131c32273532a94670729e9cb3fb1d4aac5bad880e72e6925d3f48831e':'Sidheek',
+  '0a860283bd5a052289ec9bfe066a793ba6dcfc00f44f4d4a13232685c05c6f27':'Ribu'
+};
 function showScreen(id){
   ['homeScreen','manageScreen','pettyScreen'].forEach(x=>{
     const el = document.getElementById(x);
@@ -922,18 +931,18 @@ function showScreen(id){
     else { el.classList.add('hidden'); el.classList.remove('flex'); }
   });
 }
-function backHome(){ CURRENT_ROLE = null; showScreen('homeScreen'); }
+function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; showScreen('homeScreen'); }
 function openSection(name){
   if(name === 'items'){ showScreen(null); focusSearch(); }
   else if(name === 'petty'){ showScreen('pettyScreen'); }
   else if(name === 'manage'){
-    CURRENT_ROLE = null; // shop phone: password every time
+    CURRENT_ROLE = null; CURRENT_STAFF=''; // shop phone: password every time
     openPassword();
   }
 }
 function enterManage(){
   const badge = document.getElementById('roleBadge');
-  if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : 'STAFF';
+  if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : ('STAFF • '+CURRENT_STAFF.toUpperCase());
   showScreen('manageScreen');
   startOrders();
 }
@@ -943,7 +952,7 @@ async function hashPass(text){
 }
 function openPassword(){
   document.getElementById('passwordTitle').textContent = 'Password';
-  document.getElementById('passwordHint').textContent = 'Admin / Staff password adikku';
+  document.getElementById('passwordHint').textContent = 'Admin password / ningalude staff password adikku';
   document.getElementById('setupFields').classList.add('hidden');
   document.getElementById('enterPass').classList.remove('hidden');
   document.getElementById('passwordError').classList.add('hidden');
@@ -957,9 +966,12 @@ function closePassword(){
 }
 async function submitPassword(){
   const err = document.getElementById('passwordError');
-  const entered = await hashPass(document.getElementById('enterPass').value.trim());
-  if(entered === ADMIN_PASS_HASH) CURRENT_ROLE = 'admin';
-  else if(entered === STAFF_PASS_HASH) CURRENT_ROLE = 'staff';
+  const entered = await hashPass(document.getElementById('enterPass').value.trim().toLowerCase());
+  if(entered === ADMIN_PASS_HASH){ CURRENT_ROLE = 'admin'; CURRENT_STAFF=''; }
+  else if(STAFF_PASS_HASHES[entered]){
+    CURRENT_ROLE = 'staff'; CURRENT_STAFF = STAFF_PASS_HASHES[entered];
+    if(CURRENT_STAFF==='Muhsin') CURRENT_STAFF = confirm('Muhsin aano? OK = Muhsin, Cancel = Muhammed') ? 'Muhsin' : 'Muhammed';
+  }
   else { err.textContent = 'Password thettaanu'; err.classList.remove('hidden'); return; }
   document.getElementById('enterPass').value = '';
   closePassword(); enterManage();
@@ -1053,10 +1065,10 @@ function renderOrders(){
   if(sum) sum.innerHTML=['pending','ordered'].map(k=>
     `<div class="bg-slate-800 border border-slate-700 rounded-2xl py-2"><div class="font-black text-lg">${counts[k]}</div><div class="text-[10px] tracking-widest text-slate-400">${statusLabel(k)}</div></div>`).join('');
   const q=(document.getElementById('orderSearch')?.value||'').toLowerCase();
-  const myName=(localStorage.getItem('wellmart_staff_name')||'').toLowerCase();
+  const myName=(CURRENT_STAFF||'').toLowerCase();
   let rows=ORDERS.filter(o=>o.status===ORDER_FILTER);
   if(ORDER_FILTER==='pending'&&MARKER_FILTER!=='all') rows=rows.filter(o=>(o.marker||'new')===MARKER_FILTER);
-  if(CURRENT_ROLE==='staff' && myName) rows=rows.filter(o=>(o.staff||'').toLowerCase()===myName);
+  if(CURRENT_ROLE==='staff') rows=rows.filter(o=>(o.staff||'').toLowerCase()===myName);
   if(q) rows=rows.filter(o=>[o.name,o.staff,o.section,o.supplier,o.barcode].join(' ').toLowerCase().includes(q));
   if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">Orders onnum illa</div>'; return; }
   box.innerHTML=rows.map(o=>{
