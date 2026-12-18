@@ -228,6 +228,40 @@ function cleanBarcode(s){
   return (s||'').toString().replace(/[^0-9]/g,'').trim();
 }
 
+// Search: EVERY typed word must match a word in the item name/group
+// (as a prefix, e.g. "DET BAT", "SOAP 165", "165 SOA" all find
+// "DETTOL BATH SOAP ORIGINAL 165GM"). More words = fewer results.
+function isSubseq(needle, hay){
+  let i = 0;
+  for(const c of hay){ if(c === needle[i]) i++; if(i === needle.length) return true; }
+  return i === needle.length;
+}
+
+function searchProducts(raw){
+  const norm = (t)=> (t||'').toLowerCase().replace(/[^a-z0-9]/g,' ').replace(/\s+/g,' ').trim();
+  const words = norm(raw).split(' ').filter(w=>w.length>0);
+  if(!words.length) return [];
+  const scored = [];
+  for(const p of PRODUCTS){
+    const hay = norm(p.name + ' ' + p.group).split(' ');
+    let score = 0, ok = true;
+    for(const w of words){
+      let best = 0;
+      for(const h of hay){
+        if(h === w) best = Math.max(best, 3);
+        else if(h.startsWith(w)) best = Math.max(best, 2);
+        else if(w.length >= 4 && h.includes(w)) best = Math.max(best, 1);
+        else if(w.length >= 3 && isSubseq(w, h)) best = Math.max(best, 1);
+      }
+      if(!best){ ok = false; break; }
+      score += best;
+    }
+    if(ok) scored.push({p, score});
+  }
+  scored.sort((a,b)=> b.score - a.score || a.p.name.localeCompare(b.p.name));
+  return scored.map(x=>x.p);
+}
+
 function searchEnter(e){
   if(e.key !== 'Enter') return;
   e.preventDefault();
@@ -240,13 +274,7 @@ function searchEnter(e){
     const exact = PRODUCTS.find(p=>cleanBarcode(p.barcode)===qClean);
     if(exact){ selectItem(exact.barcode); return; }
   }
-  const q = raw.toLowerCase();
-  const norm = (s)=> (s||'').toLowerCase().replace(/[^a-z0-9]/g,' ').replace(/\s+/g,' ').trim();
-  const words = norm(q).split(' ').filter(w=>w.length>0);
-  const filtered = PRODUCTS.filter(p=>{
-    const hayWords = norm(p.name + ' ' + p.group).split(' ');
-    return words.every(w => hayWords.some(hw => hw.startsWith(w) || hw.includes(w)));
-  });
+  const filtered = searchProducts(raw);
   if(filtered.length===1){ selectItem(filtered[0].barcode); return; }
   handleSearch();
   focusSearch();
@@ -264,23 +292,7 @@ function handleSearch(){
     const barcodeMatches = PRODUCTS.filter(p=> cleanBarcode(p.barcode).includes(qNum));
     if(barcodeMatches.length>0){ showList(barcodeMatches); return; }
   }
-  const q = raw.toLowerCase();
-  const norm = (s)=> (s||'').toLowerCase().replace(/[^a-z0-9]/g,' ').replace(/\s+/g,' ').trim();
-  const words = norm(q).split(' ').filter(w=>w.length>0);
-  let filtered = PRODUCTS.filter(p=>{
-    const hayWords = norm(p.name + ' ' + p.group).split(' ');
-    return words.every(w => hayWords.some(hw => hw.startsWith(w) || hw.includes(w)));
-  });
-  if(filtered.length===0){
-    filtered = PRODUCTS.filter(p=>{
-      const hayWords = norm(p.name + ' ' + p.group).split(' ');
-      return words.some(w => hayWords.some(hw => hw.startsWith(w)));
-    });
-  }
-  if(filtered.length===0 && qNum.length>=3){
-    const bm = PRODUCTS.filter(p=> cleanBarcode(p.barcode).includes(qNum));
-    if(bm.length>0){ showList(bm); return; }
-  }
+  const filtered = searchProducts(raw);
   if(filtered.length>=1) showList(filtered);
   else showNoResult();
 }
