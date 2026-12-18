@@ -970,7 +970,7 @@ async function submitPassword(){
   if(entered === ADMIN_PASS_HASH){ CURRENT_ROLE = 'admin'; CURRENT_STAFF=''; }
   else if(STAFF_PASS_HASHES[entered]){
     CURRENT_ROLE = 'staff'; CURRENT_STAFF = STAFF_PASS_HASHES[entered];
-    if(CURRENT_STAFF==='Muhsin') CURRENT_STAFF = confirm('Muhsin aano? OK = Muhsin, Cancel = Muhammed') ? 'Muhsin' : 'Muhammed';
+    if(CURRENT_STAFF==='Muhsin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
   }
   else { err.textContent = 'Password thettaanu'; err.classList.remove('hidden'); return; }
   document.getElementById('enterPass').value = '';
