@@ -1021,9 +1021,6 @@ function initFirebase(){
 function escHtml(t){ return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function startOrders(){
   if(!initFirebase()){ showToast('Firebase connect aayilla'); return; }
-  const nameEl=document.getElementById('staffName'), secEl=document.getElementById('staffSection');
-  if(nameEl) nameEl.value = localStorage.getItem('wellmart_staff_name')||'';
-  if(secEl) secEl.value = localStorage.getItem('wellmart_staff_section')||'';
   const tools=document.getElementById('adminTools');
   if(tools) tools.classList.toggle('hidden', CURRENT_ROLE!=='admin');
   if(ordersUnsub) ordersUnsub();
@@ -1095,8 +1092,8 @@ async function confirmPlaceOrder(){
   await saveListOnline(name,section);
 }
 async function saveListOnline(nameArg,sectionArg){
-  const name=(nameArg||document.getElementById('staffName').value||'').trim();
-  const section=(sectionArg||document.getElementById('staffSection').value||'').trim();
+  const name=(nameArg||'').trim();
+  const section=(sectionArg||'').trim();
   if(!name||!section){ showToast('Staff name-um section-um adikku'); return; }
   if(!LIST.length){ showToast('List empty aanu. ITEM VIEW-il items add cheyyu'); return; }
   localStorage.setItem('wellmart_staff_name',name);
