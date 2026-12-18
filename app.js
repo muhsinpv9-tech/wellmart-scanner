@@ -19,6 +19,29 @@ let html5QrCode = null;
 let cameraOn = false;
 let lastDotTime = 0;
 let MODE = localStorage.getItem('wellmart_mode') === 'view' ? 'view' : 'add';
+let LIST_VIEW = localStorage.getItem('wellmart_list_view') === 'detailed' ? 'detailed' : 'compact';
+
+function setListView(view){
+  LIST_VIEW = view === 'detailed' ? 'detailed' : 'compact';
+  localStorage.setItem('wellmart_list_view', LIST_VIEW);
+  const cb=document.getElementById('listview-compact-btn'), db=document.getElementById('listview-detailed-btn');
+  if(cb) cb.className = 'px-3 py-1.5 rounded-full ' + (LIST_VIEW==='compact' ? 'bg-emerald-600 text-white' : 'text-slate-300');
+  if(db) db.className = 'px-3 py-1.5 rounded-full ' + (LIST_VIEW==='detailed' ? 'bg-emerald-600 text-white' : 'text-slate-300');
+  renderList();
+}
+
+// Display order: last added/touched item on top. Excel keeps original add order.
+function displayOrder(){
+  return LIST.map((it,i)=>({it, i}))
+    .sort((a,b)=> ((b.it.touched ?? b.i) - (a.it.touched ?? a.i)))
+    .map(x=>x.it);
+}
+function exportOrder(){
+  return LIST.map((it,i)=>({it, i}))
+    .sort((a,b)=> ((a.it.seq ?? a.i) - (b.it.seq ?? b.i)))
+    .map(x=>x.it);
+}
+function nextSeq(){ return LIST.reduce((m,it)=>Math.max(m, it.seq||0), 0) + 1; }
 
 function setMode(mode){
   MODE = mode === 'view' ? 'view' : 'add';
@@ -433,8 +456,8 @@ function addManualItem(){
   if(!MANUAL_ITEMS.find(p=>p.barcode===barcode)) MANUAL_ITEMS.push(manual);
   localStorage.setItem('wellmart_manual', JSON.stringify(MANUAL_ITEMS));
   const ex = LIST.find(x=>x.barcode===barcode);
-  if(ex) ex.qty += 1;
-  else LIST.push({ barcode, name, mrp, cost, stock: stock||'', cf: cf||'', qty:1, isManual:true });
+  if(ex){ ex.qty += 1; ex.touched = Date.now(); }
+  else LIST.push({ barcode, name, mrp, cost, stock: stock||'', cf: cf||'', qty:1, isManual:true, seq: nextSeq(), touched: Date.now() });
   localStorage.setItem('wellmart_list', JSON.stringify(LIST));
   renderList();
   ['m-barcode','m-name','m-mrp','m-cost','m-cf','m-stock'].forEach(id=>{ document.getElementById(id).value=''; });
@@ -450,8 +473,8 @@ function addToList(barcode){
   const p = PRODUCTS.find(x=>x.barcode===barcode);
   if(!p) return;
   const ex = LIST.find(x=>x.barcode===barcode);
-  if(ex) ex.qty += 1;
-  else LIST.push({ barcode: p.barcode, name: (p.name||'').toUpperCase(), mrp: p.mrp, cost: p.cost, stock: p.stock, cf: p.cf, qty: 1, isManual: !!p.isManual });
+  if(ex){ ex.qty += 1; ex.touched = Date.now(); }
+  else LIST.push({ barcode: p.barcode, name: (p.name||'').toUpperCase(), mrp: p.mrp, cost: p.cost, stock: p.stock, cf: p.cf, qty: 1, isManual: !!p.isManual, seq: nextSeq(), touched: Date.now() });
   localStorage.setItem('wellmart_list', JSON.stringify(LIST));
   renderList();
   showToast('Added: ' + p.name);
@@ -504,7 +527,7 @@ function renderList(){
   const totalEl = document.getElementById('totalAmount');
   if(!listDiv) return;
   let total = 0;
-  listDiv.innerHTML = LIST.map(it=>{
+  listDiv.innerHTML = displayOrder().map(it=>{
     const amt = it.mrp*it.qty; total+=amt;
     const costNum = Number(it.cost||0);
     const stockNum = parseFloat(it.stock);
@@ -515,6 +538,19 @@ function renderList(){
     const costCls = isCostHigh ? 'text-red-400 font-black' : 'text-slate-400';
     const stockCls = isStockNeg ? 'text-red-400 font-black' : 'text-slate-400';
     const displayName = (it.name||'').toUpperCase();
+    if(LIST_VIEW==='compact'){
+      return `<div class="flex justify-between items-center py-1">
+      <div class="pr-2 min-w-0 flex-1">
+        <div class="text-white text-[13px] leading-tight truncate">${displayName}${it.isManual?' <span class="text-[10px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded-full font-black">ADDED</span>':''}</div>
+        <div class="text-[11px] leading-tight"><span class="${costCls}">Cost ${costNum.toFixed(2)}${isCostHigh?' ⚠':''}</span> <span class="${mrpCls}">| MRP ${it.mrp.toFixed(2)}</span> <span class="${stockCls}">| Stock ${it.stock||'-'}${isStockNeg?' ⚠':''}</span></div>
+      </div>
+      <div class="flex gap-1 items-center shrink-0">
+        <button onclick="changeQty('${it.barcode}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>
+        <b class="w-5 text-center text-sm">${it.qty}</b>
+        <button onclick="changeQty('${it.barcode}',1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">+</button>
+        <button onclick="removeItem('${it.barcode}')" class="w-6 h-7 text-red-500 font-bold text-sm">✕</button>
+      </div></div>`;
+    }
     return `<div class="flex justify-between items-center py-1.5">
       <div class="pr-2 min-w-0"><b class="${nameCls} text-sm leading-tight">${displayName}</b> ${it.isManual?'<span class="text-[10px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded-full font-black">ADDED</span>':''}<br>
       <small class="text-slate-400 font-mono text-[11px] leading-tight">${it.barcode}</small>
@@ -533,7 +569,8 @@ function renderList(){
 function exportExcel(){
   if(!LIST.length){ alert('List empty aanu'); return; }
   const data = [['Barcode','Item Name','Qty','MRP','Cost Price','Stock','CF','Type']];
-  LIST.forEach(it=>{
+  const rows = exportOrder();
+  rows.forEach(it=>{
     const p = PRODUCTS.find(x=>x.barcode===it.barcode);
     const stock = it.stock || (p ? p.stock : '');
     const cf = it.cf || (p ? p.cf : '');
@@ -546,7 +583,7 @@ function exportExcel(){
   for(let r=1; r<=range.e.r; r++){
     const cellRef = XLSX.utils.encode_cell({r:r, c:0});
     if(ws[cellRef]){ ws[cellRef].t = 's'; ws[cellRef].z = '@'; }
-    const it = LIST[r-1];
+    const it = rows[r-1];
     if(it && it.isManual){
       for(let c=0; c<=7; c++){
         const ref = XLSX.utils.encode_cell({r:r, c:c});
@@ -603,5 +640,7 @@ document.addEventListener('keydown', (e)=>{
   }
 });
 setMode(MODE);
+window.setListView=setListView;
+setListView(LIST_VIEW);
 
 loadProducts();
