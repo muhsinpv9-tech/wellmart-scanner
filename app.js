@@ -1012,7 +1012,7 @@ async function viewStaff(name){
 async function addStaff(){
   const name=(document.getElementById('newStaffName').value||'').trim();
   const pass=(document.getElementById('newStaffPass').value||'').trim();
-  if(!name){ showToast('Staff name adikku'); return; }
+  if(!name){ showToast('Username adikku'); return; }
   await loadStaffConfig();
   const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
   const isDefault=DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase());
