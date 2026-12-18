@@ -1,1 +1,1 @@
-# Wellmart-scanner
+# WELLMART - Item Master Scanner

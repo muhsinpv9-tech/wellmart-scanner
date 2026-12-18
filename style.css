@@ -1,4 +1,4 @@
-/* K MART - BASE + DARK MODE */
+/* WELLMART - BASE + DARK MODE */
 body { background: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
 .glass-card { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); }
 .header-gradient { background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%); }

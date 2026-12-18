@@ -1,11 +1,20 @@
-// WELLMART - Item Master | v17 - SAFE Dropdown Focus + CAPITAL + Barcode in List + Paste + Barcode Dropdown
+// WELLMART - Item Master | v18 - SAFE Dropdown Focus + CAPITAL + Barcode in List + Paste + Barcode Dropdown
 const SHEET_ID = "1ZavPmJyh07AYmTfFzi5JwfUzCsBnKAGjVOEhPMF8oxY";
 const GID = "0";
 const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${GID}`;
 
+// One-time migration of saved data from the previous app name
+['list','manual','cache_v2','cache_time'].forEach(k=>{
+  const oldKey='kmart_'+k, newKey='wellmart_'+k;
+  if(localStorage.getItem(newKey)===null && localStorage.getItem(oldKey)!==null){
+    localStorage.setItem(newKey, localStorage.getItem(oldKey));
+  }
+  localStorage.removeItem(oldKey);
+});
+
 let PRODUCTS = [];
-let LIST = JSON.parse(localStorage.getItem('kmart_list') || '[]');
-let MANUAL_ITEMS = JSON.parse(localStorage.getItem('kmart_manual') || '[]');
+let LIST = JSON.parse(localStorage.getItem('wellmart_list') || '[]');
+let MANUAL_ITEMS = JSON.parse(localStorage.getItem('wellmart_manual') || '[]');
 let html5QrCode = null;
 let cameraOn = false;
 let lastDotTime = 0;
@@ -70,8 +79,8 @@ function fastParse(text){
 async function loadProducts(){
   setStatus('Loading items...', 'bg-orange-500');
   renderList();
-  const cached = localStorage.getItem('kmart_cache_v2');
-  const cachedTime = localStorage.getItem('kmart_cache_time');
+  const cached = localStorage.getItem('wellmart_cache_v2');
+  const cachedTime = localStorage.getItem('wellmart_cache_time');
   const isFresh = cached && cachedTime && (Date.now() - Number(cachedTime) < 1000*60*60*6);
   if(isFresh){
     try{
@@ -93,8 +102,8 @@ async function fetchFreshInBackground(){
     MANUAL_ITEMS.forEach(m=>{ if(!PRODUCTS.find(p=>p.barcode===m.barcode)) PRODUCTS.push(m); });
     try{
       const onlySheet = PRODUCTS.filter(p=>!p.isManual);
-      localStorage.setItem('kmart_cache_v2', JSON.stringify(onlySheet));
-      localStorage.setItem('kmart_cache_time', String(Date.now()));
+      localStorage.setItem('wellmart_cache_v2', JSON.stringify(onlySheet));
+      localStorage.setItem('wellmart_cache_time', String(Date.now()));
     }catch(e){}
     setStatus(`${PRODUCTS.length} items loaded • Ready`, 'bg-emerald-500');
   }catch(e){
@@ -368,11 +377,11 @@ function addManualItem(){
   if(!PRODUCTS.find(p=>p.barcode===barcode)) PRODUCTS.push(manual);
   else { const idx = PRODUCTS.findIndex(p=>p.barcode===barcode); PRODUCTS[idx]=manual; }
   if(!MANUAL_ITEMS.find(p=>p.barcode===barcode)) MANUAL_ITEMS.push(manual);
-  localStorage.setItem('kmart_manual', JSON.stringify(MANUAL_ITEMS));
+  localStorage.setItem('wellmart_manual', JSON.stringify(MANUAL_ITEMS));
   const ex = LIST.find(x=>x.barcode===barcode);
   if(ex) ex.qty += 1;
   else LIST.push({ barcode, name, mrp, cost, stock: stock||'', cf: cf||'', qty:1, isManual:true });
-  localStorage.setItem('kmart_list', JSON.stringify(LIST));
+  localStorage.setItem('wellmart_list', JSON.stringify(LIST));
   renderList();
   ['m-barcode','m-name','m-mrp','m-cost','m-cf','m-stock'].forEach(id=>{ document.getElementById(id).value=''; });
   closeManualPopup();
@@ -389,7 +398,7 @@ function addToList(barcode){
   const ex = LIST.find(x=>x.barcode===barcode);
   if(ex) ex.qty += 1;
   else LIST.push({ barcode: p.barcode, name: (p.name||'').toUpperCase(), mrp: p.mrp, cost: p.cost, stock: p.stock, cf: p.cf, qty: 1, isManual: !!p.isManual });
-  localStorage.setItem('kmart_list', JSON.stringify(LIST));
+  localStorage.setItem('wellmart_list', JSON.stringify(LIST));
   renderList();
   showToast('Added: ' + p.name);
 }
@@ -421,18 +430,18 @@ function changeQty(barcode, delta){
   if(!it) return;
   it.qty += delta;
   if(it.qty<=0) LIST = LIST.filter(x=>x.barcode!==barcode);
-  localStorage.setItem('kmart_list', JSON.stringify(LIST));
+  localStorage.setItem('wellmart_list', JSON.stringify(LIST));
   renderList();
 }
 
 function removeItem(barcode){
   LIST = LIST.filter(x=>x.barcode!==barcode);
-  localStorage.setItem('kmart_list', JSON.stringify(LIST));
+  localStorage.setItem('wellmart_list', JSON.stringify(LIST));
   renderList();
 }
 
 function clearList(){
-  LIST = []; localStorage.setItem('kmart_list', '[]'); renderList();
+  LIST = []; localStorage.setItem('wellmart_list', '[]'); renderList();
 }
 
 function renderList(){
