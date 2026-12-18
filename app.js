@@ -182,8 +182,8 @@ function showList(items){
   c.classList.remove('hidden');
   // SAFE: onmousedown mathram - ontouchstart illa, scroll block aavilla
   list.innerHTML = items.slice(0,50).map(p=>`
-    <div onmousedown="event.preventDefault()" onclick="selectItem('${p.barcode}')" class="p-4 flex justify-between items-center cursor-pointer active:bg-emerald-900/30 bg-slate-800">
-      <div><div class="font-bold text-white">${p.name} ${p.isManual?'<span class="text-[10px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded-full ml-1">ADDED</span>':''}</div><div class="text-xs text-slate-400">${p.barcode} • ${p.group} • Stock: ${p.stock}</div></div>
+    <div onmousedown="event.preventDefault()" onclick="selectItem('${p.barcode}')" class="px-3 py-2 flex justify-between items-center cursor-pointer active:bg-emerald-900/30 bg-slate-800">
+      <div><div class="font-bold text-white text-sm leading-tight">${p.name} ${p.isManual?'<span class="text-[10px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded-full ml-1">ADDED</span>':''}</div><div class="text-xs text-slate-400">${p.barcode} • ${p.group} • Stock: ${p.stock}</div></div>
       <div class="text-right shrink-0 ml-2"><div class="font-black text-white">MRP AED ${p.mrp.toFixed(2)}</div><div class="text-xs ${p.cost>0 && p.mrp>0 && p.cost>p.mrp ? 'text-red-400 font-black' : 'text-slate-400'}">Cost AED ${p.cost.toFixed(2)}${p.cost>0 && p.mrp>0 && p.cost>p.mrp ? ' ⚠' : ''}</div><div class="text-[10px] ${MODE==='view'?'text-amber-400':'text-emerald-400'} font-bold">${MODE==='view'?'👁 VIEW →':'+ ADD →'}</div></div>
     </div>`).join('');
   const kb = adjustForKeyboard();
@@ -515,15 +515,15 @@ function renderList(){
     const costCls = isCostHigh ? 'text-red-400 font-black' : 'text-slate-400';
     const stockCls = isStockNeg ? 'text-red-400 font-black' : 'text-slate-400';
     const displayName = (it.name||'').toUpperCase();
-    return `<div class="flex justify-between items-center py-3">
-      <div class="pr-2"><b class="${nameCls}">${displayName}</b> ${it.isManual?'<span class="text-[10px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded-full font-black">ADDED</span>':''}<br>
-      <small class="text-slate-400 font-mono">Barcode: ${it.barcode}</small><br>
-      <small class="${mrpCls}">MRP ${it.mrp.toFixed(2)}</small> <small class="${costCls}">| Cost ${costNum.toFixed(2)} ${isCostHigh?'⚠':''}</small> <small class="${stockCls}">| Stock ${it.stock||'-'} ${isStockNeg?'⚠':''}</small> <small class="text-slate-400">| CF ${it.cf||'-'}</small></div>
+    return `<div class="flex justify-between items-center py-1.5">
+      <div class="pr-2 min-w-0"><b class="${nameCls} text-sm leading-tight">${displayName}</b> ${it.isManual?'<span class="text-[10px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded-full font-black">ADDED</span>':''}<br>
+      <small class="text-slate-400 font-mono text-[11px] leading-tight">${it.barcode}</small>
+      <small class="${mrpCls} text-[11px] leading-tight">| MRP ${it.mrp.toFixed(2)}</small> <small class="${costCls} text-[11px] leading-tight">| Cost ${costNum.toFixed(2)} ${isCostHigh?'⚠':''}</small> <small class="${stockCls} text-[11px] leading-tight">| Stock ${it.stock||'-'} ${isStockNeg?'⚠':''}</small> <small class="text-slate-400 text-[11px] leading-tight">| CF ${it.cf||'-'}</small></div>
       <div class="flex gap-1 items-center shrink-0">
-        <button onclick="changeQty('${it.barcode}',-1)" class="w-8 h-8 bg-slate-700 rounded-lg font-bold">-</button>
-        <b class="w-6 text-center">${it.qty}</b>
-        <button onclick="changeQty('${it.barcode}',1)" class="w-8 h-8 bg-slate-700 rounded-lg font-bold">+</button>
-        <button onclick="removeItem('${it.barcode}')" class="w-8 h-8 text-red-500 font-bold">✕</button>
+        <button onclick="changeQty('${it.barcode}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>
+        <b class="w-5 text-center text-sm">${it.qty}</b>
+        <button onclick="changeQty('${it.barcode}',1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">+</button>
+        <button onclick="removeItem('${it.barcode}')" class="w-6 h-7 text-red-500 font-bold text-sm">✕</button>
       </div></div>`;
   }).join('') || '';
   if(listCount) listCount.textContent = LIST.length + ' items';
