@@ -913,6 +913,7 @@ function exportPDF(){
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
+let PASSWORD_TARGET = 'manage';
 const ADMIN_PASS_HASH = '322103b4740bf181d8bb5f69e1846ff16601b15131f2a7d6fac1ef1bc8955b43';
 const STAFF_PASS_HASHES = {
   '9cd03a6a2745a28d25e195330be91b91620451f351b929bef31da73936b04202':'Ashiq',
@@ -924,7 +925,7 @@ const STAFF_PASS_HASHES = {
   '0a860283bd5a052289ec9bfe066a793ba6dcfc00f44f4d4a13232685c05c6f27':'Ribu'
 };
 function showScreen(id){
-  ['homeScreen','manageScreen','pettyScreen'].forEach(x=>{
+  ['homeScreen','manageScreen','pettyScreen','adminScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
     if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
@@ -935,8 +936,8 @@ function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; showScreen('homeScre
 function openSection(name){
   if(name === 'items'){ showScreen(null); focusSearch(); }
   else if(name === 'petty'){ showScreen('pettyScreen'); }
-  else if(name === 'manage'){
-    CURRENT_ROLE = null; CURRENT_STAFF=''; // shop phone: password every time
+  else if(name === 'manage' || name === 'admin'){
+    CURRENT_ROLE = null; CURRENT_STAFF=''; PASSWORD_TARGET=name;
     openPassword();
   }
 }
@@ -971,11 +972,15 @@ function allStaffNames(){
 async function renderStaffList(){
   const el=document.getElementById('staffList'); if(!el) return;
   await loadStaffConfig();
-  el.innerHTML=allStaffNames().map(n=>`
+  const q=(document.getElementById('staffSearch')?.value||'').toLowerCase();
+  el.innerHTML=allStaffNames().filter(n=>n.toLowerCase().includes(q)).map(n=>`
     <div class="flex items-center gap-2 bg-slate-700/60 rounded-xl px-3 py-2">
       <div class="flex-1 font-bold text-sm">${escHtml(n)}</div>
       <button onclick="editStaffPass('${escHtml(n)}')" class="px-3 py-1.5 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">EDIT PASSWORD</button>
     </div>`).join('');
+}
+function toggleAddStaff(){
+  document.getElementById('addStaffForm').classList.toggle('hidden');
 }
 async function addStaff(){
   const name=(document.getElementById('newStaffName').value||'').trim();
@@ -986,6 +991,7 @@ async function addStaff(){
   STAFF_CONFIG.push({name:name,passHash:await hashPass(pass.toLowerCase())});
   await saveStaffConfig();
   document.getElementById('newStaffName').value=''; document.getElementById('newStaffPass').value='';
+  document.getElementById('addStaffForm').classList.add('hidden');
   renderStaffList(); showToast('✅ Staff added: '+name);
 }
 async function editStaffPass(name){
@@ -1000,7 +1006,7 @@ async function editStaffPass(name){
 }
 function openPassword(){
   document.getElementById('passwordTitle').textContent = 'Password';
-  document.getElementById('passwordHint').textContent = 'Admin password / ningalude staff password adikku';
+  document.getElementById('passwordHint').textContent = PASSWORD_TARGET==='admin' ? 'Admin password adikku' : 'Admin password / ningalude staff password adikku';
   document.getElementById('setupFields').classList.add('hidden');
   document.getElementById('enterPass').classList.remove('hidden');
   document.getElementById('passwordError').classList.add('hidden');
@@ -1024,8 +1030,14 @@ async function submitPassword(){
     if(CURRENT_STAFF==='Muhsin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
   }
   else { err.textContent = 'Password thettaanu'; err.classList.remove('hidden'); return; }
+  if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){
+    CURRENT_ROLE=null; CURRENT_STAFF='';
+    err.textContent='Contact manager'; err.classList.remove('hidden'); return;
+  }
   document.getElementById('enterPass').value = '';
-  closePassword(); enterManage();
+  closePassword();
+  if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); }
+  else enterManage();
 }
 
 
@@ -1086,7 +1098,6 @@ function startOrders(){
   if(!initFirebase()){ showToast('Firebase connect aayilla'); return; }
   const tools=document.getElementById('adminTools');
   if(tools) tools.classList.toggle('hidden', CURRENT_ROLE!=='admin');
-  if(CURRENT_ROLE==='admin') renderStaffList();
   if(ordersUnsub) ordersUnsub();
   ordersUnsub = DB.collection('orders').orderBy('createdAt','desc').onSnapshot(snap=>{
     ORDERS = snap.docs.map(d=>({id:d.id, ...d.data()}));
