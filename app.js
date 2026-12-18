@@ -1169,7 +1169,10 @@ function renderOrders(){
   const staffF=document.getElementById('staffFilter')?.value||'';
   const catF=document.getElementById('categoryFilter')?.value||'';
   const sf=document.getElementById('staffFilter'), cf=document.getElementById('categoryFilter');
-  if(sf){ const cur=sf.value; sf.innerHTML='<option value="">All Staff</option>'+[...new Set(ORDERS.map(o=>o.staff).filter(Boolean))].sort().map(n=>`<option ${n===cur?'selected':''}>${escHtml(n)}</option>`).join(''); }
+  if(sf){
+    if(CURRENT_ROLE==='staff'){ sf.innerHTML=`<option>${escHtml(CURRENT_STAFF)}</option>`; sf.disabled=true; sf.classList.add('opacity-70'); }
+    else { sf.disabled=false; sf.classList.remove('opacity-70'); const cur=sf.value; sf.innerHTML='<option value="">All Staff</option>'+[...new Set(ORDERS.map(o=>o.staff).filter(Boolean))].sort().map(n=>`<option ${n===cur?'selected':''}>${escHtml(n)}</option>`).join(''); }
+  }
   if(cf){ const cur=cf.value; cf.innerHTML='<option value="">All Categories</option>'+[...new Set(ORDERS.map(o=>o.section).filter(Boolean))].sort().map(n=>`<option ${n===cur?'selected':''}>${escHtml(n)}</option>`).join(''); }
   const myName=(CURRENT_STAFF||'').toLowerCase();
   let rows=ORDERS.filter(o=>o.status===ORDER_FILTER);
