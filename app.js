@@ -683,7 +683,7 @@ function renderList(){
 
 function exportExcel(){
   if(!LIST.length){ alert('List empty aanu'); return; }
-  const data = [['Barcode','Item Name','Qty','MRP','Cost Price','Stock','CF','Type']];
+  const data = [['Barcode','Item Name','Qty','MRP','Cost Price','Cost Inc','Stock','CF','Type']];
   const rows = exportOrder();
   rows.forEach(it=>{
     const p = PRODUCTS.find(x=>x.barcode===it.barcode);
@@ -691,7 +691,7 @@ function exportExcel(){
     const cf = it.cf || (p ? p.cf : '');
     const cost = it.cost || (p ? p.cost : 0);
     const type = it.isManual ? 'ADDED - NOT IN DATABASE' : '';
-    data.push([String(it.barcode), (it.name||'').toUpperCase(), it.qty, it.mrp, cost, stock, cf, type]);
+    data.push([String(it.barcode), (it.name||'').toUpperCase(), it.qty, it.mrp, cost, Number((Number(cost||0)*1.05).toFixed(2)), stock, cf, type]);
   });
   const ws = XLSX.utils.aoa_to_sheet(data);
   const range = XLSX.utils.decode_range(ws['!ref']);
@@ -700,25 +700,25 @@ function exportExcel(){
     if(ws[cellRef]){ ws[cellRef].t = 's'; ws[cellRef].z = '@'; }
     const it = rows[r-1];
     if(it && it.isManual){
-      for(let c=0; c<=7; c++){
+      for(let c=0; c<=8; c++){
         const ref = XLSX.utils.encode_cell({r:r, c:c});
         if(!ws[ref]) continue;
         ws[ref].s = { font:{ color:{ rgb:"FFDC2626" }, bold:true } };
       }
     }
     if(it && Number(it.cost||0) > 0 && Number(it.mrp||0) > 0 && Number(it.cost) > Number(it.mrp)){
-      [3,4].forEach(c=>{
+      [3,4,5].forEach(c=>{
         const ref = XLSX.utils.encode_cell({r:r, c:c});
         if(ws[ref]) ws[ref].s = { font:{ color:{ rgb:"FFDC2626" }, bold:true } };
       });
     }
     const stockNum = parseFloat(it?.stock);
     if(!isNaN(stockNum) && stockNum < 0){
-      const ref = XLSX.utils.encode_cell({r:r, c:5});
+      const ref = XLSX.utils.encode_cell({r:r, c:6});
       if(ws[ref]) ws[ref].s = { font:{ color:{ rgb:"FFDC2626" }, bold:true } };
     }
   }
-  ws['!cols'] = [{wch:18},{wch:35},{wch:8},{wch:12},{wch:12},{wch:12},{wch:10},{wch:24}];
+  ws['!cols'] = [{wch:18},{wch:35},{wch:8},{wch:12},{wch:12},{wch:12},{wch:12},{wch:10},{wch:24}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Wellmart List");
   XLSX.writeFile(wb, 'wellmart-list-' + new Date().toISOString().slice(0,10) + '.xlsx');
@@ -737,10 +737,12 @@ function listItemCost(it){
   const p = PRODUCTS.find(x=>x.barcode===it.barcode);
   return Number(it.cost || (p ? p.cost : 0)) || 0;
 }
+// Cost including 5% VAT
+function listItemCostInc(it){ return listItemCost(it) * 1.05; }
 function exportText(){
   if(!LIST.length){ alert('List empty aanu'); return; }
   const lines = exportOrder().map(it =>
-    `${(it.name||'').toUpperCase()} (${listItemCost(it).toFixed(2)}) - ${it.qty}`);
+    `${(it.name||'').toUpperCase()} (${listItemCostInc(it).toFixed(2)}) - ${it.qty}`);
   const blob = new Blob([lines.join('\n') + '\n'], {type:'text/plain;charset=utf-8'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -756,7 +758,7 @@ function exportPDF(){
   const rows = exportOrder();
   let grand = 0;
   const body = rows.map((it,i)=>{
-    const cost = listItemCost(it);
+    const cost = listItemCostInc(it);
     const amount = cost * it.qty;
     grand += amount;
     const p = PRODUCTS.find(x=>x.barcode===it.barcode);
@@ -776,7 +778,7 @@ function exportPDF(){
   };
   doc.autoTable({
     startY: 30,
-    head: [['#','Barcode','Item Name','CF','Qty','Cost','MRP','Amount']],
+    head: [['#','Barcode','Item Name','CF','Qty','Cost Inc','MRP','Amount']],
     body,
     theme: 'grid',
     styles: {fontSize: 9, cellPadding: 2},
@@ -789,7 +791,7 @@ function exportPDF(){
   let y = doc.lastAutoTable.finalY + 10;
   if(y > 280){ doc.addPage(); header(); y = 36; }
   doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(15,23,42);
-  const totalTxt = 'Grand Total (Cost): AED ' + grand.toFixed(2);
+  const totalTxt = 'Grand Total (Cost Inc VAT): AED ' + grand.toFixed(2);
   doc.text(totalTxt, 196 - doc.getTextWidth(totalTxt), y);
   doc.save('wellmart-list-' + new Date().toISOString().slice(0,10) + '.pdf');
 }
