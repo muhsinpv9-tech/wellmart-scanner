@@ -1120,7 +1120,7 @@ function renderOrders(){
   const mf=document.getElementById('markerFilters');
   if(mf) mf.style.display = ORDER_FILTER==='pending' ? 'flex' : 'none';
   document.querySelectorAll('#markerFilters button').forEach(b=>{
-    b.className='flex-1 py-1.5 rounded-full font-bold text-[11px] '+(b.dataset.m===MARKER_FILTER?'bg-slate-500 text-white':'bg-slate-700');
+    b.className='flex-1 py-1.5 px-1 rounded-full font-bold text-[10px] whitespace-nowrap '+(b.dataset.m===MARKER_FILTER?'bg-slate-500 text-white':'bg-slate-700');
   });
   const counts={pending:0,ordered:0};
   ORDERS.forEach(o=>{ if(counts[o.status]!=null) counts[o.status]++; });
@@ -1154,7 +1154,7 @@ function renderOrders(){
       <div class="flex gap-2 mt-2">
         ${o.status==='pending'&&CURRENT_ROLE==='admin'?`<button onclick="placeOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-violet-600 font-black text-[11px]">✓ PLACED</button><button onclick="noStockItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">🟡 NO STOCK</button>`:''}
         ${o.status==='ordered'?`<button onclick="receivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">✓ RECEIVED</button><button onclick="notReceivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-red-700 font-black text-[11px]">🔴 NOT RECEIVED</button>`:''}
-        ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="px-3 py-2 rounded-lg bg-red-900 font-bold text-[11px]">🗑</button>`:''}
+        ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="w-10 py-2 rounded-lg bg-red-900/70 font-bold text-[11px] shrink-0">🗑</button>`:''}
       </div>
     </div>`;
   }).join('');
