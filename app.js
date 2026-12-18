@@ -168,7 +168,7 @@ function showList(items){
   list.innerHTML = items.slice(0,50).map(p=>`
     <div onmousedown="event.preventDefault()" onclick="selectItem('${p.barcode}')" class="p-4 flex justify-between items-center cursor-pointer active:bg-emerald-900/30 bg-slate-800">
       <div><div class="font-bold text-white">${p.name} ${p.isManual?'<span class="text-[10px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded-full ml-1">ADDED</span>':''}</div><div class="text-xs text-slate-400">${p.barcode} • ${p.group} • Stock: ${p.stock}</div></div>
-      <div class="text-right shrink-0 ml-2"><div class="font-black text-white">AED ${p.mrp.toFixed(2)}</div><div class="text-[10px] ${MODE==='view'?'text-amber-400':'text-emerald-400'} font-bold">${MODE==='view'?'👁 VIEW →':'+ ADD →'}</div></div>
+      <div class="text-right shrink-0 ml-2"><div class="font-black text-white">MRP AED ${p.mrp.toFixed(2)}</div><div class="text-xs ${p.cost>0 && p.mrp>0 && p.cost>p.mrp ? 'text-red-400 font-black' : 'text-slate-400'}">Cost AED ${p.cost.toFixed(2)}${p.cost>0 && p.mrp>0 && p.cost>p.mrp ? ' ⚠' : ''}</div><div class="text-[10px] ${MODE==='view'?'text-amber-400':'text-emerald-400'} font-bold">${MODE==='view'?'👁 VIEW →':'+ ADD →'}</div></div>
     </div>`).join('');
 }
 
