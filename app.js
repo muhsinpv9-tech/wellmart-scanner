@@ -1211,7 +1211,7 @@ function renderOrders(){
   if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">No orders</div>'; return; }
   VISIBLE_PENDING=rows.filter(o=>o.status==='pending').map(o=>o.id);
   box.innerHTML=rows.map(o=>{
-    const dup = (o.status==='pending'||o.status==='ordered') && ORDERS.some(x=>x.id!==o.id && x.barcode===o.barcode && (x.status==='pending'||x.status==='ordered'));
+    const dup = isActiveOrder(o) && ORDERS.some(x=>x.id!==o.id && sameItem(x,o) && isActiveOrder(x));
     const canEdit = CURRENT_ROLE==='admin' || o.status==='pending';
     return `<div class="border ${o.escalated?'border-emerald-400':dup?'border-red-500':'border-slate-700'} rounded-2xl p-3" style="background:${o.escalated?'linear-gradient(145deg,rgba(16,185,129,.40),rgba(4,120,87,.28))':'#1e293b'}">
       <div class="flex gap-2 items-start">
@@ -1266,6 +1266,12 @@ async function confirmPlaceOrder(){
   await saveListOnline(name,section);
 }
 let PENDING_ORDER=null;
+function sameItem(a,b){
+  const ba=String(a.barcode||'').trim(), bb=String(b.barcode||'').trim();
+  if(ba&&bb) return ba===bb;
+  return String(a.name||'').trim().toLowerCase()===String(b.name||'').trim().toLowerCase() && !!String(a.name||'').trim();
+}
+function isActiveOrder(o){ return o.status==='ordered' || (o.status==='pending' && effectiveMarker(o)!=='notreceived'); }
 async function saveListOnline(nameArg,sectionArg){
   const name=(nameArg||'').trim();
   const section=(sectionArg||'').trim();
@@ -1276,12 +1282,13 @@ async function saveListOnline(nameArg,sectionArg){
   if(!initFirebase()) return;
   try{
     const snap=await DB.collection('orders').get();
-    const existing=snap.docs.map(d=>d.data()).filter(o=>o.status==='pending'||o.status==='ordered');
-    const dups=LIST.filter(it=>existing.some(o=>o.barcode===it.barcode));
+    const existing=snap.docs.map(d=>d.data()).filter(isActiveOrder);
+    const dupIdx=LIST.map((it,i)=>existing.some(o=>sameItem(o,it))?i:-1).filter(i=>i>=0);
+    const dups=dupIdx.map(i=>LIST[i]);
     if(dups.length){
-      PENDING_ORDER={name,section,dupBarcodes:dups.map(d=>d.barcode)};
+      PENDING_ORDER={name,section,dupIdx};
       document.getElementById('dupList').innerHTML=dups.map(d=>{
-        const ex=existing.find(o=>o.barcode===d.barcode);
+        const ex=existing.find(o=>sameItem(o,d));
         return `<div class="bg-slate-700/70 rounded-xl px-3 py-2.5"><div class="font-black text-sm text-white">${escHtml(d.name)}</div><div class="text-[11px] text-slate-300 mt-0.5">Qty ${d.qty||1} • Already: ${escHtml(ex.staff||'')} • ${escHtml(ex.section||'')} • ${statusLabel(ex.status)}</div></div>`;
       }).join('');
       const m=document.getElementById('dupModal'); m.classList.remove('hidden'); m.classList.add('flex');
@@ -1293,25 +1300,24 @@ async function saveListOnline(nameArg,sectionArg){
 function closeDup(){ const m=document.getElementById('dupModal'); m.classList.add('hidden'); m.classList.remove('flex'); PENDING_ORDER=null; }
 async function dupChoice(mode){
   if(!PENDING_ORDER) return;
-  const {name,section,dupBarcodes}=PENDING_ORDER;
+  const {name,section,dupIdx}=PENDING_ORDER;
   closeDup();
   if(mode==='remove'){
-    const before=LIST.length;
-    LIST=LIST.filter(it=>!dupBarcodes.includes(it.barcode));
+    LIST=LIST.filter((it,i)=>!dupIdx.includes(i));
     if(!LIST.length){ saveList(); renderList(); showToast('Duplicate items removed. Nothing to order'); return; }
     await writeOrder(name,section,[]);
   }else{
-    await writeOrder(name,section,dupBarcodes);
+    await writeOrder(name,section,dupIdx);
   }
 }
-async function writeOrder(name,section,escalateBarcodes){
+async function writeOrder(name,section,escalateIdx){
   try{
     const batch=DB.batch();
-    LIST.forEach(it=>{
+    LIST.forEach((it,idx)=>{
       const ref=DB.collection('orders').doc();
       batch.set(ref,{barcode:it.barcode,name:it.name,qty:it.qty||1,cf:it.cf||'',cost:Number(it.cost||0),mrp:Number(it.mrp||0),
-        staff:name,section:section,status:'pending',marker:'new',escalated:escalateBarcodes.includes(it.barcode),supplier:'',createdAt:Date.now(),updatedAt:Date.now(),
-        history:[{t:Date.now(),by:name,action:escalateBarcodes.includes(it.barcode)?'escalated duplicate':'added'}]});
+        staff:name,section:section,status:'pending',marker:'new',escalated:escalateIdx.includes(idx),supplier:'',createdAt:Date.now(),updatedAt:Date.now(),
+        history:[{t:Date.now(),by:name,action:escalateIdx.includes(idx)?'escalated duplicate':'added'}]});
     });
     await batch.commit();
     showToast('✅ Order placed! '+LIST.length+' items');
