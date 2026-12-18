@@ -687,6 +687,10 @@ function renderList(){
   if(tq) tq.textContent = totalQty;
   const ti = document.getElementById('totalItems');
   if(ti) ti.textContent = LIST.length;
+  const tci = document.getElementById('totalCostInc');
+  if(tci) tci.textContent = 'AED ' + (totalCost * 1.05).toFixed(2);
+  const tmi = document.getElementById('totalMrpInc');
+  if(tmi) tmi.textContent = 'AED ' + (total * 1.05).toFixed(2);
 }
 
 function exportExcel(){

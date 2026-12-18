@@ -99,6 +99,14 @@
         <div class="text-slate-400 text-[11px]">Total MRP</div>
         <b id="totalAmount" class="text-white text-sm">AED 0.00</b>
       </div>
+      <div class="bg-emerald-900/60 rounded-xl px-3 py-2">
+        <div class="text-emerald-300/80 text-[11px]">Total Cost Inc (VAT)</div>
+        <b id="totalCostInc" class="text-white text-sm">AED 0.00</b>
+      </div>
+      <div class="bg-emerald-900/60 rounded-xl px-3 py-2">
+        <div class="text-emerald-300/80 text-[11px]">Total MRP Inc (VAT)</div>
+        <b id="totalMrpInc" class="text-white text-sm">AED 0.00</b>
+      </div>
     </div>
     <button onclick="openExport()" class="w-full mt-4 bg-emerald-600 text-white py-3.5 rounded-2xl font-bold text-[15px]">⬆ EXPORT</button>
     <button onclick="clearList()" class="w-full mt-2 bg-transparent border border-red-500/50 text-red-400 py-3 rounded-2xl font-bold text-sm">Clear List</button>
@@ -159,7 +167,7 @@
   </div>
 </div>
 
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
