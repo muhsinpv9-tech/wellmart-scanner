@@ -1211,7 +1211,7 @@ function renderOrders(){
   if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">No orders</div>'; return; }
   VISIBLE_PENDING=rows.filter(o=>o.status==='pending').map(o=>o.id);
   box.innerHTML=rows.map(o=>{
-    const dup = o.status!=='received' && ORDERS.some(x=>x.id!==o.id && x.barcode===o.barcode && x.status!=='received');
+    const dup = (o.status==='pending'||o.status==='ordered') && ORDERS.some(x=>x.id!==o.id && x.barcode===o.barcode && (x.status==='pending'||x.status==='ordered'));
     const canEdit = CURRENT_ROLE==='admin' || o.status==='pending';
     return `<div class="border ${o.escalated?'border-emerald-400':dup?'border-red-500':'border-slate-700'} rounded-2xl p-3" style="background:${o.escalated?'linear-gradient(145deg,rgba(16,185,129,.40),rgba(4,120,87,.28))':'#1e293b'}">
       <div class="flex gap-2 items-start">
@@ -1276,7 +1276,7 @@ async function saveListOnline(nameArg,sectionArg){
   if(!initFirebase()) return;
   try{
     const snap=await DB.collection('orders').get();
-    const existing=snap.docs.map(d=>d.data()).filter(o=>o.status!=='received');
+    const existing=snap.docs.map(d=>d.data()).filter(o=>o.status==='pending'||o.status==='ordered');
     const dups=LIST.filter(it=>existing.some(o=>o.barcode===it.barcode));
     if(dups.length){
       PENDING_ORDER={name,section,dupBarcodes:dups.map(d=>d.barcode)};
