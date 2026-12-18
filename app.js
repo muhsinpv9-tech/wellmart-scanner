@@ -338,12 +338,82 @@ function openGroupPopup(p){
   if(qc){ qc.classList.add('hidden'); qc.classList.remove('flex'); }
   const share=document.getElementById('share-btn');
   if(share){
-    share.onclick = ()=>{
-      const txt = `${p.name}\nBarcode: ${p.barcode}\nMRP: AED ${p.mrp.toFixed(2)}\nCost: AED ${p.cost.toFixed(2)}\nStock: ${p.stock}\nCF: ${p.cf}`;
-      if(navigator.share) navigator.share({text:txt});
-      else { navigator.clipboard.writeText(txt); alert('Copied!'); }
-    };
+    share.onclick = ()=> shareItem(p);
   }
+}
+
+// Draw the item popup as an image card so Share sends text + image.
+function makeItemImage(p){
+  const W = 880, pad = 48;
+  const rows = [
+    ['Barcode', String(p.barcode||'-')],
+    ['Category', String(p.group||'-')],
+    ['MRP', 'AED ' + Number(p.mrp||0).toFixed(2)],
+    ['Cost', 'AED ' + Number(p.cost||0).toFixed(2)],
+    ['Stock', String(p.stock ?? '-')],
+    ['CF', String(p.cf || '-')]
+  ];
+  const canvas = document.createElement('canvas');
+  const measure = canvas.getContext('2d');
+  measure.font = '700 44px system-ui, sans-serif';
+  const words = String(p.name||'').toUpperCase().split(' ');
+  const lines = []; let line = '';
+  for(const w of words){
+    const test = line ? line + ' ' + w : w;
+    if(measure.measureText(test).width > W - pad*2 && line){ lines.push(line); line = w; }
+    else line = test;
+  }
+  if(line) lines.push(line);
+  const H = 150 + lines.length*56 + 30 + rows.length*64 + 70;
+  canvas.width = W; canvas.height = H;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#0f172a'; c.fillRect(0,0,W,H);
+  c.fillStyle = '#059669'; c.fillRect(0,0,W,110);
+  c.fillStyle = '#ffffff'; c.font = '900 46px system-ui, sans-serif';
+  c.fillText('WELLMART', pad, 72);
+  c.font = '400 28px system-ui, sans-serif'; c.fillStyle = '#a7f3d0';
+  c.fillText('Item Master', W - pad - c.measureText('Item Master').width, 70);
+  let y = 110 + 64;
+  c.fillStyle = '#ffffff'; c.font = '700 44px system-ui, sans-serif';
+  for(const l of lines){ c.fillText(l, pad, y); y += 56; }
+  y += 14;
+  for(const [label, value] of rows){
+    c.strokeStyle = '#334155'; c.beginPath(); c.moveTo(pad, y-38); c.lineTo(W-pad, y-38); c.stroke();
+    c.fillStyle = '#94a3b8'; c.font = '400 32px system-ui, sans-serif';
+    c.fillText(label, pad, y);
+    c.fillStyle = (label==='Cost' && Number(p.cost)>Number(p.mrp) && Number(p.mrp)>0) ||
+                  (label==='Stock' && parseFloat(p.stock) < 0) ? '#f87171' : '#ffffff';
+    c.font = '700 34px system-ui, sans-serif';
+    c.fillText(value, W - pad - c.measureText(value).width, y);
+    y += 64;
+  }
+  return new Promise(res => canvas.toBlob(res, 'image/png'));
+}
+
+async function shareItem(p){
+  const txt = `${p.name}\nBarcode: ${p.barcode}\nMRP: AED ${Number(p.mrp||0).toFixed(2)}\nCost: AED ${Number(p.cost||0).toFixed(2)}\nStock: ${p.stock}\nCF: ${p.cf}`;
+  try{
+    const blob = await makeItemImage(p);
+    if(blob){
+      const file = new File([blob], 'wellmart-item-' + p.barcode + '.png', {type:'image/png'});
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        await navigator.share({text: txt, files: [file]});
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = file.name;
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+      if(navigator.clipboard) await navigator.clipboard.writeText(txt);
+      showToast('Image downloaded, text copied');
+      return;
+    }
+  }catch(e){
+    if(e && e.name === 'AbortError') return;
+  }
+  if(navigator.share) navigator.share({text:txt});
+  else if(navigator.clipboard){ navigator.clipboard.writeText(txt); showToast('Copied!'); }
 }
 
 function closeItemModal(){
