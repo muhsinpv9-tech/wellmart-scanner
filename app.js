@@ -805,6 +805,8 @@ function openExport(mode){
   EXPORT_MODE = mode === 'share' ? 'share' : 'export';
   const t = document.getElementById('exportTitle');
   if(t) t.textContent = EXPORT_MODE === 'share' ? 'SHARE' : 'EXPORT';
+  const cb=document.getElementById('exportCopyBtn');
+  if(cb) cb.classList.toggle('hidden', EXPORT_MODE!=='share');
   const m = document.getElementById('exportModal');
   m.classList.remove('hidden'); m.classList.add('flex');
 }
@@ -1076,9 +1078,25 @@ function renderOrders(){
     </div>`;
   }).join('');
 }
-async function saveListOnline(){
-  const name=(document.getElementById('staffName').value||'').trim();
-  const section=(document.getElementById('staffSection').value||'').trim();
+function openPlaceOrder(){
+  if(!LIST.length){ showToast('List empty aanu'); return; }
+  document.getElementById('poName').value=localStorage.getItem('wellmart_staff_name')||'';
+  document.getElementById('poSection').value=localStorage.getItem('wellmart_staff_section')||'';
+  const m=document.getElementById('placeOrderModal'); m.classList.remove('hidden'); m.classList.add('flex');
+}
+function closePlaceOrder(){
+  const m=document.getElementById('placeOrderModal'); m.classList.add('hidden'); m.classList.remove('flex');
+}
+async function confirmPlaceOrder(){
+  const name=(document.getElementById('poName').value||'').trim();
+  const section=(document.getElementById('poSection').value||'').trim();
+  if(!name||!section){ showToast('Name-um section-um adikku'); return; }
+  closePlaceOrder();
+  await saveListOnline(name,section);
+}
+async function saveListOnline(nameArg,sectionArg){
+  const name=(nameArg||document.getElementById('staffName').value||'').trim();
+  const section=(sectionArg||document.getElementById('staffSection').value||'').trim();
   if(!name||!section){ showToast('Staff name-um section-um adikku'); return; }
   if(!LIST.length){ showToast('List empty aanu. ITEM VIEW-il items add cheyyu'); return; }
   localStorage.setItem('wellmart_staff_name',name);
@@ -1095,7 +1113,7 @@ async function saveListOnline(){
         history:[{t:Date.now(),by:name,action:'added'}]});
     });
     await batch.commit();
-    showToast('✅ '+LIST.length+' items online save aayi');
+    showToast('✅ Order placed! '+LIST.length+' items');
     LIST=[]; saveList(); renderList();
   }catch(e){ console.error(e); showToast('Save cheyyan pattiyilla'); }
 }

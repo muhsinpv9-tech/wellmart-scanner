@@ -44,7 +44,7 @@
           <input id="staffName" placeholder="Staff name" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
           <input id="staffSection" placeholder="Section" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
         </div>
-        <button onclick="saveListOnline()" class="w-full py-3 rounded-xl font-black text-sm text-white" style="background:linear-gradient(145deg,#10b981,#047857)">☁ SAVE MY LIST ONLINE</button>
+        <button onclick="saveListOnline()" class="w-full py-3 rounded-xl font-black text-sm text-white" style="background:linear-gradient(145deg,#10b981,#047857)">🛒 PLACE ORDER</button>
         <div class="text-[11px] text-slate-400">ITEM VIEW-il list undakki, ivide name + section adichu SAVE cheyyu. Adminu ellaam kaanam.</div>
       </div>
       <div id="adminTools" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-2">
@@ -195,7 +195,7 @@
     <div class="flex gap-2 mt-4">
       <button onclick="openExport('export')" class="flex-1 text-white py-3 rounded-2xl font-black text-[13px] tracking-wider shadow-lg shadow-emerald-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">⬆ EXPORT</button>
       <button onclick="openExport('share')" class="flex-1 text-white py-3 rounded-2xl font-black text-[13px] tracking-wider shadow-lg shadow-violet-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">↗ SHARE</button>
-      <button onclick="copyListText()" class="flex-1 text-white py-3 rounded-2xl font-black text-[13px] tracking-wider shadow-lg shadow-sky-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#38bdf8,#0284c7)">📋 COPY</button>
+      <button onclick="openPlaceOrder()" class="flex-1 text-white py-3 rounded-2xl font-black text-[13px] tracking-wider shadow-lg shadow-amber-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE ORDER</button>
     </div>
   </div>
 
@@ -254,7 +254,7 @@
   </div>
 </div>
 
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
@@ -265,7 +265,19 @@
     </div>
     <button onclick="closeExport();doExportAction('excel')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#22c55e,#15803d)">📊 EXCEL</button>
     <button onclick="closeExport();doExportAction('pdf')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">📄 PDF</button>
-    <button onclick="closeExport();doExportAction('text')" class="w-full text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-slate-900/40 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#475569,#1e293b)">📝 TEXT</button>
+    <button onclick="closeExport();doExportAction('text')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-slate-900/40 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#475569,#1e293b)">📝 TEXT</button>
+    <button id="exportCopyBtn" onclick="closeExport();copyListText()" class="hidden w-full text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#38bdf8,#0284c7)">📋 COPY</button>
+  </div>
+</div>
+<!-- PLACE ORDER MODAL -->
+<div id="placeOrderModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/70 p-4">
+  <div class="w-full max-w-sm bg-slate-800 rounded-3xl p-5 border border-slate-700">
+    <h3 class="text-white font-black text-lg tracking-widest mb-1">🛒 PLACE ORDER</h3>
+    <p class="text-slate-400 text-xs mb-4">Name-um section-um adichu order place cheyyu. Adminu list kaanam.</p>
+    <input id="poName" placeholder="Staff name" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2.5">
+    <input id="poSection" placeholder="Section" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+    <button onclick="confirmPlaceOrder()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE ORDER</button>
+    <button onclick="closePlaceOrder()" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Cancel</button>
   </div>
 </div>
 </body>
