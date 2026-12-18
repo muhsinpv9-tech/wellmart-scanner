@@ -767,7 +767,7 @@ function makeExcelBlob(){
   return new Blob([out], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 function exportExcel(){
-  if(!LIST.length){ alert('List empty aanu'); return; }
+  if(!LIST.length){ showToast('List is empty'); return; }
   downloadBlob(makeExcelBlob(), exportFileName('xlsx'));
 }
 function exportFileName(ext){
@@ -787,11 +787,11 @@ async function shareBlob(blob, name){
     catch(e){ if(e && e.name === 'AbortError') return; }
   }
   downloadBlob(blob, name);
-  showToast('Share pattiyilla, file download aayi');
+  showToast('Sharing not available. File downloaded');
 }
 let EXPORT_MODE = 'export';
 async function doExportAction(type){
-  if(!LIST.length){ alert('List empty aanu'); return; }
+  if(!LIST.length){ showToast('List is empty'); return; }
   let blob, name;
   if(type === 'excel'){ blob = makeExcelBlob(); name = exportFileName('xlsx'); }
   else if(type === 'pdf'){ blob = makePdfBlob(); if(!blob) return; name = exportFileName('pdf'); }
@@ -801,7 +801,7 @@ async function doExportAction(type){
 }
 
 function openExport(mode){
-  if(!LIST.length){ alert('List empty aanu'); return; }
+  if(!LIST.length){ showToast('List is empty'); return; }
   EXPORT_MODE = mode === 'share' ? 'share' : 'export';
   const t = document.getElementById('exportTitle');
   if(t) t.textContent = EXPORT_MODE === 'share' ? 'SHARE' : 'EXPORT';
@@ -829,7 +829,7 @@ function listTextLines(){
   });
 }
 async function copyListText(){
-  if(!LIST.length){ alert('List empty aanu'); return; }
+  if(!LIST.length){ showToast('List is empty'); return; }
   const text = listTextLines().join('\n');
   let copied = false;
   try{
@@ -847,11 +847,11 @@ async function copyListText(){
     try{ await navigator.share({text}); }
     catch(e){ /* user closed share sheet; copy already done */ }
   } else if(!copied){
-    alert('Copy cheyyan pattiyilla');
+    showToast('Copy failed');
   }
 }
 function exportText(){
-  if(!LIST.length){ alert('List empty aanu'); return; }
+  if(!LIST.length){ showToast('List is empty'); return; }
   const lines = listTextLines();
   const blob = new Blob([lines.join('\n') + '\n'], {type:'text/plain;charset=utf-8'});
   const a = document.createElement('a');
@@ -861,7 +861,7 @@ function exportText(){
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
 }
 function makePdfBlob(){
-  if(!window.jspdf){ alert('PDF library load aayilla. Internet check cheyyu.'); return null; }
+  if(!window.jspdf){ showToast('PDF failed to load. Check internet'); return null; }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({unit:'mm', format:'a4'});
   const rows = exportOrder();
@@ -905,7 +905,7 @@ function makePdfBlob(){
   return doc.output('blob');
 }
 function exportPDF(){
-  if(!LIST.length){ alert('List empty aanu'); return; }
+  if(!LIST.length){ showToast('List is empty'); return; }
   const blob = makePdfBlob();
   if(blob) downloadBlob(blob, exportFileName('pdf'));
 }
@@ -987,7 +987,7 @@ async function staffSearchInput(){
   const dd=document.getElementById('staffDropdown');
   const matches=allStaffNames().filter(n=>n.toLowerCase().includes(q));
   dd.innerHTML=matches.length?matches.map(n=>`<button onclick="pickStaff('${escHtml(n)}')" class="w-full text-left px-3 py-2.5 font-bold text-sm border-b border-slate-700 last:border-0 active:bg-slate-700">👤 ${escHtml(n)}</button>`).join('')
-    :'<div class="px-3 py-2.5 text-sm text-slate-400">Staff illa</div>';
+    :'<div class="px-3 py-2.5 text-sm text-slate-400">No staff found</div>';
   dd.classList.remove('hidden');
   renderStaffList();
 }
@@ -1019,13 +1019,13 @@ async function viewStaff(name){
 async function addStaff(){
   const name=(document.getElementById('newStaffName').value||'').trim();
   const pass=(document.getElementById('newStaffPass').value||'').trim();
-  if(!name){ showToast('Username adikku'); return; }
+  if(!name){ showToast('Enter username'); return; }
   const uae=(document.getElementById('pf_uaeMobile').value||'').replace(/\s/g,'');
-  if(uae && !/^05[0258]\d{7}$/.test(uae)){ showToast('UAE mobile 050/052/055/058-il thudanganam, 10 digit'); return; }
+  if(uae && !/^05[0258]\d{7}$/.test(uae)){ showToast('UAE mobile must start with 050/052/055/058 (10 digits)'); return; }
   await loadStaffConfig();
   const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
   const isDefault=DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase());
-  if(!ex&&!isDefault&&!pass){ showToast('Password adikku'); return; }
+  if(!ex&&!isDefault&&!pass){ showToast('Enter password'); return; }
   if(ex){ ex.profile=collectProfile(); if(pass) ex.passHash=await hashPass(pass.toLowerCase()); }
   else STAFF_CONFIG.push({name:name,passHash:pass?await hashPass(pass.toLowerCase()):'',profile:collectProfile()});
   await saveStaffConfig();
@@ -1034,18 +1034,18 @@ async function addStaff(){
   renderStaffList(); showToast('✅ Staff saved: '+name);
 }
 async function editStaffPass(name){
-  const pass=prompt(name+' - puthiya password adikku');
+  const pass=prompt('New password for '+name);
   if(!pass) return;
   await loadStaffConfig();
   const h=await hashPass(pass.trim().toLowerCase());
   const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
   if(ex) ex.passHash=h; else STAFF_CONFIG.push({name:name,passHash:h});
   await saveStaffConfig();
-  showToast('✅ '+name+' password maatti');
+  showToast('✅ Password updated for '+name);
 }
 function openPassword(){
   document.getElementById('passwordTitle').textContent = 'Password';
-  document.getElementById('passwordHint').textContent = PASSWORD_TARGET==='admin' ? 'Admin password adikku' : 'Admin password / ningalude staff password adikku';
+  document.getElementById('passwordHint').textContent = PASSWORD_TARGET==='admin' ? 'Enter admin password' : 'Enter admin or your staff password';
   document.getElementById('setupFields').classList.add('hidden');
   document.getElementById('enterPass').classList.remove('hidden');
   document.getElementById('passwordError').classList.add('hidden');
@@ -1068,7 +1068,7 @@ async function submitPassword(){
     CURRENT_ROLE = 'staff'; CURRENT_STAFF = STAFF_PASS_HASHES[entered];
     if(CURRENT_STAFF==='Muhsin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
   }
-  else { err.textContent = 'Password thettaanu'; err.classList.remove('hidden'); return; }
+  else { err.textContent = 'Incorrect password'; err.classList.remove('hidden'); return; }
   if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){
     CURRENT_ROLE=null; CURRENT_STAFF='';
     err.textContent='Contact manager'; err.classList.remove('hidden'); return;
@@ -1134,14 +1134,14 @@ function initFirebase(){
 }
 function escHtml(t){ return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function startOrders(){
-  if(!initFirebase()){ showToast('Firebase connect aayilla'); return; }
+  if(!initFirebase()){ showToast('Could not connect'); return; }
   const tools=document.getElementById('adminTools');
   if(tools) tools.classList.toggle('hidden', CURRENT_ROLE!=='admin');
   if(ordersUnsub) ordersUnsub();
   ordersUnsub = DB.collection('orders').orderBy('createdAt','desc').onSnapshot(snap=>{
     ORDERS = snap.docs.map(d=>({id:d.id, ...d.data()}));
     renderOrders();
-  }, err=>{ console.error(err); showToast('Orders load cheyyan pattiyilla'); });
+  }, err=>{ console.error(err); showToast('Could not load orders'); });
 }
 function setOrderFilter(f){ ORDER_FILTER=f; renderOrders(); }
 function setMarkerFilter(m){ MARKER_FILTER=m; renderOrders(); }
@@ -1166,13 +1166,18 @@ function renderOrders(){
   const sum=document.getElementById('manageSummary');
   if(sum) sum.innerHTML=['pending','ordered'].map(k=>
     `<div class="bg-slate-800 border border-slate-700 rounded-2xl py-2"><div class="font-black text-lg">${counts[k]}</div><div class="text-[10px] tracking-widest text-slate-400">${statusLabel(k)}</div></div>`).join('');
-  const q=(document.getElementById('orderSearch')?.value||'').toLowerCase();
+  const staffF=document.getElementById('staffFilter')?.value||'';
+  const catF=document.getElementById('categoryFilter')?.value||'';
+  const sf=document.getElementById('staffFilter'), cf=document.getElementById('categoryFilter');
+  if(sf){ const cur=sf.value; sf.innerHTML='<option value="">All Staff</option>'+[...new Set(ORDERS.map(o=>o.staff).filter(Boolean))].sort().map(n=>`<option ${n===cur?'selected':''}>${escHtml(n)}</option>`).join(''); }
+  if(cf){ const cur=cf.value; cf.innerHTML='<option value="">All Categories</option>'+[...new Set(ORDERS.map(o=>o.section).filter(Boolean))].sort().map(n=>`<option ${n===cur?'selected':''}>${escHtml(n)}</option>`).join(''); }
   const myName=(CURRENT_STAFF||'').toLowerCase();
   let rows=ORDERS.filter(o=>o.status===ORDER_FILTER);
   if(ORDER_FILTER==='pending'&&MARKER_FILTER!=='all') rows=rows.filter(o=>(o.marker||'new')===MARKER_FILTER);
   if(CURRENT_ROLE==='staff') rows=rows.filter(o=>(o.staff||'').toLowerCase()===myName);
-  if(q) rows=rows.filter(o=>[o.name,o.staff,o.section,o.supplier,o.barcode].join(' ').toLowerCase().includes(q));
-  if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">Orders onnum illa</div>'; return; }
+  if(staffF) rows=rows.filter(o=>o.staff===staffF);
+  if(catF) rows=rows.filter(o=>o.section===catF);
+  if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">No orders</div>'; return; }
   box.innerHTML=rows.map(o=>{
     const dup = o.status!=='received' && ORDERS.some(x=>x.id!==o.id && x.barcode===o.barcode && x.status!=='received');
     const canEdit = CURRENT_ROLE==='admin' || o.status==='pending';
@@ -1191,7 +1196,7 @@ function renderOrders(){
         </div>
       </div>
       <div class="flex gap-2 mt-2">
-        ${o.status==='pending'&&CURRENT_ROLE==='admin'?`<button onclick="placeOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-violet-600 font-black text-[11px]">✓ PLACED</button><button onclick="noStockItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">🟡 NO STOCK</button>`:''}
+        ${o.status==='pending'&&CURRENT_ROLE==='admin'?`<button onclick="placeOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-violet-600 font-black text-[11px]">✓ PLACE ORDER</button><button onclick="noStockItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">🟡 NO STOCK</button>`:''}
         ${o.status==='ordered'?`<button onclick="receivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">✓ RECEIVED</button><button onclick="notReceivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-red-700 font-black text-[11px]">🔴 NOT RECEIVED</button>`:''}
         ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="w-10 py-2 rounded-lg bg-red-900/70 font-bold text-[11px] shrink-0">🗑</button>`:''}
       </div>
@@ -1199,10 +1204,10 @@ function renderOrders(){
   }).join('');
 }
 async function openPlaceOrder(){
-  if(!LIST.length){ showToast('List empty aanu'); return; }
+  if(!LIST.length){ showToast('List is empty'); return; }
   await loadStaffConfig();
   const sel=document.getElementById('poName');
-  sel.innerHTML='<option value="">Staff name select cheyyu</option>'+allStaffNames().map(n=>`<option>${escHtml(n)}</option>`).join('');
+  sel.innerHTML='<option value="">Select staff name</option>'+allStaffNames().map(n=>`<option>${escHtml(n)}</option>`).join('');
   sel.value=localStorage.getItem('wellmart_staff_name')||'';
   const savedSec=localStorage.getItem('wellmart_staff_section')||'';
   document.getElementById('poSection').value=['Food','Cosmetics','Drinks','Market','Cigarette','Supplier'].includes(savedSec)?savedSec:'';
@@ -1221,10 +1226,10 @@ async function confirmPlaceOrder(){
   let section=(document.getElementById('poSection').value||'').trim();
   if(section==='Supplier'){
     const sup=(document.getElementById('poSupplier').value||'').trim();
-    if(!sup){ showToast('Supplier name type cheyyu'); return; }
+    if(!sup){ showToast('Enter supplier name'); return; }
     section='Supplier: '+sup;
   }
-  if(!name||!section){ showToast('Name-um section-um select cheyyu'); return; }
+  if(!name||!section){ showToast('Select name and section'); return; }
   closePlaceOrder();
   await saveListOnline(name,section);
 }
@@ -1232,8 +1237,8 @@ let PENDING_ORDER=null;
 async function saveListOnline(nameArg,sectionArg){
   const name=(nameArg||'').trim();
   const section=(sectionArg||'').trim();
-  if(!name||!section){ showToast('Staff name-um section-um adikku'); return; }
-  if(!LIST.length){ showToast('List empty aanu. ITEM VIEW-il items add cheyyu'); return; }
+  if(!name||!section){ showToast('Select name and section'); return; }
+  if(!LIST.length){ showToast('List is empty'); return; }
   localStorage.setItem('wellmart_staff_name',name);
   localStorage.setItem('wellmart_staff_section',section);
   if(!initFirebase()) return;
@@ -1261,7 +1266,7 @@ async function dupChoice(mode){
   if(mode==='remove'){
     const before=LIST.length;
     LIST=LIST.filter(it=>!dupBarcodes.includes(it.barcode));
-    if(!LIST.length){ saveList(); renderList(); showToast('Duplicate items remove cheythu. Order cheyyan onnumilla'); return; }
+    if(!LIST.length){ saveList(); renderList(); showToast('Duplicate items removed. Nothing to order'); return; }
     await writeOrder(name,section,[]);
   }else{
     await writeOrder(name,section,dupBarcodes);
@@ -1279,7 +1284,7 @@ async function writeOrder(name,section,escalateBarcodes){
     await batch.commit();
     showToast('✅ Order placed! '+LIST.length+' items');
     LIST=[]; saveList(); renderList();
-  }catch(e){ console.error(e); showToast('Save cheyyan pattiyilla'); }
+  }catch(e){ console.error(e); showToast('Could not save. Try again'); }
 }
 function orderQty(id,delta){
   const o=ORDERS.find(x=>x.id===id); if(!o) return;
@@ -1293,12 +1298,12 @@ function placeOrderItem(id){
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'placed'+(supplier?' to '+supplier:'')})};
   if(supplier) upd.supplier=supplier;
   DB.collection('orders').doc(id).update(upd);
-  showToast('✅ Placed — PLACED ORDER tab-il pokum');
+  showToast('✅ Order placed');
 }
 function noStockItem(id){
   DB.collection('orders').doc(id).update({status:'pending',marker:'nostock',supplier:'',updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'no stock'})});
-  showToast('🟡 No stock — TO ORDER-il thanne');
+  showToast('🟡 Marked as no stock');
 }
 function receivedItem(id){
   DB.collection('orders').doc(id).update({status:'received',marker:'',updatedAt:Date.now(),
@@ -1308,14 +1313,14 @@ function receivedItem(id){
 function notReceivedItem(id){
   DB.collection('orders').doc(id).update({status:'pending',marker:'notreceived',supplier:'',updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:'not received'})});
-  showToast('🔴 Not received — TO ORDER-ilekku thirichu');
+  showToast('🔴 Marked as not received');
 }
 function setOrderStatus(id,status){
   DB.collection('orders').doc(id).update({status,updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:status})});
 }
 function deleteOrder(id){
-  if(!confirm('Ee item delete cheyyano?')) return;
+  if(!confirm('Delete this item?')) return;
   DB.collection('orders').doc(id).delete();
 }
 function selectedOrders(){
@@ -1325,8 +1330,8 @@ function selectedOrders(){
 async function assignSelected(){
   const supplier=(document.getElementById('supplierName').value||'').trim();
   const sel=selectedOrders();
-  if(!supplier){ showToast('Supplier name adikku'); return; }
-  if(!sel.length){ showToast('Items select cheyyu'); return; }
+  if(!supplier){ showToast('Enter supplier name'); return; }
+  if(!sel.length){ showToast('Select items first'); return; }
   const batch=DB.batch();
   sel.forEach(o=>batch.update(DB.collection('orders').doc(o.id),{status:'ordered',marker:'',supplier,updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'ordered to '+supplier})}));
@@ -1335,7 +1340,7 @@ async function assignSelected(){
 }
 async function setSelectedStatus(status){
   const sel=selectedOrders();
-  if(!sel.length){ showToast('Items select cheyyu'); return; }
+  if(!sel.length){ showToast('Select items first'); return; }
   const batch=DB.batch();
   sel.forEach(o=>batch.update(DB.collection('orders').doc(o.id),{status,updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:status})}));
@@ -1344,7 +1349,7 @@ async function setSelectedStatus(status){
 }
 async function shareSelected(){
   const sel=selectedOrders().length?selectedOrders():ORDERS.filter(o=>o.status==='ordered');
-  if(!sel.length){ showToast('Share cheyyan items illa'); return; }
+  if(!sel.length){ showToast('No items to share'); return; }
   const lines=sel.map(o=>{
     const costInc=(Number(o.cost||0)*1.05).toFixed(2);
     const cf=Number(o.cf||0);
