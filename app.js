@@ -979,6 +979,21 @@ async function renderStaffList(){
       <button onclick="editStaffPass('${escHtml(n)}')" class="px-3 py-1.5 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">EDIT PASSWORD</button>
     </div>`).join('');
 }
+async function staffSearchInput(){
+  await loadStaffConfig();
+  const q=(document.getElementById('staffSearch').value||'').toLowerCase();
+  const dd=document.getElementById('staffDropdown');
+  const matches=allStaffNames().filter(n=>n.toLowerCase().includes(q));
+  dd.innerHTML=matches.length?matches.map(n=>`<button onclick="pickStaff('${escHtml(n)}')" class="w-full text-left px-3 py-2.5 font-bold text-sm border-b border-slate-700 last:border-0 active:bg-slate-700">👤 ${escHtml(n)}</button>`).join('')
+    :'<div class="px-3 py-2.5 text-sm text-slate-400">Staff illa</div>';
+  dd.classList.remove('hidden');
+  renderStaffList();
+}
+function pickStaff(name){
+  document.getElementById('staffSearch').value=name;
+  document.getElementById('staffDropdown').classList.add('hidden');
+  renderStaffList();
+}
 function toggleAddStaff(){
   document.getElementById('addStaffForm').classList.toggle('hidden');
 }
