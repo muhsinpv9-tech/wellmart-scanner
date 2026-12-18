@@ -128,6 +128,17 @@
   </div>
 </div>
 
+<div id="dupModal" class="fixed inset-0 z-[95] bg-black/70 hidden items-center justify-center p-4">
+  <div class="bg-slate-800 rounded-3xl p-5 w-full max-w-sm border border-amber-500/50">
+    <div class="font-black text-lg text-amber-400">⚠️ DUPLICATE ORDER</div>
+    <div class="text-sm text-slate-300 mt-1">Ee items already order-il undu:</div>
+    <div id="dupList" class="mt-3 space-y-2 max-h-56 overflow-y-auto"></div>
+    <button onclick="dupChoice('remove')" class="w-full mt-4 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">REMOVE DUPLICATE ITEM &amp; PLACE ORDER</button>
+    <button onclick="dupChoice('escalate')" class="w-full mt-2 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#10b981,#047857)">ESCALATE ITEM &amp; PLACE ORDER</button>
+    <button onclick="closeDup()" class="w-full mt-2 py-2.5 rounded-2xl font-bold bg-slate-700">Cancel</button>
+  </div>
+</div>
+
 <!-- PETTY CASH -->
 <div id="pettyScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
   <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#f59e0b,#b45309)">
@@ -311,7 +322,7 @@
   </div>
 </div>
 
-<script src="app.js?v=61"></script>
+<script src="app.js?v=62"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

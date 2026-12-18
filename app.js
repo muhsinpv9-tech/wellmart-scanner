@@ -1176,13 +1176,13 @@ function renderOrders(){
   box.innerHTML=rows.map(o=>{
     const dup = o.status!=='received' && ORDERS.some(x=>x.id!==o.id && x.barcode===o.barcode && x.status!=='received');
     const canEdit = CURRENT_ROLE==='admin' || o.status==='pending';
-    return `<div class="bg-slate-800 border ${dup?'border-red-500':'border-slate-700'} rounded-2xl p-3">
+    return `<div class="border ${o.escalated?'border-emerald-400':dup?'border-red-500':'border-slate-700'} rounded-2xl p-3" style="background:${o.escalated?'linear-gradient(145deg,rgba(16,185,129,.40),rgba(4,120,87,.28))':'#1e293b'}">
       <div class="flex gap-2 items-start">
         ${CURRENT_ROLE==='admin'?`<input type="checkbox" class="order-check mt-1 w-5 h-5" value="${o.id}">`:''}
         <div class="flex-1 min-w-0">
           <div class="text-[13px] leading-tight">${o.status==='pending'?markerDot(o)+' ':''}${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
           <div class="text-[11px] text-slate-400 mt-0.5">${escHtml(o.staff||'')} • ${escHtml(o.section||'')} • ${escHtml(o.barcode||'')}${o.cf?' • CF '+escHtml(o.cf):''}</div>
-          <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.supplier?`<span class="text-[11px] font-bold text-violet-300">🏢 ${escHtml(o.supplier)}</span>`:''}${CURRENT_ROLE==='admin'&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
+          <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.escalated?'<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400 text-slate-900">⬆ ESCALATED</span>':''}${o.supplier?`<span class="text-[11px] font-bold text-violet-300">🏢 ${escHtml(o.supplier)}</span>`:''}${CURRENT_ROLE==='admin'&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
         </div>
         <div class="flex gap-1 items-center shrink-0">
           ${canEdit?`<button onclick="orderQty('${o.id}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>`:''}
@@ -1228,6 +1228,7 @@ async function confirmPlaceOrder(){
   closePlaceOrder();
   await saveListOnline(name,section);
 }
+let PENDING_ORDER=null;
 async function saveListOnline(nameArg,sectionArg){
   const name=(nameArg||'').trim();
   const section=(sectionArg||'').trim();
@@ -1236,15 +1237,44 @@ async function saveListOnline(nameArg,sectionArg){
   localStorage.setItem('wellmart_staff_name',name);
   localStorage.setItem('wellmart_staff_section',section);
   if(!initFirebase()) return;
-  const dups=LIST.filter(it=>ORDERS.some(o=>o.barcode===it.barcode&&o.status!=='received'));
-  if(dups.length && !confirm('Ee items already order-il undu:\n'+dups.map(d=>d.name).join('\n')+'\n\nEnnittum save cheyyano?')) return;
+  try{
+    const snap=await DB.collection('orders').get();
+    const existing=snap.docs.map(d=>d.data()).filter(o=>o.status!=='received');
+    const dups=LIST.filter(it=>existing.some(o=>o.barcode===it.barcode));
+    if(dups.length){
+      PENDING_ORDER={name,section,dupBarcodes:dups.map(d=>d.barcode)};
+      document.getElementById('dupList').innerHTML=dups.map(d=>{
+        const ex=existing.find(o=>o.barcode===d.barcode);
+        return `<div class="bg-slate-700/70 rounded-xl px-3 py-2.5"><div class="font-black text-sm text-white">${escHtml(d.name)}</div><div class="text-[11px] text-slate-300 mt-0.5">Qty ${d.qty||1} • Already: ${escHtml(ex.staff||'')} • ${escHtml(ex.section||'')} • ${statusLabel(ex.status)}</div></div>`;
+      }).join('');
+      const m=document.getElementById('dupModal'); m.classList.remove('hidden'); m.classList.add('flex');
+      return;
+    }
+  }catch(e){ console.error(e); }
+  await writeOrder(name,section,[]);
+}
+function closeDup(){ const m=document.getElementById('dupModal'); m.classList.add('hidden'); m.classList.remove('flex'); PENDING_ORDER=null; }
+async function dupChoice(mode){
+  if(!PENDING_ORDER) return;
+  const {name,section,dupBarcodes}=PENDING_ORDER;
+  closeDup();
+  if(mode==='remove'){
+    const before=LIST.length;
+    LIST=LIST.filter(it=>!dupBarcodes.includes(it.barcode));
+    if(!LIST.length){ saveList(); renderList(); showToast('Duplicate items remove cheythu. Order cheyyan onnumilla'); return; }
+    await writeOrder(name,section,[]);
+  }else{
+    await writeOrder(name,section,dupBarcodes);
+  }
+}
+async function writeOrder(name,section,escalateBarcodes){
   try{
     const batch=DB.batch();
     LIST.forEach(it=>{
       const ref=DB.collection('orders').doc();
       batch.set(ref,{barcode:it.barcode,name:it.name,qty:it.qty||1,cf:it.cf||'',cost:Number(it.cost||0),mrp:Number(it.mrp||0),
-        staff:name,section:section,status:'pending',marker:'new',supplier:'',createdAt:Date.now(),updatedAt:Date.now(),
-        history:[{t:Date.now(),by:name,action:'added'}]});
+        staff:name,section:section,status:'pending',marker:'new',escalated:escalateBarcodes.includes(it.barcode),supplier:'',createdAt:Date.now(),updatedAt:Date.now(),
+        history:[{t:Date.now(),by:name,action:escalateBarcodes.includes(it.barcode)?'escalated duplicate':'added'}]});
     });
     await batch.commit();
     showToast('✅ Order placed! '+LIST.length+' items');
