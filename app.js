@@ -1143,7 +1143,7 @@ function startOrders(){
     renderOrders();
   }, err=>{ console.error(err); showToast('Could not load orders'); });
 }
-function setOrderFilter(f){ ORDER_FILTER=f; renderOrders(); }
+function setOrderFilter(f){ ORDER_FILTER=f; MARKER_FILTER='all'; renderOrders(); }
 function setMarkerFilter(m){ MARKER_FILTER=m; renderOrders(); }
 function statusLabel(st){ return st==='pending'?'TO ORDER':st==='ordered'?'PLACED ORDER':(st||'pending').toUpperCase(); }
 const NOSTOCK_WAIT=60*60*1000;
@@ -1175,10 +1175,13 @@ function renderOrders(){
     b.className='flex-1 py-2.5 rounded-full font-black text-xs '+(b.dataset.f===ORDER_FILTER?'bg-violet-600 text-white':'bg-slate-700');
   });
   const mf=document.getElementById('markerFilters');
-  if(mf) mf.style.display = ORDER_FILTER==='pending' ? 'flex' : 'none';
-  document.querySelectorAll('#markerFilters button').forEach(b=>{
-    b.className='flex-1 py-1.5 px-1 rounded-full font-bold text-[10px] whitespace-nowrap '+(b.dataset.m===MARKER_FILTER?'bg-slate-500 text-white':'bg-slate-700');
-  });
+  if(mf){
+    mf.style.display='flex';
+    const subs=ORDER_FILTER==='pending'
+      ? [['all','ALL'],['new','🟢 NEW'],['nostock','🟡 NO STOCK']]
+      : [['all','ALL'],['notreceived','🔴 NOT RECEIVED']];
+    mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1.5 px-1 rounded-full font-bold text-[10px] whitespace-nowrap ${MARKER_FILTER===m?'bg-slate-500 text-white':'bg-slate-700'}">${label}</button>`).join('');
+  }
   const counts={pending:0,ordered:0};
   ORDERS.forEach(o=>{ if(counts[o.status]!=null) counts[o.status]++; });
   const sum=document.getElementById('manageSummary');
@@ -1193,8 +1196,15 @@ function renderOrders(){
   }
   if(cf){ const cur=cf.value; cf.innerHTML='<option value="">All Categories</option>'+[...new Set(ORDERS.map(o=>o.section).filter(Boolean))].sort().map(n=>`<option ${n===cur?'selected':''}>${escHtml(n)}</option>`).join(''); }
   const myName=(CURRENT_STAFF||'').toLowerCase();
-  let rows=ORDERS.filter(o=>o.status===ORDER_FILTER);
-  if(ORDER_FILTER==='pending'&&MARKER_FILTER!=='all') rows=rows.filter(o=>effectiveMarker(o)===MARKER_FILTER);
+  let rows;
+  if(ORDER_FILTER==='pending'){
+    rows=ORDERS.filter(o=>o.status==='pending'&&effectiveMarker(o)!=='notreceived');
+    if(MARKER_FILTER!=='all') rows=rows.filter(o=>effectiveMarker(o)===MARKER_FILTER);
+  }else{
+    rows=MARKER_FILTER==='notreceived'
+      ? ORDERS.filter(o=>o.status==='pending'&&effectiveMarker(o)==='notreceived')
+      : ORDERS.filter(o=>o.status==='ordered');
+  }
   if(CURRENT_ROLE==='staff') rows=rows.filter(o=>(o.staff||'').toLowerCase()===myName);
   if(staffF) rows=rows.filter(o=>o.staff===staffF);
   if(catF) rows=rows.filter(o=>o.section===catF);
@@ -1218,7 +1228,7 @@ function renderOrders(){
       </div>
       <div class="flex gap-2 mt-2">
         ${o.status==='pending'&&CURRENT_ROLE==='admin'?`<button onclick="setStockSel('${o.id}','in')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='in'?'bg-emerald-500 text-white ring-2 ring-emerald-300':'bg-slate-700 text-slate-300'}">✓ IN STOCK</button><button onclick="setStockSel('${o.id}','no')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='no'?'bg-amber-500 text-slate-900 ring-2 ring-amber-300':'bg-slate-700 text-slate-300'}">🟡 NO STOCK</button>`:''}
-        ${o.status==='pending'&&CURRENT_ROLE==='staff'&&effectiveMarker(o)==='nostock'?`<button onclick="reOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">↻ RE ORDER</button>`:''}
+        ${o.status==='pending'&&CURRENT_ROLE==='staff'&&['nostock','notreceived'].includes(effectiveMarker(o))?`<button onclick="reOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">↻ RE ORDER</button>`:''}
         ${o.status==='ordered'?`<button onclick="receivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">✓ RECEIVED</button><button onclick="notReceivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-red-700 font-black text-[11px]">🔴 NOT RECEIVED</button>`:''}
         ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="w-10 py-2 rounded-lg bg-red-900/70 font-bold text-[11px] shrink-0">🗑</button>`:''}
       </div>
