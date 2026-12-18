@@ -976,7 +976,8 @@ async function renderStaffList(){
   el.innerHTML=allStaffNames().filter(n=>n.toLowerCase().includes(q)).map(n=>`
     <div class="flex items-center gap-2 bg-slate-700/60 rounded-xl px-3 py-2">
       <div class="flex-1 font-bold text-sm">${escHtml(n)}</div>
-      <button onclick="editStaffPass('${escHtml(n)}')" class="px-3 py-1.5 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">EDIT PASSWORD</button>
+      <button onclick="viewStaff('${escHtml(n)}')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">PROFILE</button>
+      <button onclick="editStaffPass('${escHtml(n)}')" class="px-2.5 py-1.5 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">EDIT PASSWORD</button>
     </div>`).join('');
 }
 async function staffSearchInput(){
@@ -997,17 +998,31 @@ function pickStaff(name){
 function toggleAddStaff(){
   document.getElementById('addStaffForm').classList.toggle('hidden');
 }
+const PROFILE_KEYS=["fullName", "dob", "nationality", "marital", "languages", "uaeMobile", "whatsapp", "email", "homeAddress", "emergencyUae", "emergencyHome", "passport", "passportExpiry", "emiratesId", "eidExpiry", "visaStatus", "visaExpiry", "uid", "joining", "position", "education", "experience", "skills", "reference"];
+function collectProfile(){ const o={}; PROFILE_KEYS.forEach(k=>o[k]=document.getElementById('pf_'+k)?.value||''); return o; }
+async function viewStaff(name){
+  await loadStaffConfig();
+  const ex=(STAFF_CONFIG||[]).find(x=>x.name.toLowerCase()===name.toLowerCase());
+  document.getElementById('newStaffName').value=name;
+  document.getElementById('newStaffPass').value='';
+  PROFILE_KEYS.forEach(k=>{ const el=document.getElementById('pf_'+k); if(el) el.value=(ex&&ex.profile&&ex.profile[k])||''; });
+  document.getElementById('addStaffForm').classList.remove('hidden');
+  document.getElementById('addStaffForm').scrollIntoView({behavior:'smooth'});
+}
 async function addStaff(){
   const name=(document.getElementById('newStaffName').value||'').trim();
   const pass=(document.getElementById('newStaffPass').value||'').trim();
-  if(!name||!pass){ showToast('Name-um password-um adikku'); return; }
+  if(!name){ showToast('Staff name adikku'); return; }
   await loadStaffConfig();
-  if(allStaffNames().some(n=>n.toLowerCase()===name.toLowerCase())){ showToast('Ee staff already undu'); return; }
-  STAFF_CONFIG.push({name:name,passHash:await hashPass(pass.toLowerCase())});
+  const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  const isDefault=DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase());
+  if(!ex&&!isDefault&&!pass){ showToast('Password adikku'); return; }
+  if(ex){ ex.profile=collectProfile(); if(pass) ex.passHash=await hashPass(pass.toLowerCase()); }
+  else STAFF_CONFIG.push({name:name,passHash:pass?await hashPass(pass.toLowerCase()):'',profile:collectProfile()});
   await saveStaffConfig();
   document.getElementById('newStaffName').value=''; document.getElementById('newStaffPass').value='';
   document.getElementById('addStaffForm').classList.add('hidden');
-  renderStaffList(); showToast('✅ Staff added: '+name);
+  renderStaffList(); showToast('✅ Staff saved: '+name);
 }
 async function editStaffPass(name){
   const pass=prompt(name+' - puthiya password adikku');
