@@ -920,13 +920,13 @@ function showScreen(id){
     else { el.classList.add('hidden'); el.classList.remove('flex'); }
   });
 }
-function backHome(){ showScreen('homeScreen'); }
+function backHome(){ CURRENT_ROLE = null; showScreen('homeScreen'); }
 function openSection(name){
   if(name === 'items'){ showScreen(null); focusSearch(); }
   else if(name === 'petty'){ showScreen('pettyScreen'); }
   else if(name === 'manage'){
-    if(CURRENT_ROLE){ enterManage(); }
-    else openPassword();
+    CURRENT_ROLE = null; // shop phone: password every time
+    openPassword();
   }
 }
 function enterManage(){
