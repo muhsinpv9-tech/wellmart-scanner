@@ -908,6 +908,75 @@ function exportPDF(){
   if(blob) downloadBlob(blob, exportFileName('pdf'));
 }
 
+// ===== Home / sections =====
+let CURRENT_ROLE = null;
+function showScreen(id){
+  ['homeScreen','manageScreen','pettyScreen'].forEach(x=>{
+    const el = document.getElementById(x);
+    if(!el) return;
+    if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
+    else { el.classList.add('hidden'); el.classList.remove('flex'); }
+  });
+}
+function backHome(){ showScreen('homeScreen'); }
+function openSection(name){
+  if(name === 'items'){ showScreen(null); focusSearch(); }
+  else if(name === 'petty'){ showScreen('pettyScreen'); }
+  else if(name === 'manage'){
+    if(CURRENT_ROLE){ enterManage(); }
+    else openPassword();
+  }
+}
+function enterManage(){
+  const badge = document.getElementById('roleBadge');
+  if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : 'STAFF';
+  showScreen('manageScreen');
+}
+async function hashPass(text){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wellmart:' + text));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function openPassword(){
+  const setup = !localStorage.getItem('wellmart_admin_pass');
+  document.getElementById('passwordTitle').textContent = setup ? 'Password Set Cheyyu' : 'Password';
+  document.getElementById('passwordHint').textContent = setup
+    ? 'Aadyam Admin passwordum Staff passwordum set cheyyu. Randum vere vere aayirikkanam.'
+    : 'Admin / Staff password adikku';
+  document.getElementById('setupFields').classList.toggle('hidden', !setup);
+  document.getElementById('enterPass').classList.toggle('hidden', setup);
+  document.getElementById('passwordError').classList.add('hidden');
+  const m = document.getElementById('passwordModal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+function closePassword(){
+  const m = document.getElementById('passwordModal');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+async function submitPassword(){
+  const err = document.getElementById('passwordError');
+  const setup = !localStorage.getItem('wellmart_admin_pass');
+  if(setup){
+    const admin = document.getElementById('setupAdminPass').value.trim();
+    const staff = document.getElementById('setupStaffPass').value.trim();
+    if(admin.length < 4 || staff.length < 4 || admin === staff){
+      err.textContent = 'Rand passwordum kuranjath 4 digit, vere vere venam';
+      err.classList.remove('hidden'); return;
+    }
+    localStorage.setItem('wellmart_admin_pass', await hashPass(admin));
+    localStorage.setItem('wellmart_staff_pass', await hashPass(staff));
+    CURRENT_ROLE = 'admin';
+    closePassword(); enterManage();
+    return;
+  }
+  const entered = await hashPass(document.getElementById('enterPass').value.trim());
+  if(entered === localStorage.getItem('wellmart_admin_pass')) CURRENT_ROLE = 'admin';
+  else if(entered === localStorage.getItem('wellmart_staff_pass')) CURRENT_ROLE = 'staff';
+  else { err.textContent = 'Password thettaanu'; err.classList.remove('hidden'); return; }
+  document.getElementById('enterPass').value = '';
+  closePassword(); enterManage();
+}
+
+
 window.handleSearch=handleSearch;
 window.searchEnter=searchEnter;
 window.handlePaste=handlePaste;

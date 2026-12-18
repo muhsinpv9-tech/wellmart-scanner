@@ -15,6 +15,61 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
+<!-- HOME SCREEN -->
+<div id="homeScreen" class="fixed inset-0 z-[80] bg-slate-900 flex flex-col items-center justify-center px-6">
+  <img src="icon.svg" class="w-20 h-20 rounded-3xl mb-4" alt="Wellmart">
+  <div class="font-black text-4xl tracking-wide">WELLMART</div>
+  <div class="text-emerald-300 text-sm mb-10">Supermarket</div>
+  <div class="w-full max-w-sm space-y-3">
+    <button onclick="openSection('items')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">🔍 ITEM VIEW / ORDER</button>
+    <button onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 MANAGE STATUS ORDER</button>
+    <button onclick="openSection('petty')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-amber-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">💵 PETTY CASH</button>
+  </div>
+</div>
+
+<!-- MANAGE STATUS ORDER -->
+<div id="manageScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
+  <div class="bg-violet-800 px-4 py-3 flex items-center gap-3">
+    <button onclick="backHome()" class="w-9 h-9 rounded-full bg-violet-900 font-bold">←</button>
+    <div class="font-black tracking-wide">MANAGE STATUS ORDER</div>
+    <span id="roleBadge" class="ml-auto text-[11px] font-black bg-white/20 px-2.5 py-1 rounded-full"></span>
+  </div>
+  <div class="flex-1 flex flex-col items-center justify-center px-6 text-center">
+    <div class="text-5xl mb-4">📋</div>
+    <div class="font-bold text-lg mb-2">Order Dashboard</div>
+    <p class="text-slate-400 text-sm max-w-sm">Staff lists, Pending / Ordered / Received status, supplier-wise orders — ivide varum. Firebase connect cheythaal ella staffinteyum list ivide kaanam.</p>
+  </div>
+</div>
+
+<!-- PETTY CASH -->
+<div id="pettyScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
+  <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#f59e0b,#b45309)">
+    <button onclick="backHome()" class="w-9 h-9 rounded-full bg-black/25 font-bold">←</button>
+    <div class="font-black tracking-wide">PETTY CASH</div>
+  </div>
+  <div class="flex-1 flex flex-col items-center justify-center px-6 text-center">
+    <div class="text-5xl mb-4">💵</div>
+    <div class="font-bold text-lg mb-2">Petty Cash</div>
+    <p class="text-slate-400 text-sm max-w-sm">Ivide petty cash details pinneedu add cheyyam.</p>
+  </div>
+</div>
+
+<!-- PASSWORD MODAL -->
+<div id="passwordModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4">
+  <div class="w-full max-w-sm bg-slate-800 rounded-3xl p-5 border border-slate-700">
+    <h3 id="passwordTitle" class="text-white font-black text-lg mb-1">Password</h3>
+    <p id="passwordHint" class="text-slate-400 text-xs mb-4"></p>
+    <div id="setupFields" class="hidden space-y-2.5">
+      <input id="setupAdminPass" type="password" inputmode="numeric" placeholder="Admin password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+      <input id="setupStaffPass" type="password" inputmode="numeric" placeholder="Staff password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+    </div>
+    <input id="enterPass" type="password" inputmode="numeric" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+    <div id="passwordError" class="hidden text-red-400 text-xs font-bold mt-2">Password thettaanu</div>
+    <button onclick="submitPassword()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">OPEN</button>
+    <button onclick="closePassword()" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Cancel</button>
+  </div>
+</div>
+
 
 <div class="bg-emerald-700 text-white sticky top-0 z-40">
   <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -25,6 +80,7 @@
         <div class="text-[12px] text-emerald-200 leading-tight">Supermarket • Item<br>Master</div>
       </div>
     </div>
+    <button onclick="backHome()" title="Home" class="w-9 h-9 rounded-full bg-emerald-800 font-bold shrink-0">🏠</button>
     <div class="flex items-center gap-2 bg-emerald-800 px-3 py-2 rounded-full text-xs">
       <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse"></span>
       <span id="status-text">Initializing...</span>
@@ -169,7 +225,7 @@
   </div>
 </div>
 
-<script src="app.js?v=41"></script>
+<script src="app.js?v=42"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
