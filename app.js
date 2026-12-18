@@ -973,6 +973,7 @@ async function renderStaffList(){
   const el=document.getElementById('staffList'); if(!el) return;
   await loadStaffConfig();
   const q=(document.getElementById('staffSearch')?.value||'').toLowerCase();
+  if(!q){ el.innerHTML=''; return; }
   el.innerHTML=allStaffNames().filter(n=>n.toLowerCase().includes(q)).map(n=>`
     <div class="flex items-center gap-2 bg-slate-700/60 rounded-xl px-3 py-2">
       <div class="flex-1 font-bold text-sm">${escHtml(n)}</div>
@@ -995,10 +996,16 @@ function pickStaff(name){
   document.getElementById('staffDropdown').classList.add('hidden');
   renderStaffList();
 }
+async function openFindStaff(){
+  await loadStaffConfig();
+  document.getElementById('findStaffList').innerHTML=allStaffNames().map(n=>`<button onclick="pickStaff('${escHtml(n)}');closeFindStaff()" class="w-full text-left px-3 py-2.5 rounded-xl bg-slate-700/60 font-bold text-sm">👤 ${escHtml(n)}</button>`).join('');
+  const m=document.getElementById('findStaffModal'); m.classList.remove('hidden'); m.classList.add('flex');
+}
+function closeFindStaff(){ const m=document.getElementById('findStaffModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
 function toggleAddStaff(){
   document.getElementById('addStaffForm').classList.toggle('hidden');
 }
-const PROFILE_KEYS=["fullName", "dob", "nationality", "marital", "languages", "uaeMobile", "whatsapp", "email", "homeAddress", "emergencyUae", "emergencyHome", "passport", "passportExpiry", "emiratesId", "eidExpiry", "visaStatus", "visaExpiry", "uid", "joining", "position", "education", "experience", "skills", "reference"];
+const PROFILE_KEYS=["fullName", "dob", "nationality", "marital", "languages", "uaeMobile", "whatsapp", "email", "homeCode","homeMobile","homeAddress", "emergencyUae", "emergencyHome", "passport", "passportExpiry", "emiratesId", "eidExpiry", "visaStatus", "visaExpiry", "uid", "joining", "position", "education", "experience", "skills", "reference"];
 function collectProfile(){ const o={}; PROFILE_KEYS.forEach(k=>o[k]=document.getElementById('pf_'+k)?.value||''); return o; }
 async function viewStaff(name){
   await loadStaffConfig();
@@ -1013,6 +1020,8 @@ async function addStaff(){
   const name=(document.getElementById('newStaffName').value||'').trim();
   const pass=(document.getElementById('newStaffPass').value||'').trim();
   if(!name){ showToast('Username adikku'); return; }
+  const uae=(document.getElementById('pf_uaeMobile').value||'').replace(/\s/g,'');
+  if(uae && !/^05[0258]\d{7}$/.test(uae)){ showToast('UAE mobile 050/052/055/058-il thudanganam, 10 digit'); return; }
   await loadStaffConfig();
   const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
   const isDefault=DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase());

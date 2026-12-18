@@ -79,6 +79,7 @@
           <div id="staffDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-64 overflow-y-auto"></div>
         </div>
         <button onclick="toggleAddStaff()" class="w-12 shrink-0 rounded-xl font-black text-xl bg-emerald-600">+</button>
+        <button onclick="openFindStaff()" class="px-3 shrink-0 rounded-xl font-black text-xs bg-sky-600">🔍 FIND</button>
       </div>
       <div id="addStaffForm" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-1.5">
 <div class="font-black text-center tracking-wide">EMPLOYEE PROFILE FORM</div>
@@ -86,15 +87,16 @@
 <label class="block text-[11px] font-bold text-slate-400">Password</label><input id="newStaffPass" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <div class="font-black text-emerald-400 text-sm pt-2">1. Personal Details</div>
 <label class="block text-[11px] font-bold text-slate-400">Full Name (as per Passport)</label><input id="pf_fullName" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-<label class="block text-[11px] font-bold text-slate-400">Date of Birth / Age</label><input id="pf_dob" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-<label class="block text-[11px] font-bold text-slate-400">Nationality</label><input id="pf_nationality" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Date of Birth / Age</label><input id="pf_dob" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Nationality</label><select id="pf_nationality" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select country</option><option>India</option><option>Pakistan</option><option>Bangladesh</option><option>Nepal</option><option>Sri Lanka</option><option>Philippines</option><option>Indonesia</option><option>Egypt</option><option>Ethiopia</option><option>Kenya</option><option>Uganda</option><option>Nigeria</option><option>Ghana</option><option>Myanmar</option><option>China</option><option>Vietnam</option><option>Thailand</option><option>Afghanistan</option><option>Sudan</option><option>Yemen</option><option>Jordan</option><option>Syria</option><option>Lebanon</option><option>Morocco</option><option>United Arab Emirates</option><option>Other</option></select>
 <label class="block text-[11px] font-bold text-slate-400">Marital Status</label><select id="pf_marital" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option><option>Single</option><option>Married</option></select>
 <label class="block text-[11px] font-bold text-slate-400">Languages Known</label><input id="pf_languages" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <div class="font-black text-emerald-400 text-sm pt-2">2. Contact Details</div>
-<label class="block text-[11px] font-bold text-slate-400">UAE Mobile</label><input id="pf_uaeMobile" type="tel" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">UAE Mobile</label><input id="pf_uaeMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="050 / 052 / 055 / 058..." class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">WhatsApp Number</label><input id="pf_whatsapp" type="tel" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Email ID</label><input id="pf_email" type="email" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-<label class="block text-[11px] font-bold text-slate-400">Home Country Address & Contact Number</label><input id="pf_homeAddress" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Home Country Mobile Number</label><div class="flex gap-2"><input id="pf_homeCode" placeholder="+91" class="w-24 shrink-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><input id="pf_homeMobile" type="tel" inputmode="numeric" placeholder="Mobile number" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"></div>
+<label class="block text-[11px] font-bold text-slate-400">Home Country Address</label><input id="pf_homeAddress" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Emergency Contact UAE (Name, Relationship, Phone - UAE)</label><input id="pf_emergencyUae" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Emergency Contact Home (Name, Relationship, Phone - Home Country)</label><input id="pf_emergencyHome" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <div class="font-black text-emerald-400 text-sm pt-2">3. Documents & Visa</div>
@@ -116,6 +118,13 @@
       </div>
       <div id="staffList" class="space-y-1.5 pb-6"></div>
     </div>
+  </div>
+</div>
+
+<div id="findStaffModal" class="fixed inset-0 z-[90] bg-black/70 hidden items-center justify-center p-4">
+  <div class="bg-slate-800 rounded-3xl p-4 w-full max-w-sm max-h-[80vh] flex flex-col">
+    <div class="flex items-center mb-3"><div class="font-black">👥 ALL STAFF</div><button onclick="closeFindStaff()" class="ml-auto w-8 h-8 rounded-full bg-slate-700 font-bold">✕</button></div>
+    <div id="findStaffList" class="overflow-y-auto space-y-1.5"></div>
   </div>
 </div>
 
@@ -302,7 +311,7 @@
   </div>
 </div>
 
-<script src="app.js?v=60"></script>
+<script src="app.js?v=61"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
