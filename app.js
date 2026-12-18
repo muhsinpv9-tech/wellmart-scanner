@@ -321,7 +321,7 @@ function openGroupPopup(p){
   document.getElementById('popup-rows').innerHTML = `
     <tr><td class="px-3 py-2">${p.cf||'-'}</td><td class="px-3 py-2 font-mono">${p.barcode}</td><td class="px-3 py-2 text-right">${p.cost.toFixed(2)}</td><td class="px-3 py-2 text-right">${p.mrp.toFixed(2)}</td><td class="px-3 py-2 text-right">${p.stock}</td></tr>`;
   const addBtn=document.getElementById('popup-add-btn');
-  if(addBtn) addBtn.onclick = ()=> addFromPopup(p.barcode);
+  if(addBtn){ addBtn.textContent = '➕ Add to List'; addBtn.onclick = ()=> addFromPopup(p.barcode); }
   const share=document.getElementById('share-btn');
   if(share){
     share.onclick = ()=>{
@@ -521,6 +521,17 @@ function clearList(){
   LIST = []; localStorage.setItem('wellmart_list', '[]'); renderList();
 }
 
+function viewListItem(barcode){
+  const it = LIST.find(x=>x.barcode===barcode);
+  if(!it) return;
+  const p = PRODUCTS.find(x=>x.barcode===barcode) ||
+    { barcode: it.barcode, name: it.name, mrp: it.mrp, cost: it.cost,
+      group: it.isManual ? 'MANUAL ADDED' : '', stock: it.stock, cf: it.cf, isManual: it.isManual };
+  openGroupPopup(p);
+  const addBtn=document.getElementById('popup-add-btn');
+  if(addBtn) addBtn.textContent = '➕ Add One More';
+}
+
 function renderList(){
   const listDiv = document.getElementById('listItems');
   const listCount = document.getElementById('listCount');
@@ -548,7 +559,7 @@ function renderList(){
         <button onclick="changeQty('${it.barcode}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>
         <b class="w-5 text-center text-sm">${it.qty}</b>
         <button onclick="changeQty('${it.barcode}',1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">+</button>
-        <button onclick="removeItem('${it.barcode}')" class="w-6 h-7 text-red-500 font-bold text-sm">✕</button>
+        <button onclick="viewListItem('${it.barcode}')" class="w-7 h-7 bg-slate-700 rounded-lg text-sm" title="View details">👁</button>
       </div></div>`;
     }
     return `<div class="flex justify-between items-center py-1.5">
@@ -559,7 +570,7 @@ function renderList(){
         <button onclick="changeQty('${it.barcode}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>
         <b class="w-5 text-center text-sm">${it.qty}</b>
         <button onclick="changeQty('${it.barcode}',1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">+</button>
-        <button onclick="removeItem('${it.barcode}')" class="w-6 h-7 text-red-500 font-bold text-sm">✕</button>
+        <button onclick="viewListItem('${it.barcode}')" class="w-7 h-7 bg-slate-700 rounded-lg text-sm" title="View details">👁</button>
       </div></div>`;
   }).join('') || '';
   if(listCount) listCount.textContent = LIST.length + ' items';
@@ -641,6 +652,7 @@ document.addEventListener('keydown', (e)=>{
 });
 setMode(MODE);
 window.setListView=setListView;
+window.viewListItem=viewListItem;
 setListView(LIST_VIEW);
 
 loadProducts();
