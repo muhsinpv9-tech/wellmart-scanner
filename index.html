@@ -45,15 +45,15 @@
           <button onclick="assignSelected()" class="px-4 rounded-xl font-black text-sm bg-violet-600">ORDERED →</button>
         </div>
         <div class="flex gap-2">
-          <button onclick="setSelectedStatus('pending')" class="flex-1 py-2 rounded-xl bg-amber-600 font-bold text-xs">PENDING</button>
+          <button onclick="setSelectedStatus('pending')" class="flex-1 py-2 rounded-xl bg-amber-600 font-bold text-xs">TO ORDER</button>
           <button onclick="setSelectedStatus('received')" class="flex-1 py-2 rounded-xl bg-emerald-600 font-bold text-xs">RECEIVED</button>
           <button onclick="shareSelected()" class="flex-1 py-2 rounded-xl bg-sky-600 font-bold text-xs">SHARE / COPY</button>
         </div>
-        <div class="text-[11px] text-slate-400">Items select cheythu supplier name adichu ORDERED amarthu. Supplier stock illenkil PENDING aakki vere supplierku kodukkam.</div>
+        <div class="text-[11px] text-slate-400">Items select cheythu supplier name adichu ORDERED amarthu. Supplier stock illenkil TO ORDER aakki vere supplierku kodukkam.</div>
       </div>
       <div class="flex gap-2" id="statusFilters">
         <button data-f="all" onclick="setOrderFilter('all')" class="flex-1 py-2 rounded-full bg-slate-700 font-bold text-xs">ALL</button>
-        <button data-f="pending" onclick="setOrderFilter('pending')" class="flex-1 py-2 rounded-full bg-slate-700 font-bold text-xs">PENDING</button>
+        <button data-f="pending" onclick="setOrderFilter('pending')" class="flex-1 py-2 rounded-full bg-slate-700 font-bold text-xs">TO ORDER</button>
         <button data-f="ordered" onclick="setOrderFilter('ordered')" class="flex-1 py-2 rounded-full bg-slate-700 font-bold text-xs">ORDERED</button>
         <button data-f="received" onclick="setOrderFilter('received')" class="flex-1 py-2 rounded-full bg-slate-700 font-bold text-xs">RECEIVED</button>
       </div>
@@ -246,7 +246,7 @@
   </div>
 </div>
 
-<script src="app.js?v=50"></script>
+<script src="app.js?v=51"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

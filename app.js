@@ -1030,9 +1030,10 @@ function startOrders(){
   }, err=>{ console.error(err); showToast('Orders load cheyyan pattiyilla'); });
 }
 function setOrderFilter(f){ ORDER_FILTER=f; renderOrders(); }
+function statusLabel(st){ return st==='pending'?'TO ORDER':(st||'pending').toUpperCase(); }
 function statusBadge(st){
   const map={pending:'bg-amber-500 text-slate-900',ordered:'bg-violet-500 text-white',received:'bg-emerald-500 text-white'};
-  return `<span class="text-[10px] font-black px-2 py-0.5 rounded-full ${map[st]||map.pending}">${(st||'pending').toUpperCase()}</span>`;
+  return `<span class="text-[10px] font-black px-2 py-0.5 rounded-full ${map[st]||map.pending}">${statusLabel(st)}</span>`;
 }
 function renderOrders(){
   const box=document.getElementById('ordersList'); if(!box) return;
@@ -1043,7 +1044,7 @@ function renderOrders(){
   ORDERS.forEach(o=>{ if(counts[o.status]!=null) counts[o.status]++; });
   const sum=document.getElementById('manageSummary');
   if(sum) sum.innerHTML=['pending','ordered','received'].map(k=>
-    `<div class="bg-slate-800 border border-slate-700 rounded-2xl py-2"><div class="font-black text-lg">${counts[k]}</div><div class="text-[10px] tracking-widest text-slate-400">${k.toUpperCase()}</div></div>`).join('');
+    `<div class="bg-slate-800 border border-slate-700 rounded-2xl py-2"><div class="font-black text-lg">${counts[k]}</div><div class="text-[10px] tracking-widest text-slate-400">${statusLabel(k)}</div></div>`).join('');
   const q=(document.getElementById('orderSearch')?.value||'').toLowerCase();
   const myName=(localStorage.getItem('wellmart_staff_name')||'').toLowerCase();
   let rows=ORDERS.filter(o=>ORDER_FILTER==='all'||o.status===ORDER_FILTER);
@@ -1068,8 +1069,9 @@ function renderOrders(){
         </div>
       </div>
       <div class="flex gap-2 mt-2">
+        ${CURRENT_ROLE==='admin'&&o.status==='pending'?`<button onclick="placeOrderItem('${o.id}')" class="flex-1 py-1.5 rounded-lg bg-violet-600 font-bold text-[11px]">✓ PLACED</button>`:''}
         ${o.status!=='received'?`<button onclick="setOrderStatus('${o.id}','received')" class="flex-1 py-1.5 rounded-lg bg-emerald-700 font-bold text-[11px]">✓ RECEIVED</button>`:''}
-        ${CURRENT_ROLE==='admin'&&o.status==='ordered'?`<button onclick="setOrderStatus('${o.id}','pending')" class="flex-1 py-1.5 rounded-lg bg-amber-700 font-bold text-[11px]">PENDING</button>`:''}
+        ${CURRENT_ROLE==='admin'&&o.status==='ordered'?`<button onclick="setOrderStatus('${o.id}','pending')" class="flex-1 py-1.5 rounded-lg bg-amber-700 font-bold text-[11px]">TO ORDER</button>`:''}
         ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="px-3 py-1.5 rounded-lg bg-red-900 font-bold text-[11px]">🗑</button>`:''}
       </div>
     </div>`;
@@ -1131,6 +1133,14 @@ function orderQty(id,delta){
   if(qty<=0){ deleteOrder(id); return; }
   DB.collection('orders').doc(id).update({qty,updatedAt:Date.now()});
 }
+function placeOrderItem(id){
+  const supplier=(document.getElementById('supplierName')?.value||'').trim();
+  const upd={status:'ordered',updatedAt:Date.now(),
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'placed'+(supplier?' to '+supplier:'')})};
+  if(supplier) upd.supplier=supplier;
+  DB.collection('orders').doc(id).update(upd);
+  showToast('✅ Placed — ORDERED tab-il pokum');
+}
 function setOrderStatus(id,status){
   DB.collection('orders').doc(id).update({status,updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:status})});
@@ -1161,7 +1171,7 @@ async function setSelectedStatus(status){
   sel.forEach(o=>batch.update(DB.collection('orders').doc(o.id),{status,updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:status})}));
   await batch.commit();
-  showToast('✅ '+sel.length+' items '+status);
+  showToast('✅ '+sel.length+' items '+statusLabel(status));
 }
 async function shareSelected(){
   const sel=selectedOrders().length?selectedOrders():ORDERS.filter(o=>o.status==='ordered');
