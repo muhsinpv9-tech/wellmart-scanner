@@ -724,8 +724,7 @@ function renderList(){
 
 }
 
-function exportExcel(){
-  if(!LIST.length){ alert('List empty aanu'); return; }
+function makeExcelBlob(){
   const data = [['Barcode','Item Name','Qty','MRP','Cost Price','Cost Inc','Stock','CF','Type']];
   const rows = exportOrder();
   rows.forEach(it=>{
@@ -764,11 +763,48 @@ function exportExcel(){
   ws['!cols'] = [{wch:18},{wch:35},{wch:8},{wch:12},{wch:12},{wch:12},{wch:12},{wch:10},{wch:24}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Wellmart List");
-  XLSX.writeFile(wb, 'wellmart-list-' + new Date().toISOString().slice(0,10) + '.xlsx');
+  const out = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+  return new Blob([out], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function exportExcel(){
+  if(!LIST.length){ alert('List empty aanu'); return; }
+  downloadBlob(makeExcelBlob(), exportFileName('xlsx'));
+}
+function exportFileName(ext){
+  return 'wellmart-list-' + new Date().toISOString().slice(0,10) + '.' + ext;
+}
+function downloadBlob(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+async function shareBlob(blob, name){
+  const file = new File([blob], name, {type: blob.type});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:'Wellmart List'}); return; }
+    catch(e){ if(e && e.name === 'AbortError') return; }
+  }
+  downloadBlob(blob, name);
+  showToast('Share pattiyilla, file download aayi');
+}
+let EXPORT_MODE = 'export';
+async function doExportAction(type){
+  if(!LIST.length){ alert('List empty aanu'); return; }
+  let blob, name;
+  if(type === 'excel'){ blob = makeExcelBlob(); name = exportFileName('xlsx'); }
+  else if(type === 'pdf'){ blob = makePdfBlob(); if(!blob) return; name = exportFileName('pdf'); }
+  else { blob = new Blob([listTextLines().join('\n') + '\n'], {type:'text/plain;charset=utf-8'}); name = exportFileName('txt'); }
+  if(EXPORT_MODE === 'share') await shareBlob(blob, name);
+  else downloadBlob(blob, name);
 }
 
-function openExport(){
+function openExport(mode){
   if(!LIST.length){ alert('List empty aanu'); return; }
+  EXPORT_MODE = mode === 'share' ? 'share' : 'export';
+  const t = document.getElementById('exportTitle');
+  if(t) t.textContent = EXPORT_MODE === 'share' ? 'SHARE' : 'EXPORT';
   const m = document.getElementById('exportModal');
   m.classList.remove('hidden'); m.classList.add('flex');
 }
@@ -815,9 +851,8 @@ function exportText(){
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
 }
-function exportPDF(){
-  if(!LIST.length){ alert('List empty aanu'); return; }
-  if(!window.jspdf){ alert('PDF library load aayilla. Internet check cheyyu.'); return; }
+function makePdfBlob(){
+  if(!window.jspdf){ alert('PDF library load aayilla. Internet check cheyyu.'); return null; }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({unit:'mm', format:'a4'});
   const rows = exportOrder();
@@ -858,7 +893,12 @@ function exportPDF(){
   doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(15,23,42);
   const totalTxt = 'Grand Total (Cost Inc VAT): AED ' + grand.toFixed(2);
   doc.text(totalTxt, 196 - doc.getTextWidth(totalTxt), y);
-  doc.save('wellmart-list-' + new Date().toISOString().slice(0,10) + '.pdf');
+  return doc.output('blob');
+}
+function exportPDF(){
+  if(!LIST.length){ alert('List empty aanu'); return; }
+  const blob = makePdfBlob();
+  if(blob) downloadBlob(blob, exportFileName('pdf'));
 }
 
 window.handleSearch=handleSearch;
