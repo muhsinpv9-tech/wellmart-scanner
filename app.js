@@ -680,17 +680,16 @@ function renderList(){
       </div></div>`;
   }).join('') || '';
   if(listCount) listCount.textContent = LIST.length + ' items';
-  if(totalEl) totalEl.textContent = 'AED ' + total.toFixed(2);
+  if(totalEl) totalEl.textContent = total.toFixed(2);
   const tc = document.getElementById('totalCost');
-  if(tc) tc.textContent = 'AED ' + totalCost.toFixed(2);
+  if(tc) tc.textContent = totalCost.toFixed(2);
   const tq = document.getElementById('totalQty');
   if(tq) tq.textContent = totalQty;
   const ti = document.getElementById('totalItems');
   if(ti) ti.textContent = LIST.length;
   const tci = document.getElementById('totalCostInc');
-  if(tci) tci.textContent = 'AED ' + (totalCost * 1.05).toFixed(2);
-  const tmi = document.getElementById('totalMrpInc');
-  if(tmi) tmi.textContent = 'AED ' + (total * 1.05).toFixed(2);
+  if(tci) tci.textContent = (totalCost * 1.05).toFixed(2);
+
 }
 
 function exportExcel(){

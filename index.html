@@ -82,30 +82,26 @@
       </div>
     </div>
     <div id="listItems" class="divide-y divide-slate-700 mt-2"></div>
-    <div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-700 mt-2">
-      <div class="bg-slate-700/60 rounded-xl px-3 py-2">
-        <div class="text-slate-400 text-[11px]">Total Items</div>
-        <b id="totalItems" class="text-white text-sm">0</b>
+    <div class="grid grid-cols-5 gap-1.5 pt-3 border-t border-slate-700 mt-2 text-center">
+      <div class="bg-slate-700/60 rounded-lg px-1 py-1.5 min-w-0">
+        <div class="text-slate-400 text-[10px] leading-tight">Items</div>
+        <b id="totalItems" class="text-white text-[12px]">0</b>
       </div>
-      <div class="bg-slate-700/60 rounded-xl px-3 py-2">
-        <div class="text-slate-400 text-[11px]">Total Qty</div>
-        <b id="totalQty" class="text-white text-sm">0</b>
+      <div class="bg-slate-700/60 rounded-lg px-1 py-1.5 min-w-0">
+        <div class="text-slate-400 text-[10px] leading-tight">Qty</div>
+        <b id="totalQty" class="text-white text-[12px]">0</b>
       </div>
-      <div class="bg-slate-700/60 rounded-xl px-3 py-2">
-        <div class="text-slate-400 text-[11px]">Total Cost</div>
-        <b id="totalCost" class="text-white text-sm">AED 0.00</b>
+      <div class="bg-slate-700/60 rounded-lg px-1 py-1.5 min-w-0">
+        <div class="text-slate-400 text-[10px] leading-tight">Cost</div>
+        <b id="totalCost" class="text-white text-[12px]">0.00</b>
       </div>
-      <div class="bg-slate-700/60 rounded-xl px-3 py-2">
-        <div class="text-slate-400 text-[11px]">Total MRP</div>
-        <b id="totalAmount" class="text-white text-sm">AED 0.00</b>
+      <div class="bg-slate-700/60 rounded-lg px-1 py-1.5 min-w-0">
+        <div class="text-slate-400 text-[10px] leading-tight">MRP</div>
+        <b id="totalAmount" class="text-white text-[12px]">0.00</b>
       </div>
-      <div class="bg-emerald-900/60 rounded-xl px-3 py-2">
-        <div class="text-emerald-300/80 text-[11px]">Total Cost Inc (VAT)</div>
-        <b id="totalCostInc" class="text-white text-sm">AED 0.00</b>
-      </div>
-      <div class="bg-emerald-900/60 rounded-xl px-3 py-2">
-        <div class="text-emerald-300/80 text-[11px]">Total MRP Inc (VAT)</div>
-        <b id="totalMrpInc" class="text-white text-sm">AED 0.00</b>
+      <div class="bg-emerald-900/60 rounded-lg px-1 py-1.5 min-w-0">
+        <div class="text-emerald-300/80 text-[10px] leading-tight">Cost Inc</div>
+        <b id="totalCostInc" class="text-white text-[12px]">0.00</b>
       </div>
     </div>
     <button onclick="openExport()" class="w-full mt-4 bg-emerald-600 text-white py-3.5 rounded-2xl font-bold text-[15px]">⬆ EXPORT</button>
@@ -167,7 +163,7 @@
   </div>
 </div>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
