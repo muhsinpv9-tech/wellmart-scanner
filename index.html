@@ -34,7 +34,13 @@
 <div class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
 
   <div class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
-    <div class="text-xs tracking-widest text-slate-400 font-bold mb-3">SEARCH</div>
+    <div class="flex items-center justify-between mb-3">
+      <div class="text-xs tracking-widest text-slate-400 font-bold">SEARCH</div>
+      <div class="flex bg-slate-700 rounded-full p-1 text-xs font-bold">
+        <button id="mode-view-btn" onclick="setMode('view')" class="px-3 py-1.5 rounded-full">👁 View Only</button>
+        <button id="mode-add-btn" onclick="setMode('add')" class="px-3 py-1.5 rounded-full">➕ Add to List</button>
+      </div>
+    </div>
     <div class="flex gap-2">
       <input id="unified-search-input" oninput="handleSearch()" onkeydown="searchEnter(event)" onpaste="handlePaste(event)" type="text" placeholder="Search name / barcode..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-700 border border-slate-600 outline-none focus:border-emerald-500 text-[15px] text-white placeholder:text-slate-400" autocomplete="off">
       <button onclick="openManualPopup()" class="w-12 h-12 bg-amber-500 text-slate-900 rounded-2xl text-2xl font-black shrink-0">+</button>
@@ -54,7 +60,7 @@
   </div>
 
   <div id="list-container" class="hidden bg-slate-800 rounded-3xl overflow-hidden border border-slate-700">
-    <div class="px-4 py-3 bg-slate-700 font-bold text-sm">Matching Items - Tap to Add</div>
+    <div id="match-heading" class="px-4 py-3 bg-slate-700 font-bold text-sm">Matching Items - Tap to Add</div>
     <div id="match-list" class="divide-y divide-slate-700 max-h-[60vh] overflow-y-auto"></div>
   </div>
 
@@ -120,10 +126,14 @@
         <tbody id="popup-rows"></tbody>
       </table>
     </div>
-    <button id="share-btn" class="w-full mt-4 bg-emerald-600 text-white py-3 rounded-2xl font-bold">Share Item</button>
+    <div class="flex gap-2 mt-4">
+      <button id="popup-add-btn" class="flex-1 bg-emerald-600 text-white py-3 rounded-2xl font-bold">➕ Add to List</button>
+      <button onclick="closeItemModal()" class="flex-1 bg-slate-700 text-white py-3 rounded-2xl font-bold">Close</button>
+    </div>
+    <button id="share-btn" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Share Item</button>
   </div>
 </div>
 
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

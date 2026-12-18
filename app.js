@@ -1,4 +1,4 @@
-// WELLMART - Item Master | v18 - SAFE Dropdown Focus + CAPITAL + Barcode in List + Paste + Barcode Dropdown
+// WELLMART - Item Master | v19 - SAFE Dropdown Focus + CAPITAL + Barcode in List + Paste + Barcode Dropdown
 const SHEET_ID = "1ZavPmJyh07AYmTfFzi5JwfUzCsBnKAGjVOEhPMF8oxY";
 const GID = "0";
 const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${GID}`;
@@ -18,6 +18,27 @@ let MANUAL_ITEMS = JSON.parse(localStorage.getItem('wellmart_manual') || '[]');
 let html5QrCode = null;
 let cameraOn = false;
 let lastDotTime = 0;
+let MODE = localStorage.getItem('wellmart_mode') === 'view' ? 'view' : 'add';
+
+function setMode(mode){
+  MODE = mode === 'view' ? 'view' : 'add';
+  localStorage.setItem('wellmart_mode', MODE);
+  const vb=document.getElementById('mode-view-btn'), ab=document.getElementById('mode-add-btn');
+  if(vb) vb.className = 'px-3 py-1.5 rounded-full ' + (MODE==='view' ? 'bg-amber-500 text-slate-900' : 'text-slate-300');
+  if(ab) ab.className = 'px-3 py-1.5 rounded-full ' + (MODE==='add' ? 'bg-emerald-600 text-white' : 'text-slate-300');
+  const h=document.getElementById('match-heading');
+  if(h) h.textContent = MODE==='view' ? 'Matching Items - Tap to View' : 'Matching Items - Tap to Add';
+  focusSearch();
+}
+
+// Single entry point for every selection: typing full barcode + Enter,
+// hardware scanner (Enter), paste, dropdown tap and camera scan.
+function selectItem(barcode){
+  const p = PRODUCTS.find(x=>x.barcode===barcode);
+  if(!p) return;
+  if(MODE==='view') openGroupPopup(p);
+  else addToListFromSearch(barcode);
+}
 
 function focusSearch(){
   const inp = document.getElementById('unified-search-input');
@@ -145,9 +166,9 @@ function showList(items){
   c.classList.remove('hidden');
   // SAFE: onmousedown mathram - ontouchstart illa, scroll block aavilla
   list.innerHTML = items.slice(0,50).map(p=>`
-    <div onmousedown="event.preventDefault()" onclick="addToListFromSearch('${p.barcode}')" class="p-4 flex justify-between items-center cursor-pointer active:bg-emerald-900/30 bg-slate-800">
+    <div onmousedown="event.preventDefault()" onclick="selectItem('${p.barcode}')" class="p-4 flex justify-between items-center cursor-pointer active:bg-emerald-900/30 bg-slate-800">
       <div><div class="font-bold text-white">${p.name} ${p.isManual?'<span class="text-[10px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded-full ml-1">ADDED</span>':''}</div><div class="text-xs text-slate-400">${p.barcode} • ${p.group} • Stock: ${p.stock}</div></div>
-      <div class="text-right shrink-0 ml-2"><div class="font-black text-white">AED ${p.mrp.toFixed(2)}</div><div class="text-[10px] text-emerald-400 font-bold">+ ADD →</div></div>
+      <div class="text-right shrink-0 ml-2"><div class="font-black text-white">AED ${p.mrp.toFixed(2)}</div><div class="text-[10px] ${MODE==='view'?'text-amber-400':'text-emerald-400'} font-bold">${MODE==='view'?'👁 VIEW →':'+ ADD →'}</div></div>
     </div>`).join('');
 }
 
@@ -171,7 +192,7 @@ function searchEnter(e){
   const qClean = cleanBarcode(raw);
   if(qClean.length >= 3){
     const exact = PRODUCTS.find(p=>cleanBarcode(p.barcode)===qClean);
-    if(exact){ addToListFromSearch(exact.barcode); return; }
+    if(exact){ selectItem(exact.barcode); return; }
   }
   const q = raw.toLowerCase();
   const norm = (s)=> (s||'').toLowerCase().replace(/[^a-z0-9]/g,' ').replace(/\s+/g,' ').trim();
@@ -180,7 +201,7 @@ function searchEnter(e){
     const hayWords = norm(p.name + ' ' + p.group).split(' ');
     return words.every(w => hayWords.some(hw => hw.startsWith(w) || hw.includes(w)));
   });
-  if(filtered.length===1){ addToListFromSearch(filtered[0].barcode); return; }
+  if(filtered.length===1){ selectItem(filtered[0].barcode); return; }
   handleSearch();
   focusSearch();
 }
@@ -228,7 +249,7 @@ function handlePaste(e){
     const qClean = cleanBarcode(pasted);
     if(qClean.length>=3){
       const exact = PRODUCTS.find(p=>cleanBarcode(p.barcode)===qClean);
-      if(exact){ addToListFromSearch(exact.barcode); return; }
+      if(exact){ selectItem(exact.barcode); return; }
       const partial = PRODUCTS.filter(p=>cleanBarcode(p.barcode).includes(qClean));
       if(partial.length>0){ showList(partial); return; }
     }
@@ -253,6 +274,8 @@ function openGroupPopup(p){
     <div class="bg-slate-700 p-2 rounded-xl text-center"><div class="text-slate-400 text-xs">Stock</div><b>${p.stock}</b></div>`;
   document.getElementById('popup-rows').innerHTML = `
     <tr><td class="px-3 py-2">${p.cf||'-'}</td><td class="px-3 py-2 font-mono">${p.barcode}</td><td class="px-3 py-2 text-right">${p.cost.toFixed(2)}</td><td class="px-3 py-2 text-right">${p.mrp.toFixed(2)}</td><td class="px-3 py-2 text-right">${p.stock}</td></tr>`;
+  const addBtn=document.getElementById('popup-add-btn');
+  if(addBtn) addBtn.onclick = ()=> addFromPopup(p.barcode);
   const share=document.getElementById('share-btn');
   if(share){
     share.onclick = ()=>{
@@ -266,6 +289,13 @@ function openGroupPopup(p){
 function closeItemModal(){
   const m=document.getElementById('item-modal');
   if(m) m.classList.add('hidden');
+  focusSearch();
+}
+
+function addFromPopup(barcode){
+  const m=document.getElementById('item-modal');
+  if(m) m.classList.add('hidden');
+  addToListFromSearch(barcode);
 }
 
 async function toggleCamera(){
@@ -279,9 +309,10 @@ async function toggleCamera(){
       (decoded)=>{
         const inp=document.getElementById('unified-search-input');
         if(inp) inp.value=decoded;
-        handleSearch();
         stopCamera();
-        focusSearch();
+        const exact = PRODUCTS.find(p=>cleanBarcode(p.barcode)===cleanBarcode(decoded));
+        if(exact) selectItem(exact.barcode);
+        else { handleSearch(); focusSearch(); }
       }, ()=>{});
   }catch(e){ console.error(e); stopCamera(); }
 }
@@ -539,5 +570,15 @@ window.manualEnter=manualEnter;
 window.manualDot=manualDot;
 window.onlyNumber=onlyNumber;
 window.focusSearch=focusSearch;
+window.setMode=setMode;
+window.selectItem=selectItem;
+window.addFromPopup=addFromPopup;
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='Escape'){
+    const m=document.getElementById('item-modal');
+    if(m && !m.classList.contains('hidden')) closeItemModal();
+  }
+});
+setMode(MODE);
 
 loadProducts();
