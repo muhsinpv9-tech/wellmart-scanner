@@ -606,7 +606,18 @@ function removeItem(barcode){
 }
 
 function clearList(){
+  if(LIST.length) localStorage.setItem('wellmart_list_backup', JSON.stringify(LIST));
   LIST = []; localStorage.setItem('wellmart_list', '[]'); renderList();
+  showToast('List cleared. UNDO amarthiyal thirike varum');
+}
+function undoClear(){
+  const backup = localStorage.getItem('wellmart_list_backup');
+  if(!backup || backup === '[]'){ showToast('Undo cheyyan onnumilla'); return; }
+  LIST = JSON.parse(backup);
+  localStorage.setItem('wellmart_list', backup);
+  localStorage.removeItem('wellmart_list_backup');
+  renderList();
+  showToast('List thirike vannu');
 }
 
 function viewListItem(barcode){
