@@ -829,16 +829,23 @@ function listTextLines(){
 async function copyListText(){
   if(!LIST.length){ alert('List empty aanu'); return; }
   const text = listTextLines().join('\n');
+  let copied = false;
   try{
     await navigator.clipboard.writeText(text);
-    showToast('Copied! WhatsApp-il paste cheyyam');
+    copied = true;
   }catch(e){
     const ta = document.createElement('textarea');
     ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
     document.body.appendChild(ta); ta.select();
-    try{ document.execCommand('copy'); showToast('Copied! WhatsApp-il paste cheyyam'); }
-    catch(err){ alert('Copy cheyyan pattiyilla'); }
+    try{ copied = document.execCommand('copy'); }catch(err){}
     ta.remove();
+  }
+  if(copied) showToast('Copied!');
+  if(navigator.share){
+    try{ await navigator.share({text}); }
+    catch(e){ /* user closed share sheet; copy already done */ }
+  } else if(!copied){
+    alert('Copy cheyyan pattiyilla');
   }
 }
 function exportText(){
