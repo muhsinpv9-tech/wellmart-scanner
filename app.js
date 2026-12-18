@@ -1361,19 +1361,6 @@ function reOrderItem(id){
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_STAFF||CURRENT_ROLE,action:'re order'})});
   showToast('✅ Re-ordered as new');
 }
-function placeOrderItem(id){
-  const supplier=(document.getElementById('supplierName')?.value||'').trim();
-  const upd={status:'ordered',marker:'',updatedAt:Date.now(),
-    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'placed'+(supplier?' to '+supplier:'')})};
-  if(supplier) upd.supplier=supplier;
-  DB.collection('orders').doc(id).update(upd);
-  showToast('✅ Order placed');
-}
-function noStockItem(id){
-  DB.collection('orders').doc(id).update({status:'pending',marker:'nostock',supplier:'',updatedAt:Date.now(),
-    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'no stock'})});
-  showToast('🟡 Marked as no stock');
-}
 function receivedItem(id){
   DB.collection('orders').doc(id).update({status:'received',marker:'',noStockSince:0,escalated:false,updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:'received'})});
@@ -1384,17 +1371,9 @@ function notReceivedItem(id){
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:'not received'})});
   showToast('🔴 Marked as not received');
 }
-function setOrderStatus(id,status){
-  DB.collection('orders').doc(id).update({status,updatedAt:Date.now(),
-    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:status})});
-}
 function deleteOrder(id){
   if(!confirm('Delete this item?')) return;
   DB.collection('orders').doc(id).delete();
-}
-function selectedOrders(){
-  const ids=[...document.querySelectorAll('.order-check:checked')].map(c=>c.value);
-  return ORDERS.filter(o=>ids.includes(o.id));
 }
 async function assignSelected(){
   const supplier=(document.getElementById('supplierName').value||'').trim();
@@ -1413,25 +1392,4 @@ async function assignSelected(){
   });
   await batch.commit();
   showToast('✅ '+inCount+' placed, '+noCount+' waiting (1 hour)');
-}
-async function setSelectedStatus(status){
-  const sel=selectedOrders();
-  if(!sel.length){ showToast('Select items first'); return; }
-  const batch=DB.batch();
-  sel.forEach(o=>batch.update(DB.collection('orders').doc(o.id),{status,updatedAt:Date.now(),
-    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:status})}));
-  await batch.commit();
-  showToast('✅ '+sel.length+' items '+statusLabel(status));
-}
-async function shareSelected(){
-  const sel=selectedOrders().length?selectedOrders():ORDERS.filter(o=>o.status==='ordered');
-  if(!sel.length){ showToast('No items to share'); return; }
-  const lines=sel.map(o=>{
-    const costInc=(Number(o.cost||0)*1.05).toFixed(2);
-    const cf=Number(o.cf||0);
-    return `${o.name} (${costInc}) - ${o.qty||1}${cf>1?' (1x'+cf+')':' pc'}`;
-  });
-  const text=lines.join('\n');
-  try{ await navigator.clipboard.writeText(text); showToast('Copied!'); }catch(e){}
-  if(navigator.share){ try{ await navigator.share({text}); }catch(e){} }
 }
