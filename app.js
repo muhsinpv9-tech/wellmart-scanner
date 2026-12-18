@@ -158,6 +158,22 @@ function showSingle(p){
   if(btn){ btn.onclick = ()=> openGroupPopup(p); btn.classList.remove('hidden'); }
 }
 
+// Keep the dropdown visible above the phone keyboard: size it to the
+// visible viewport and scroll it into view when the keyboard is open.
+function adjustForKeyboard(){
+  const vv = window.visualViewport;
+  const ml = document.getElementById('match-list');
+  if(!vv || !ml) return;
+  const kb = Math.max(0, window.innerHeight - vv.height);
+  ml.style.maxHeight = kb > 100
+    ? Math.max(140, vv.height * 0.42) + 'px'
+    : '';
+  return kb;
+}
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize', adjustForKeyboard);
+}
+
 function showList(items){
   hideAll();
   const c=document.getElementById('list-container');
@@ -170,6 +186,13 @@ function showList(items){
       <div><div class="font-bold text-white">${p.name} ${p.isManual?'<span class="text-[10px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded-full ml-1">ADDED</span>':''}</div><div class="text-xs text-slate-400">${p.barcode} • ${p.group} • Stock: ${p.stock}</div></div>
       <div class="text-right shrink-0 ml-2"><div class="font-black text-white">MRP AED ${p.mrp.toFixed(2)}</div><div class="text-xs ${p.cost>0 && p.mrp>0 && p.cost>p.mrp ? 'text-red-400 font-black' : 'text-slate-400'}">Cost AED ${p.cost.toFixed(2)}${p.cost>0 && p.mrp>0 && p.cost>p.mrp ? ' ⚠' : ''}</div><div class="text-[10px] ${MODE==='view'?'text-amber-400':'text-emerald-400'} font-bold">${MODE==='view'?'👁 VIEW →':'+ ADD →'}</div></div>
     </div>`).join('');
+  const kb = adjustForKeyboard();
+  if(kb > 100){
+    requestAnimationFrame(()=>{
+      const inp=document.getElementById('unified-search-input');
+      if(inp) inp.scrollIntoView({block:'start', behavior:'smooth'});
+    });
+  }
 }
 
 function showNoResult(){
