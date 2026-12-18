@@ -933,6 +933,7 @@ function enterManage(){
   const badge = document.getElementById('roleBadge');
   if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : 'STAFF';
   showScreen('manageScreen');
+  startOrders();
 }
 async function hashPass(text){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wellmart:' + text));
@@ -1000,3 +1001,151 @@ window.popupChangeQty=popupChangeQty;
 setListView(LIST_VIEW);
 
 loadProducts();
+// ===== FIREBASE ORDERS =====
+const firebaseConfig = {
+  apiKey: "AIzaSyDQjoUeDuHPZ6l9zrqCqiqEySB4YEDWgMA",
+  authDomain: "wellmart-dffbf.firebaseapp.com",
+  projectId: "wellmart-dffbf",
+  storageBucket: "wellmart-dffbf.firebasestorage.app",
+  messagingSenderId: "995388994039",
+  appId: "1:995388994039:web:8c3705dac324fe3ecc3ef2"
+};
+let DB = null, ORDERS = [], ORDER_FILTER = 'all', ordersUnsub = null;
+function initFirebase(){
+  if(DB) return DB;
+  try{ firebase.initializeApp(firebaseConfig); DB = firebase.firestore(); }catch(e){ console.error(e); }
+  return DB;
+}
+function escHtml(t){ return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function startOrders(){
+  if(!initFirebase()){ showToast('Firebase connect aayilla'); return; }
+  const nameEl=document.getElementById('staffName'), secEl=document.getElementById('staffSection');
+  if(nameEl) nameEl.value = localStorage.getItem('wellmart_staff_name')||'';
+  if(secEl) secEl.value = localStorage.getItem('wellmart_staff_section')||'';
+  const tools=document.getElementById('adminTools');
+  if(tools) tools.classList.toggle('hidden', CURRENT_ROLE!=='admin');
+  if(ordersUnsub) ordersUnsub();
+  ordersUnsub = DB.collection('orders').orderBy('createdAt','desc').onSnapshot(snap=>{
+    ORDERS = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    renderOrders();
+  }, err=>{ console.error(err); showToast('Orders load cheyyan pattiyilla'); });
+}
+function setOrderFilter(f){ ORDER_FILTER=f; renderOrders(); }
+function statusBadge(st){
+  const map={pending:'bg-amber-500 text-slate-900',ordered:'bg-violet-500 text-white',received:'bg-emerald-500 text-white'};
+  return `<span class="text-[10px] font-black px-2 py-0.5 rounded-full ${map[st]||map.pending}">${(st||'pending').toUpperCase()}</span>`;
+}
+function renderOrders(){
+  const box=document.getElementById('ordersList'); if(!box) return;
+  document.querySelectorAll('#statusFilters button').forEach(b=>{
+    b.className='flex-1 py-2 rounded-full font-bold text-xs '+(b.dataset.f===ORDER_FILTER?'bg-violet-600 text-white':'bg-slate-700');
+  });
+  const counts={pending:0,ordered:0,received:0};
+  ORDERS.forEach(o=>{ if(counts[o.status]!=null) counts[o.status]++; });
+  const sum=document.getElementById('manageSummary');
+  if(sum) sum.innerHTML=['pending','ordered','received'].map(k=>
+    `<div class="bg-slate-800 border border-slate-700 rounded-2xl py-2"><div class="font-black text-lg">${counts[k]}</div><div class="text-[10px] tracking-widest text-slate-400">${k.toUpperCase()}</div></div>`).join('');
+  const q=(document.getElementById('orderSearch')?.value||'').toLowerCase();
+  const myName=(localStorage.getItem('wellmart_staff_name')||'').toLowerCase();
+  let rows=ORDERS.filter(o=>ORDER_FILTER==='all'||o.status===ORDER_FILTER);
+  if(CURRENT_ROLE==='staff' && myName) rows=rows.filter(o=>(o.staff||'').toLowerCase()===myName);
+  if(q) rows=rows.filter(o=>[o.name,o.staff,o.section,o.supplier,o.barcode].join(' ').toLowerCase().includes(q));
+  if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">Orders onnum illa</div>'; return; }
+  box.innerHTML=rows.map(o=>{
+    const dup = o.status!=='received' && ORDERS.some(x=>x.id!==o.id && x.barcode===o.barcode && x.status!=='received');
+    const canEdit = CURRENT_ROLE==='admin' || o.status==='pending';
+    return `<div class="bg-slate-800 border ${dup?'border-red-500':'border-slate-700'} rounded-2xl p-3">
+      <div class="flex gap-2 items-start">
+        ${CURRENT_ROLE==='admin'?`<input type="checkbox" class="order-check mt-1 w-5 h-5" value="${o.id}">`:''}
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] leading-tight">${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">${escHtml(o.staff||'')} • ${escHtml(o.section||'')} • ${escHtml(o.barcode||'')}${o.cf?' • CF '+escHtml(o.cf):''}</div>
+          <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.supplier?`<span class="text-[11px] font-bold text-violet-300">🏢 ${escHtml(o.supplier)}</span>`:''}${CURRENT_ROLE==='admin'&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
+        </div>
+        <div class="flex gap-1 items-center shrink-0">
+          ${canEdit?`<button onclick="orderQty('${o.id}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>`:''}
+          <b class="w-6 text-center text-sm">${o.qty||1}</b>
+          ${canEdit?`<button onclick="orderQty('${o.id}',1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">+</button>`:''}
+        </div>
+      </div>
+      <div class="flex gap-2 mt-2">
+        ${o.status!=='received'?`<button onclick="setOrderStatus('${o.id}','received')" class="flex-1 py-1.5 rounded-lg bg-emerald-700 font-bold text-[11px]">✓ RECEIVED</button>`:''}
+        ${CURRENT_ROLE==='admin'&&o.status==='ordered'?`<button onclick="setOrderStatus('${o.id}','pending')" class="flex-1 py-1.5 rounded-lg bg-amber-700 font-bold text-[11px]">PENDING</button>`:''}
+        ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="px-3 py-1.5 rounded-lg bg-red-900 font-bold text-[11px]">🗑</button>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+async function saveListOnline(){
+  const name=(document.getElementById('staffName').value||'').trim();
+  const section=(document.getElementById('staffSection').value||'').trim();
+  if(!name||!section){ showToast('Staff name-um section-um adikku'); return; }
+  if(!LIST.length){ showToast('List empty aanu. ITEM VIEW-il items add cheyyu'); return; }
+  localStorage.setItem('wellmart_staff_name',name);
+  localStorage.setItem('wellmart_staff_section',section);
+  if(!initFirebase()) return;
+  const dups=LIST.filter(it=>ORDERS.some(o=>o.barcode===it.barcode&&o.status!=='received'));
+  if(dups.length && !confirm('Ee items already order-il undu:\n'+dups.map(d=>d.name).join('\n')+'\n\nEnnittum save cheyyano?')) return;
+  try{
+    const batch=DB.batch();
+    LIST.forEach(it=>{
+      const ref=DB.collection('orders').doc();
+      batch.set(ref,{barcode:it.barcode,name:it.name,qty:it.qty||1,cf:it.cf||'',cost:Number(it.cost||0),mrp:Number(it.mrp||0),
+        staff:name,section:section,status:'pending',supplier:'',createdAt:Date.now(),updatedAt:Date.now(),
+        history:[{t:Date.now(),by:name,action:'added'}]});
+    });
+    await batch.commit();
+    showToast('✅ '+LIST.length+' items online save aayi');
+    LIST=[]; saveList(); renderList();
+  }catch(e){ console.error(e); showToast('Save cheyyan pattiyilla'); }
+}
+function orderQty(id,delta){
+  const o=ORDERS.find(x=>x.id===id); if(!o) return;
+  const qty=(o.qty||1)+delta;
+  if(qty<=0){ deleteOrder(id); return; }
+  DB.collection('orders').doc(id).update({qty,updatedAt:Date.now()});
+}
+function setOrderStatus(id,status){
+  DB.collection('orders').doc(id).update({status,updatedAt:Date.now(),
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:status})});
+}
+function deleteOrder(id){
+  if(!confirm('Ee item delete cheyyano?')) return;
+  DB.collection('orders').doc(id).delete();
+}
+function selectedOrders(){
+  const ids=[...document.querySelectorAll('.order-check:checked')].map(c=>c.value);
+  return ORDERS.filter(o=>ids.includes(o.id));
+}
+async function assignSelected(){
+  const supplier=(document.getElementById('supplierName').value||'').trim();
+  const sel=selectedOrders();
+  if(!supplier){ showToast('Supplier name adikku'); return; }
+  if(!sel.length){ showToast('Items select cheyyu'); return; }
+  const batch=DB.batch();
+  sel.forEach(o=>batch.update(DB.collection('orders').doc(o.id),{status:'ordered',supplier,updatedAt:Date.now(),
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'ordered to '+supplier})}));
+  await batch.commit();
+  showToast('✅ '+sel.length+' items '+supplier+'-nu ordered');
+}
+async function setSelectedStatus(status){
+  const sel=selectedOrders();
+  if(!sel.length){ showToast('Items select cheyyu'); return; }
+  const batch=DB.batch();
+  sel.forEach(o=>batch.update(DB.collection('orders').doc(o.id),{status,updatedAt:Date.now(),
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:status})}));
+  await batch.commit();
+  showToast('✅ '+sel.length+' items '+status);
+}
+async function shareSelected(){
+  const sel=selectedOrders().length?selectedOrders():ORDERS.filter(o=>o.status==='ordered');
+  if(!sel.length){ showToast('Share cheyyan items illa'); return; }
+  const lines=sel.map(o=>{
+    const costInc=(Number(o.cost||0)*1.05).toFixed(2);
+    const cf=Number(o.cf||0);
+    return `${o.name} (${costInc}) - ${o.qty||1}${cf>1?' (1x'+cf+')':' pc'}`;
+  });
+  const text=lines.join('\n');
+  try{ await navigator.clipboard.writeText(text); showToast('Copied!'); }catch(e){}
+  if(navigator.share){ try{ await navigator.share({text}); }catch(e){} }
+}
