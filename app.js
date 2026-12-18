@@ -1179,7 +1179,7 @@ function renderOrders(){
     mf.style.display='flex';
     const subs=ORDER_FILTER==='pending'
       ? [['all','ALL'],['new','🟢 NEW'],['nostock','🟡 NO STOCK']]
-      : [['all','ALL'],['notreceived','🔴 NOT RECEIVED']];
+      : [['all','ALL'],['notreceived','🔴 STATUS']];
     mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1.5 px-1 rounded-full font-bold text-[10px] whitespace-nowrap ${MARKER_FILTER===m?'bg-slate-500 text-white':'bg-slate-700'}">${label}</button>`).join('');
   }
   const counts={pending:0,ordered:0};
