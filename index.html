@@ -246,7 +246,7 @@
   </div>
 </div>
 
-<script src="app.js?v=49"></script>
+<script src="app.js?v=50"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
@@ -266,8 +266,27 @@
   <div class="w-full max-w-sm bg-slate-800 rounded-3xl p-5 border border-slate-700">
     <h3 class="text-white font-black text-lg tracking-widest mb-1">🛒 PLACE ORDER</h3>
     <p class="text-slate-400 text-xs mb-4">Name-um section-um adichu order place cheyyu. Adminu list kaanam.</p>
-    <input id="poName" placeholder="Staff name" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2.5">
-    <input id="poSection" placeholder="Section" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+    <select id="poName" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2.5">
+      <option value="">Staff name select cheyyu</option>
+      <option>Ashiq</option>
+      <option>Sruthi</option>
+      <option>Vyshakh</option>
+      <option>Muhsin</option>
+      <option>Simon</option>
+      <option>Muhammed</option>
+      <option>Sidheek</option>
+      <option>Ribu</option>
+    </select>
+    <select id="poSection" onchange="poSectionChange()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+      <option value="">Section select cheyyu</option>
+      <option>Food</option>
+      <option>Cosmetics</option>
+      <option>Drinks</option>
+      <option>Market</option>
+      <option>Cigarette</option>
+      <option>Supplier</option>
+    </select>
+    <input id="poSupplier" placeholder="Supplier name type cheyyu" class="hidden w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2.5">
     <button onclick="confirmPlaceOrder()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE ORDER</button>
     <button onclick="closePlaceOrder()" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Cancel</button>
   </div>

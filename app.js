@@ -1078,16 +1078,27 @@ function renderOrders(){
 function openPlaceOrder(){
   if(!LIST.length){ showToast('List empty aanu'); return; }
   document.getElementById('poName').value=localStorage.getItem('wellmart_staff_name')||'';
-  document.getElementById('poSection').value=localStorage.getItem('wellmart_staff_section')||'';
+  const savedSec=localStorage.getItem('wellmart_staff_section')||'';
+  document.getElementById('poSection').value=['Food','Cosmetics','Drinks','Market','Cigarette','Supplier'].includes(savedSec)?savedSec:'';
+  poSectionChange();
   const m=document.getElementById('placeOrderModal'); m.classList.remove('hidden'); m.classList.add('flex');
 }
 function closePlaceOrder(){
   const m=document.getElementById('placeOrderModal'); m.classList.add('hidden'); m.classList.remove('flex');
 }
+function poSectionChange(){
+  const isSup=document.getElementById('poSection').value==='Supplier';
+  document.getElementById('poSupplier').classList.toggle('hidden',!isSup);
+}
 async function confirmPlaceOrder(){
   const name=(document.getElementById('poName').value||'').trim();
-  const section=(document.getElementById('poSection').value||'').trim();
-  if(!name||!section){ showToast('Name-um section-um adikku'); return; }
+  let section=(document.getElementById('poSection').value||'').trim();
+  if(section==='Supplier'){
+    const sup=(document.getElementById('poSupplier').value||'').trim();
+    if(!sup){ showToast('Supplier name type cheyyu'); return; }
+    section='Supplier: '+sup;
+  }
+  if(!name||!section){ showToast('Name-um section-um select cheyyu'); return; }
   closePlaceOrder();
   await saveListOnline(name,section);
 }
