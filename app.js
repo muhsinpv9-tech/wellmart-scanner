@@ -1181,12 +1181,12 @@ function renderOrders(){
   if(staffF) rows=rows.filter(o=>o.staff===staffF);
   if(catF) rows=rows.filter(o=>o.section===catF);
   if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">No orders</div>'; return; }
+  VISIBLE_PENDING=rows.filter(o=>o.status==='pending').map(o=>o.id);
   box.innerHTML=rows.map(o=>{
     const dup = o.status!=='received' && ORDERS.some(x=>x.id!==o.id && x.barcode===o.barcode && x.status!=='received');
     const canEdit = CURRENT_ROLE==='admin' || o.status==='pending';
     return `<div class="border ${o.escalated?'border-emerald-400':dup?'border-red-500':'border-slate-700'} rounded-2xl p-3" style="background:${o.escalated?'linear-gradient(145deg,rgba(16,185,129,.40),rgba(4,120,87,.28))':'#1e293b'}">
       <div class="flex gap-2 items-start">
-        ${CURRENT_ROLE==='admin'?`<input type="checkbox" class="order-check mt-1 w-5 h-5" value="${o.id}">`:''}
         <div class="flex-1 min-w-0">
           <div class="text-[13px] leading-tight">${o.status==='pending'?markerDot(o)+' ':''}${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
           <div class="text-[11px] text-slate-400 mt-0.5">${escHtml(o.staff||'')} • ${escHtml(o.section||'')} • ${escHtml(o.barcode||'')}${o.cf?' • CF '+escHtml(o.cf):''}</div>
@@ -1199,7 +1199,8 @@ function renderOrders(){
         </div>
       </div>
       <div class="flex gap-2 mt-2">
-        ${o.status==='pending'&&CURRENT_ROLE==='admin'?`<button onclick="placeOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-violet-600 font-black text-[11px]">✓ PLACE ORDER</button><button onclick="noStockItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">🟡 NO STOCK</button>`:''}
+        ${o.status==='pending'&&CURRENT_ROLE==='admin'?`<button onclick="setStockSel('${o.id}','in')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='in'?'bg-emerald-500 text-white ring-2 ring-emerald-300':'bg-slate-700 text-slate-300'}">✓ IN STOCK</button><button onclick="setStockSel('${o.id}','no')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='no'?'bg-amber-500 text-slate-900 ring-2 ring-amber-300':'bg-slate-700 text-slate-300'}">🟡 NO STOCK</button>`:''}
+        ${o.status==='pending'&&CURRENT_ROLE==='staff'&&(o.marker||'new')==='nostock'?`<button onclick="reOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">↻ RE ORDER</button>`:''}
         ${o.status==='ordered'?`<button onclick="receivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">✓ RECEIVED</button><button onclick="notReceivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-red-700 font-black text-[11px]">🔴 NOT RECEIVED</button>`:''}
         ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="w-10 py-2 rounded-lg bg-red-900/70 font-bold text-[11px] shrink-0">🗑</button>`:''}
       </div>
@@ -1295,6 +1296,12 @@ function orderQty(id,delta){
   if(qty<=0){ deleteOrder(id); return; }
   DB.collection('orders').doc(id).update({qty,updatedAt:Date.now()});
 }
+function setStockSel(id,val){ STOCK_SEL[id]=val; renderOrders(); }
+function reOrderItem(id){
+  DB.collection('orders').doc(id).update({status:'pending',marker:'new',supplier:'',updatedAt:Date.now(),
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_STAFF||'staff',action:'re order'})});
+  showToast('✅ Re-ordered as new');
+}
 function placeOrderItem(id){
   const supplier=(document.getElementById('supplierName')?.value||'').trim();
   const upd={status:'ordered',marker:'',updatedAt:Date.now(),
@@ -1332,14 +1339,21 @@ function selectedOrders(){
 }
 async function assignSelected(){
   const supplier=(document.getElementById('supplierName').value||'').trim();
-  const sel=selectedOrders();
   if(!supplier){ showToast('Enter supplier name'); return; }
-  if(!sel.length){ showToast('Select items first'); return; }
-  const batch=DB.batch();
-  sel.forEach(o=>batch.update(DB.collection('orders').doc(o.id),{status:'ordered',marker:'',supplier,updatedAt:Date.now(),
-    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'ordered to '+supplier})}));
+  const ids=VISIBLE_PENDING.filter(id=>ORDERS.some(o=>o.id===id&&o.status==='pending'));
+  if(!ids.length){ showToast('No items in TO ORDER'); return; }
+  const missing=ids.filter(id=>!STOCK_SEL[id]);
+  if(missing.length){ showToast('Select IN STOCK / NO STOCK for all items ('+missing.length+' left)'); return; }
+  const batch=DB.batch(); let inCount=0,noCount=0;
+  ids.forEach(id=>{
+    if(STOCK_SEL[id]==='in'){ inCount++; batch.update(DB.collection('orders').doc(id),{status:'ordered',marker:'',supplier,updatedAt:Date.now(),
+      history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'in stock, ordered to '+supplier})}); }
+    else { noCount++; batch.update(DB.collection('orders').doc(id),{status:'pending',marker:'nostock',supplier:'',updatedAt:Date.now(),
+      history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'no stock at '+supplier})}); }
+    delete STOCK_SEL[id];
+  });
   await batch.commit();
-  showToast('✅ '+sel.length+' items '+supplier+'-nu ordered');
+  showToast('✅ '+inCount+' placed, '+noCount+' no stock');
 }
 async function setSelectedStatus(status){
   const sel=selectedOrders();
