@@ -1012,7 +1012,7 @@ const firebaseConfig = {
   messagingSenderId: "995388994039",
   appId: "1:995388994039:web:8c3705dac324fe3ecc3ef2"
 };
-let DB = null, ORDERS = [], ORDER_FILTER = 'all', ordersUnsub = null;
+let DB = null, ORDERS = [], ORDER_FILTER = 'pending', MARKER_FILTER = 'all', ordersUnsub = null;
 function initFirebase(){
   if(DB) return DB;
   try{ firebase.initializeApp(firebaseConfig); DB = firebase.firestore(); }catch(e){ console.error(e); }
@@ -1030,7 +1030,9 @@ function startOrders(){
   }, err=>{ console.error(err); showToast('Orders load cheyyan pattiyilla'); });
 }
 function setOrderFilter(f){ ORDER_FILTER=f; renderOrders(); }
-function statusLabel(st){ return st==='pending'?'TO ORDER':(st||'pending').toUpperCase(); }
+function setMarkerFilter(m){ MARKER_FILTER=m; renderOrders(); }
+function statusLabel(st){ return st==='pending'?'TO ORDER':st==='ordered'?'PLACED ORDER':(st||'pending').toUpperCase(); }
+function markerDot(o){ const m=o.marker||'new'; return m==='nostock'?'🟡':m==='notreceived'?'🔴':'🟢'; }
 function statusBadge(st){
   const map={pending:'bg-amber-500 text-slate-900',ordered:'bg-violet-500 text-white',received:'bg-emerald-500 text-white'};
   return `<span class="text-[10px] font-black px-2 py-0.5 rounded-full ${map[st]||map.pending}">${statusLabel(st)}</span>`;
@@ -1038,16 +1040,22 @@ function statusBadge(st){
 function renderOrders(){
   const box=document.getElementById('ordersList'); if(!box) return;
   document.querySelectorAll('#statusFilters button').forEach(b=>{
-    b.className='flex-1 py-2 rounded-full font-bold text-xs '+(b.dataset.f===ORDER_FILTER?'bg-violet-600 text-white':'bg-slate-700');
+    b.className='flex-1 py-2.5 rounded-full font-black text-xs '+(b.dataset.f===ORDER_FILTER?'bg-violet-600 text-white':'bg-slate-700');
   });
-  const counts={pending:0,ordered:0,received:0};
+  const mf=document.getElementById('markerFilters');
+  if(mf) mf.style.display = ORDER_FILTER==='pending' ? 'flex' : 'none';
+  document.querySelectorAll('#markerFilters button').forEach(b=>{
+    b.className='flex-1 py-1.5 rounded-full font-bold text-[11px] '+(b.dataset.m===MARKER_FILTER?'bg-slate-500 text-white':'bg-slate-700');
+  });
+  const counts={pending:0,ordered:0};
   ORDERS.forEach(o=>{ if(counts[o.status]!=null) counts[o.status]++; });
   const sum=document.getElementById('manageSummary');
-  if(sum) sum.innerHTML=['pending','ordered','received'].map(k=>
+  if(sum) sum.innerHTML=['pending','ordered'].map(k=>
     `<div class="bg-slate-800 border border-slate-700 rounded-2xl py-2"><div class="font-black text-lg">${counts[k]}</div><div class="text-[10px] tracking-widest text-slate-400">${statusLabel(k)}</div></div>`).join('');
   const q=(document.getElementById('orderSearch')?.value||'').toLowerCase();
   const myName=(localStorage.getItem('wellmart_staff_name')||'').toLowerCase();
-  let rows=ORDERS.filter(o=>ORDER_FILTER==='all'||o.status===ORDER_FILTER);
+  let rows=ORDERS.filter(o=>o.status===ORDER_FILTER);
+  if(ORDER_FILTER==='pending'&&MARKER_FILTER!=='all') rows=rows.filter(o=>(o.marker||'new')===MARKER_FILTER);
   if(CURRENT_ROLE==='staff' && myName) rows=rows.filter(o=>(o.staff||'').toLowerCase()===myName);
   if(q) rows=rows.filter(o=>[o.name,o.staff,o.section,o.supplier,o.barcode].join(' ').toLowerCase().includes(q));
   if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">Orders onnum illa</div>'; return; }
@@ -1058,7 +1066,7 @@ function renderOrders(){
       <div class="flex gap-2 items-start">
         ${CURRENT_ROLE==='admin'?`<input type="checkbox" class="order-check mt-1 w-5 h-5" value="${o.id}">`:''}
         <div class="flex-1 min-w-0">
-          <div class="text-[13px] leading-tight">${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
+          <div class="text-[13px] leading-tight">${o.status==='pending'?markerDot(o)+' ':''}${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
           <div class="text-[11px] text-slate-400 mt-0.5">${escHtml(o.staff||'')} • ${escHtml(o.section||'')} • ${escHtml(o.barcode||'')}${o.cf?' • CF '+escHtml(o.cf):''}</div>
           <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.supplier?`<span class="text-[11px] font-bold text-violet-300">🏢 ${escHtml(o.supplier)}</span>`:''}${CURRENT_ROLE==='admin'&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
         </div>
@@ -1069,10 +1077,9 @@ function renderOrders(){
         </div>
       </div>
       <div class="flex gap-2 mt-2">
-        ${CURRENT_ROLE==='admin'&&o.status==='pending'?`<button onclick="placeOrderItem('${o.id}')" class="flex-1 py-1.5 rounded-lg bg-violet-600 font-bold text-[11px]">✓ PLACED</button>`:''}
-        ${o.status!=='received'?`<button onclick="setOrderStatus('${o.id}','received')" class="flex-1 py-1.5 rounded-lg bg-emerald-700 font-bold text-[11px]">✓ RECEIVED</button>`:''}
-        ${CURRENT_ROLE==='admin'&&o.status==='ordered'?`<button onclick="setOrderStatus('${o.id}','pending')" class="flex-1 py-1.5 rounded-lg bg-amber-700 font-bold text-[11px]">TO ORDER</button>`:''}
-        ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="px-3 py-1.5 rounded-lg bg-red-900 font-bold text-[11px]">🗑</button>`:''}
+        ${o.status==='pending'&&CURRENT_ROLE==='admin'?`<button onclick="placeOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-violet-600 font-black text-[11px]">✓ PLACED</button><button onclick="noStockItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">🟡 NO STOCK</button>`:''}
+        ${o.status==='ordered'?`<button onclick="receivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">✓ RECEIVED</button><button onclick="notReceivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-red-700 font-black text-[11px]">🔴 NOT RECEIVED</button>`:''}
+        ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="px-3 py-2 rounded-lg bg-red-900 font-bold text-[11px]">🗑</button>`:''}
       </div>
     </div>`;
   }).join('');
@@ -1119,7 +1126,7 @@ async function saveListOnline(nameArg,sectionArg){
     LIST.forEach(it=>{
       const ref=DB.collection('orders').doc();
       batch.set(ref,{barcode:it.barcode,name:it.name,qty:it.qty||1,cf:it.cf||'',cost:Number(it.cost||0),mrp:Number(it.mrp||0),
-        staff:name,section:section,status:'pending',supplier:'',createdAt:Date.now(),updatedAt:Date.now(),
+        staff:name,section:section,status:'pending',marker:'new',supplier:'',createdAt:Date.now(),updatedAt:Date.now(),
         history:[{t:Date.now(),by:name,action:'added'}]});
     });
     await batch.commit();
@@ -1135,11 +1142,26 @@ function orderQty(id,delta){
 }
 function placeOrderItem(id){
   const supplier=(document.getElementById('supplierName')?.value||'').trim();
-  const upd={status:'ordered',updatedAt:Date.now(),
+  const upd={status:'ordered',marker:'',updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'placed'+(supplier?' to '+supplier:'')})};
   if(supplier) upd.supplier=supplier;
   DB.collection('orders').doc(id).update(upd);
-  showToast('✅ Placed — ORDERED tab-il pokum');
+  showToast('✅ Placed — PLACED ORDER tab-il pokum');
+}
+function noStockItem(id){
+  DB.collection('orders').doc(id).update({status:'pending',marker:'nostock',supplier:'',updatedAt:Date.now(),
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'no stock'})});
+  showToast('🟡 No stock — TO ORDER-il thanne');
+}
+function receivedItem(id){
+  DB.collection('orders').doc(id).update({status:'received',marker:'',updatedAt:Date.now(),
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:'received'})});
+  showToast('✅ Received');
+}
+function notReceivedItem(id){
+  DB.collection('orders').doc(id).update({status:'pending',marker:'notreceived',supplier:'',updatedAt:Date.now(),
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:'not received'})});
+  showToast('🔴 Not received — TO ORDER-ilekku thirichu');
 }
 function setOrderStatus(id,status){
   DB.collection('orders').doc(id).update({status,updatedAt:Date.now(),
@@ -1159,7 +1181,7 @@ async function assignSelected(){
   if(!supplier){ showToast('Supplier name adikku'); return; }
   if(!sel.length){ showToast('Items select cheyyu'); return; }
   const batch=DB.batch();
-  sel.forEach(o=>batch.update(DB.collection('orders').doc(o.id),{status:'ordered',supplier,updatedAt:Date.now(),
+  sel.forEach(o=>batch.update(DB.collection('orders').doc(o.id),{status:'ordered',marker:'',supplier,updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'ordered to '+supplier})}));
   await batch.commit();
   showToast('✅ '+sel.length+' items '+supplier+'-nu ordered');

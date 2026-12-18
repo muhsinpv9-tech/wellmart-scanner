@@ -38,24 +38,24 @@
   </div>
   <div class="flex-1 overflow-y-auto px-4 py-4">
     <div class="max-w-3xl mx-auto space-y-3">
-      <div id="manageSummary" class="grid grid-cols-3 gap-2 text-center"></div>
+      <div id="manageSummary" class="grid grid-cols-2 gap-2 text-center"></div>
       <div id="adminTools" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-2">
         <div class="flex gap-2">
           <input id="supplierName" placeholder="Supplier name" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-          <button onclick="assignSelected()" class="px-4 rounded-xl font-black text-sm bg-violet-600">ORDERED →</button>
+          <button onclick="assignSelected()" class="px-4 rounded-xl font-black text-sm bg-violet-600">PLACED →</button>
         </div>
-        <div class="flex gap-2">
-          <button onclick="setSelectedStatus('pending')" class="flex-1 py-2 rounded-xl bg-amber-600 font-bold text-xs">TO ORDER</button>
-          <button onclick="setSelectedStatus('received')" class="flex-1 py-2 rounded-xl bg-emerald-600 font-bold text-xs">RECEIVED</button>
-          <button onclick="shareSelected()" class="flex-1 py-2 rounded-xl bg-sky-600 font-bold text-xs">SHARE / COPY</button>
-        </div>
-        <div class="text-[11px] text-slate-400">Items select cheythu supplier name adichu ORDERED amarthu. Supplier stock illenkil TO ORDER aakki vere supplierku kodukkam.</div>
+        <button onclick="shareSelected()" class="w-full py-2 rounded-xl bg-sky-600 font-bold text-xs">SHARE / COPY</button>
+        <div class="text-[11px] text-slate-400">Items select cheythu supplier name adichu PLACED amarthu. Supplier stock illenkil TO ORDER aakki vere supplierku kodukkam.</div>
       </div>
       <div class="flex gap-2" id="statusFilters">
-        <button data-f="all" onclick="setOrderFilter('all')" class="flex-1 py-2 rounded-full bg-slate-700 font-bold text-xs">ALL</button>
-        <button data-f="pending" onclick="setOrderFilter('pending')" class="flex-1 py-2 rounded-full bg-slate-700 font-bold text-xs">TO ORDER</button>
-        <button data-f="ordered" onclick="setOrderFilter('ordered')" class="flex-1 py-2 rounded-full bg-slate-700 font-bold text-xs">ORDERED</button>
-        <button data-f="received" onclick="setOrderFilter('received')" class="flex-1 py-2 rounded-full bg-slate-700 font-bold text-xs">RECEIVED</button>
+        <button data-f="pending" onclick="setOrderFilter('pending')" class="flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">TO ORDER</button>
+        <button data-f="ordered" onclick="setOrderFilter('ordered')" class="flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">PLACED ORDER</button>
+      </div>
+      <div class="flex gap-1.5" id="markerFilters">
+        <button data-m="all" onclick="setMarkerFilter('all')" class="flex-1 py-1.5 rounded-full bg-slate-700 font-bold text-[11px]">ALL</button>
+        <button data-m="new" onclick="setMarkerFilter('new')" class="flex-1 py-1.5 rounded-full bg-slate-700 font-bold text-[11px]">🟢 NEW ORDER</button>
+        <button data-m="nostock" onclick="setMarkerFilter('nostock')" class="flex-1 py-1.5 rounded-full bg-slate-700 font-bold text-[11px]">🟡 NO STOCK</button>
+        <button data-m="notreceived" onclick="setMarkerFilter('notreceived')" class="flex-1 py-1.5 rounded-full bg-slate-700 font-bold text-[11px]">🔴 NOT RECEIVED</button>
       </div>
       <input id="orderSearch" oninput="renderOrders()" placeholder="Search item / staff / section / supplier..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
       <div id="ordersList" class="space-y-2 pb-6"></div>
@@ -246,7 +246,7 @@
   </div>
 </div>
 
-<script src="app.js?v=51"></script>
+<script src="app.js?v=52"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
