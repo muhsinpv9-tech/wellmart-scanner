@@ -45,6 +45,15 @@
           <button onclick="assignSelected()" class="px-4 rounded-xl font-black text-sm bg-violet-600">PLACED →</button>
         </div>
         <button onclick="shareSelected()" class="w-full py-2 rounded-xl bg-sky-600 font-bold text-xs">SHARE / COPY</button>
+        <div class="border-t border-slate-700 pt-2.5">
+          <div class="font-black text-xs mb-2">👥 STAFF MANAGEMENT</div>
+          <div class="flex gap-2">
+            <input id="newStaffName" placeholder="Staff name" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+            <input id="newStaffPass" placeholder="Password" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+            <button onclick="addStaff()" class="px-3 rounded-xl font-black text-xs bg-emerald-600">ADD STAFF</button>
+          </div>
+          <div id="staffList" class="mt-2 space-y-1.5"></div>
+        </div>
         <div class="text-[11px] text-slate-400">Items select cheythu supplier name adichu PLACED amarthu. Supplier stock illenkil TO ORDER aakki vere supplierku kodukkam.</div>
       </div>
       <div class="flex gap-2" id="statusFilters">
@@ -246,7 +255,7 @@
   </div>
 </div>
 
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

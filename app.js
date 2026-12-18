@@ -950,6 +950,54 @@ async function hashPass(text){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wellmart:' + text));
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
+const DEFAULT_STAFF=['Ashiq','Sruthi','Vyshakh','Muhsin','Simon','Muhammed','Sidheek','Ribu'];
+let STAFF_CONFIG=null;
+async function loadStaffConfig(){
+  try{
+    if(!DB) initFirebase();
+    const doc=await DB.collection('pettycash').doc('staff-config').get();
+    STAFF_CONFIG=(doc.exists&&doc.data().staff)?doc.data().staff:[];
+  }catch(e){ STAFF_CONFIG=[]; }
+  return STAFF_CONFIG;
+}
+async function saveStaffConfig(){
+  await DB.collection('pettycash').doc('staff-config').set({staff:STAFF_CONFIG});
+}
+function allStaffNames(){
+  const names=[...DEFAULT_STAFF];
+  (STAFF_CONFIG||[]).forEach(x=>{ if(!names.some(n=>n.toLowerCase()===x.name.toLowerCase())) names.push(x.name); });
+  return names;
+}
+async function renderStaffList(){
+  const el=document.getElementById('staffList'); if(!el) return;
+  await loadStaffConfig();
+  el.innerHTML=allStaffNames().map(n=>`
+    <div class="flex items-center gap-2 bg-slate-700/60 rounded-xl px-3 py-2">
+      <div class="flex-1 font-bold text-sm">${escHtml(n)}</div>
+      <button onclick="editStaffPass('${escHtml(n)}')" class="px-3 py-1.5 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">EDIT PASSWORD</button>
+    </div>`).join('');
+}
+async function addStaff(){
+  const name=(document.getElementById('newStaffName').value||'').trim();
+  const pass=(document.getElementById('newStaffPass').value||'').trim();
+  if(!name||!pass){ showToast('Name-um password-um adikku'); return; }
+  await loadStaffConfig();
+  if(allStaffNames().some(n=>n.toLowerCase()===name.toLowerCase())){ showToast('Ee staff already undu'); return; }
+  STAFF_CONFIG.push({name:name,passHash:await hashPass(pass.toLowerCase())});
+  await saveStaffConfig();
+  document.getElementById('newStaffName').value=''; document.getElementById('newStaffPass').value='';
+  renderStaffList(); showToast('✅ Staff added: '+name);
+}
+async function editStaffPass(name){
+  const pass=prompt(name+' - puthiya password adikku');
+  if(!pass) return;
+  await loadStaffConfig();
+  const h=await hashPass(pass.trim().toLowerCase());
+  const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(ex) ex.passHash=h; else STAFF_CONFIG.push({name:name,passHash:h});
+  await saveStaffConfig();
+  showToast('✅ '+name+' password maatti');
+}
 function openPassword(){
   document.getElementById('passwordTitle').textContent = 'Password';
   document.getElementById('passwordHint').textContent = 'Admin password / ningalude staff password adikku';
@@ -967,7 +1015,10 @@ function closePassword(){
 async function submitPassword(){
   const err = document.getElementById('passwordError');
   const entered = await hashPass(document.getElementById('enterPass').value.trim().toLowerCase());
+  await loadStaffConfig();
+  const custom=(STAFF_CONFIG||[]).find(x=>x.passHash===entered);
   if(entered === ADMIN_PASS_HASH){ CURRENT_ROLE = 'admin'; CURRENT_STAFF=''; }
+  else if(custom){ CURRENT_ROLE='staff'; CURRENT_STAFF=custom.name; }
   else if(STAFF_PASS_HASHES[entered]){
     CURRENT_ROLE = 'staff'; CURRENT_STAFF = STAFF_PASS_HASHES[entered];
     if(CURRENT_STAFF==='Muhsin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
@@ -1035,6 +1086,7 @@ function startOrders(){
   if(!initFirebase()){ showToast('Firebase connect aayilla'); return; }
   const tools=document.getElementById('adminTools');
   if(tools) tools.classList.toggle('hidden', CURRENT_ROLE!=='admin');
+  if(CURRENT_ROLE==='admin') renderStaffList();
   if(ordersUnsub) ordersUnsub();
   ordersUnsub = DB.collection('orders').orderBy('createdAt','desc').onSnapshot(snap=>{
     ORDERS = snap.docs.map(d=>({id:d.id, ...d.data()}));
@@ -1096,9 +1148,12 @@ function renderOrders(){
     </div>`;
   }).join('');
 }
-function openPlaceOrder(){
+async function openPlaceOrder(){
   if(!LIST.length){ showToast('List empty aanu'); return; }
-  document.getElementById('poName').value=localStorage.getItem('wellmart_staff_name')||'';
+  await loadStaffConfig();
+  const sel=document.getElementById('poName');
+  sel.innerHTML='<option value="">Staff name select cheyyu</option>'+allStaffNames().map(n=>`<option>${escHtml(n)}</option>`).join('');
+  sel.value=localStorage.getItem('wellmart_staff_name')||'';
   const savedSec=localStorage.getItem('wellmart_staff_section')||'';
   document.getElementById('poSection').value=['Food','Cosmetics','Drinks','Market','Cigarette','Supplier'].includes(savedSec)?savedSec:'';
   poSectionChange();
