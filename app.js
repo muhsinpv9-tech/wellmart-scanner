@@ -641,9 +641,11 @@ function renderList(){
   const listCount = document.getElementById('listCount');
   const totalEl = document.getElementById('totalAmount');
   if(!listDiv) return;
-  let total = 0;
+  let total = 0, totalCost = 0, totalQty = 0;
   listDiv.innerHTML = displayOrder().map(it=>{
     const amt = it.mrp*it.qty; total+=amt;
+    totalCost += Number(it.cost||0) * it.qty;
+    totalQty += it.qty;
     const costNum = Number(it.cost||0);
     const stockNum = parseFloat(it.stock);
     const isCostHigh = costNum > 0 && it.mrp > 0 && costNum > it.mrp;
@@ -678,7 +680,13 @@ function renderList(){
       </div></div>`;
   }).join('') || '';
   if(listCount) listCount.textContent = LIST.length + ' items';
-  if(totalEl) totalEl.textContent = 'Total: AED ' + total.toFixed(2);
+  if(totalEl) totalEl.textContent = 'AED ' + total.toFixed(2);
+  const tc = document.getElementById('totalCost');
+  if(tc) tc.textContent = 'AED ' + totalCost.toFixed(2);
+  const tq = document.getElementById('totalQty');
+  if(tq) tq.textContent = totalQty;
+  const ti = document.getElementById('totalItems');
+  if(ti) ti.textContent = LIST.length;
 }
 
 function exportExcel(){

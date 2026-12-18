@@ -82,9 +82,23 @@
       </div>
     </div>
     <div id="listItems" class="divide-y divide-slate-700 mt-2"></div>
-    <div class="flex justify-between pt-3 border-t border-slate-700 mt-2">
-      <span class="text-slate-400 text-sm">Total (MRP)</span>
-      <b id="totalAmount" class="text-white">Total: AED 0.00</b>
+    <div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-700 mt-2">
+      <div class="bg-slate-700/60 rounded-xl px-3 py-2">
+        <div class="text-slate-400 text-[11px]">Total Items</div>
+        <b id="totalItems" class="text-white text-sm">0</b>
+      </div>
+      <div class="bg-slate-700/60 rounded-xl px-3 py-2">
+        <div class="text-slate-400 text-[11px]">Total Qty</div>
+        <b id="totalQty" class="text-white text-sm">0</b>
+      </div>
+      <div class="bg-slate-700/60 rounded-xl px-3 py-2">
+        <div class="text-slate-400 text-[11px]">Total Cost</div>
+        <b id="totalCost" class="text-white text-sm">AED 0.00</b>
+      </div>
+      <div class="bg-slate-700/60 rounded-xl px-3 py-2">
+        <div class="text-slate-400 text-[11px]">Total MRP</div>
+        <b id="totalAmount" class="text-white text-sm">AED 0.00</b>
+      </div>
     </div>
     <button onclick="openExport()" class="w-full mt-4 bg-emerald-600 text-white py-3.5 rounded-2xl font-bold text-[15px]">⬆ EXPORT</button>
     <button onclick="clearList()" class="w-full mt-2 bg-transparent border border-red-500/50 text-red-400 py-3 rounded-2xl font-bold text-sm">Clear List</button>
@@ -145,7 +159,7 @@
   </div>
 </div>
 
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
