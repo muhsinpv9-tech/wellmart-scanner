@@ -932,7 +932,13 @@ function showScreen(id){
     else { el.classList.add('hidden'); el.classList.remove('flex'); }
   });
 }
-function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; showScreen('homeScreen'); }
+function resetOrderFilters(){
+  ORDER_FILTER='pending'; MARKER_FILTER='all'; STOCK_SEL={};
+  const sf=document.getElementById('staffFilter'), cf=document.getElementById('categoryFilter');
+  if(sf){ sf.innerHTML='<option value="">All Staff</option>'; sf.disabled=false; sf.value=''; }
+  if(cf){ cf.innerHTML='<option value="">All Categories</option>'; cf.value=''; }
+}
+function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; resetOrderFilters(); showScreen('homeScreen'); }
 function openSection(name){
   if(name === 'items'){ showScreen(null); focusSearch(); }
   else if(name === 'petty'){ showScreen('pettyScreen'); }
@@ -942,6 +948,7 @@ function openSection(name){
   }
 }
 function enterManage(){
+  resetOrderFilters();
   const badge = document.getElementById('roleBadge');
   if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : ('STAFF • '+CURRENT_STAFF.toUpperCase());
   showScreen('manageScreen');
@@ -1187,7 +1194,7 @@ function renderOrders(){
   const sum=document.getElementById('manageSummary');
   if(sum) sum.innerHTML=['pending','ordered'].map(k=>
     `<div class="bg-slate-800 border border-slate-700 rounded-2xl py-2"><div class="font-black text-lg">${counts[k]}</div><div class="text-[10px] tracking-widest text-slate-400">${statusLabel(k)}</div></div>`).join('');
-  const staffF=document.getElementById('staffFilter')?.value||'';
+  const staffF=CURRENT_ROLE==='admin'?(document.getElementById('staffFilter')?.value||''):'';
   const catF=document.getElementById('categoryFilter')?.value||'';
   const sf=document.getElementById('staffFilter'), cf=document.getElementById('categoryFilter');
   if(sf){
