@@ -910,6 +910,8 @@ function exportPDF(){
 
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
+const ADMIN_PASS_HASH = '322103b4740bf181d8bb5f69e1846ff16601b15131f2a7d6fac1ef1bc8955b43';
+const STAFF_PASS_HASH = '5eb07337c2d784c4bbd6214b2a9160e4a5843932ce324371585e4a517a317605';
 function showScreen(id){
   ['homeScreen','manageScreen','pettyScreen'].forEach(x=>{
     const el = document.getElementById(x);
@@ -937,16 +939,14 @@ async function hashPass(text){
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 function openPassword(){
-  const setup = !localStorage.getItem('wellmart_admin_pass');
-  document.getElementById('passwordTitle').textContent = setup ? 'Password Set Cheyyu' : 'Password';
-  document.getElementById('passwordHint').textContent = setup
-    ? 'Aadyam Admin passwordum Staff passwordum set cheyyu. Randum vere vere aayirikkanam.'
-    : 'Admin / Staff password adikku';
-  document.getElementById('setupFields').classList.toggle('hidden', !setup);
-  document.getElementById('enterPass').classList.toggle('hidden', setup);
+  document.getElementById('passwordTitle').textContent = 'Password';
+  document.getElementById('passwordHint').textContent = 'Admin / Staff password adikku';
+  document.getElementById('setupFields').classList.add('hidden');
+  document.getElementById('enterPass').classList.remove('hidden');
   document.getElementById('passwordError').classList.add('hidden');
   const m = document.getElementById('passwordModal');
   m.classList.remove('hidden'); m.classList.add('flex');
+  setTimeout(()=>document.getElementById('enterPass').focus(), 100);
 }
 function closePassword(){
   const m = document.getElementById('passwordModal');
@@ -954,23 +954,9 @@ function closePassword(){
 }
 async function submitPassword(){
   const err = document.getElementById('passwordError');
-  const setup = !localStorage.getItem('wellmart_admin_pass');
-  if(setup){
-    const admin = document.getElementById('setupAdminPass').value.trim();
-    const staff = document.getElementById('setupStaffPass').value.trim();
-    if(admin.length < 4 || staff.length < 4 || admin === staff){
-      err.textContent = 'Rand passwordum kuranjath 4 digit, vere vere venam';
-      err.classList.remove('hidden'); return;
-    }
-    localStorage.setItem('wellmart_admin_pass', await hashPass(admin));
-    localStorage.setItem('wellmart_staff_pass', await hashPass(staff));
-    CURRENT_ROLE = 'admin';
-    closePassword(); enterManage();
-    return;
-  }
   const entered = await hashPass(document.getElementById('enterPass').value.trim());
-  if(entered === localStorage.getItem('wellmart_admin_pass')) CURRENT_ROLE = 'admin';
-  else if(entered === localStorage.getItem('wellmart_staff_pass')) CURRENT_ROLE = 'staff';
+  if(entered === ADMIN_PASS_HASH) CURRENT_ROLE = 'admin';
+  else if(entered === STAFF_PASS_HASH) CURRENT_ROLE = 'staff';
   else { err.textContent = 'Password thettaanu'; err.classList.remove('hidden'); return; }
   document.getElementById('enterPass').value = '';
   closePassword(); enterManage();
