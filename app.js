@@ -1282,11 +1282,11 @@ async function saveListOnline(nameArg,sectionArg){
   if(!initFirebase()) return;
   try{
     const snap=await DB.collection('orders').get();
-    const existing=snap.docs.map(d=>d.data()).filter(isActiveOrder);
+    const existing=snap.docs.map(d=>({id:d.id,...d.data()})).filter(isActiveOrder);
     const dupIdx=LIST.map((it,i)=>existing.some(o=>sameItem(o,it))?i:-1).filter(i=>i>=0);
     const dups=dupIdx.map(i=>LIST[i]);
     if(dups.length){
-      PENDING_ORDER={name,section,dupIdx};
+      PENDING_ORDER={name,section,dupIdx,existingIds:[...new Set(dups.flatMap(d=>existing.filter(o=>sameItem(o,d)).map(o=>o.id)))]};
       document.getElementById('dupList').innerHTML=dups.map(d=>{
         const ex=existing.find(o=>sameItem(o,d));
         return `<div class="bg-slate-700/70 rounded-xl px-3 py-2.5"><div class="font-black text-sm text-white">${escHtml(d.name)}</div><div class="text-[11px] text-slate-300 mt-0.5">Qty ${d.qty||1} • Already: ${escHtml(ex.staff||'')} • ${escHtml(ex.section||'')} • ${statusLabel(ex.status)}</div></div>`;
@@ -1300,14 +1300,23 @@ async function saveListOnline(nameArg,sectionArg){
 function closeDup(){ const m=document.getElementById('dupModal'); m.classList.add('hidden'); m.classList.remove('flex'); PENDING_ORDER=null; }
 async function dupChoice(mode){
   if(!PENDING_ORDER) return;
-  const {name,section,dupIdx}=PENDING_ORDER;
+  const {name,section,dupIdx,existingIds}=PENDING_ORDER;
   closeDup();
   if(mode==='remove'){
     LIST=LIST.filter((it,i)=>!dupIdx.includes(i));
     if(!LIST.length){ saveList(); renderList(); showToast('Duplicate items removed. Nothing to order'); return; }
     await writeOrder(name,section,[]);
   }else{
-    await writeOrder(name,section,dupIdx);
+    // Escalate: only colour the existing card green, do not add the item again
+    try{
+      const batch=DB.batch();
+      (existingIds||[]).forEach(id=>batch.update(DB.collection('orders').doc(id),{escalated:true,updatedAt:Date.now(),
+        history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:name,action:'escalated'})}));
+      await batch.commit();
+    }catch(e){ console.error(e); }
+    LIST=LIST.filter((it,i)=>!dupIdx.includes(i));
+    if(!LIST.length){ saveList(); renderList(); showToast('⬆ Escalated'); return; }
+    await writeOrder(name,section,[]);
   }
 }
 async function writeOrder(name,section,escalateIdx){
