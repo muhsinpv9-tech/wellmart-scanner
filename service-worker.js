@@ -1,5 +1,5 @@
-const CACHE_NAME = "wellmart-cache-v4";
-const ASSETS = ["index.html","style.css","app.js","manifest.json","icon-192.jpeg","banner.png"];
+const CACHE_NAME = "wellmart-cache-v5";
+const ASSETS = ["index.html","style.css","app.js","manifest.json","icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)).catch(()=>{}));
 });
