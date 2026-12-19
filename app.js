@@ -1219,7 +1219,7 @@ function renderCash(){
     else { ccS.textContent='🟡 EXCESS AED '+fmt(diff); ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-amber-500 text-slate-900'; }
   }
   const coh=document.getElementById('counterHistory');
-  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">Shift close ${new Date(d.t).toLocaleString()}</div><div class="font-black text-sky-400 text-sm">${escHtml(d.status)}</div></div><div class="text-xs text-slate-400 mt-1">Cash ${fmt(d.cash)} • Magnetic ${fmt(d.cardMag)} • Network ${fmt(d.cardNet)} • Card ${fmt(d.card)} • To Petty ${fmt(d.toPetty)} • Total ${fmt(d.total)} • System ${fmt(d.system)}</div><button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button></div>`).join(''):'';
+  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">Shift close ${new Date(d.t).toLocaleString()}</div><div class="font-black text-sky-400 text-sm">${escHtml(d.status)}</div></div><div class="text-xs text-slate-400 mt-1">Cash ${fmt(d.cash)} • Magnetic ${fmt(d.cardMag)} • Network ${fmt(d.cardNet)} • Card ${fmt(d.card)} • To Petty ${fmt(d.toPetty)} • Total ${fmt(d.total)} • System ${fmt(d.system)}</div><button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
   const csh=document.getElementById('closeShiftHistory');
   if(csh){
     const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
@@ -1236,12 +1236,12 @@ function renderCash(){
           <div class="flex justify-between"><span>System Sale</span><span>AED ${fmt(d.system)}</span></div>
           <div class="flex justify-between font-black text-amber-400"><span>Difference</span><span>${escHtml(d.status)}</span></div>
         </div>
-        <button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button>
+        <button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button>
       </div>`).join('')
     :'<div class="text-center text-slate-400 text-sm py-3">No counter closed yet today</div>';
   }
   const dh=document.getElementById('dayHistory');
-  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>`<div class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}Closed ${escHtml(d.date)}</div><div class="font-black text-amber-400 text-sm">AED ${fmt(d.main)}</div></div><div class="text-xs text-slate-400 mt-1">Petty ${fmt(d.petty)} • Other Income ${fmt(d.income)} • Counter ${fmt(d.counter)} • Expense ${fmt(d.expense)} • Card ${fmt(d.card)} • Bank Balance ${fmt(d.bankBalance)}</div><button onclick="editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button></div>`).join(''):'';
+  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>`<div class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}Closed ${escHtml(d.date)}</div><div class="font-black text-amber-400 text-sm">AED ${fmt(d.main)}</div></div><div class="text-xs text-slate-400 mt-1">Petty ${fmt(d.petty)} • Other Income ${fmt(d.income)} • Counter ${fmt(d.counter)} • Expense ${fmt(d.expense)} • Card ${fmt(d.card)} • Bank Balance ${fmt(d.bankBalance)}</div><button onclick="editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
 }
 async function editShift(t){
   const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d) return;
@@ -1249,9 +1249,10 @@ async function editShift(t){
   const cash=ask('Cash Sale',d.cash||0); if(cash===null||isNaN(cash)) return;
   const mag=ask('Card Sale - Magnetic',d.cardMag||0); if(mag===null||isNaN(mag)) return;
   const net=ask('Card Sale - Network',d.cardNet||0); if(net===null||isNaN(net)) return;
+  const toPetty=ask('Cash to Petty',d.toPetty||0); if(toPetty===null||isNaN(toPetty)) return;
   const sys=ask('System Sale',d.system||0); if(sys===null||isNaN(sys)) return;
-  d.cash=cash; d.cardMag=mag; d.cardNet=net; d.card=mag+net; d.system=sys;
-  d.total=cash+d.card+(d.toPetty||0); d.diff=d.total-sys;
+  d.cash=cash; d.cardMag=mag; d.cardNet=net; d.card=mag+net; d.toPetty=toPetty; d.system=sys;
+  d.total=cash+d.card+toPetty; d.diff=d.total-sys;
   d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
   await saveCash(); showToast('✅ Shift updated');
 }
@@ -1263,9 +1264,22 @@ async function editDay(t){
   const counter=ask('Counter',d.counter||0); if(counter===null||isNaN(counter)) return;
   const expense=ask('Expense',d.expense||0); if(expense===null||isNaN(expense)) return;
   const card=ask('Card Total',d.card||0); if(card===null||isNaN(card)) return;
-  d.petty=petty; d.income=income; d.counter=counter; d.expense=expense; d.card=card;
+  const bank=ask('Bank Balance',d.bankBalance||0); if(bank===null||isNaN(bank)) return;
+  d.petty=petty; d.income=income; d.counter=counter; d.expense=expense; d.card=card; d.bankBalance=bank;
   d.main=petty+income+counter-expense;
   await saveCash(); showToast('✅ Day close updated');
+}
+async function deleteShift(t){
+  if(!confirm('Delete this counter close?')) return;
+  CASH.counterCloses=(CASH.counterCloses||[]).filter(x=>x.t!==t);
+  await saveCash(); showToast('🗑 Counter close deleted');
+}
+async function deleteDay(t){
+  const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
+  if(!confirm('Delete this day close?')) return;
+  CASH.bankBalance=(CASH.bankBalance||0)-Number(d.card||0);
+  CASH.days=(CASH.days||[]).filter(x=>x.t!==t);
+  await saveCash(); showToast('🗑 Day close deleted');
 }
 async function editTransfer(t){
   const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return;
