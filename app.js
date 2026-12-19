@@ -1119,7 +1119,7 @@ function setCashTab(t){
   document.querySelectorAll('#cashTabs button').forEach(b=>{
     b.className='py-2.5 rounded-full font-black text-[10px] '+(b.dataset.t===t?'bg-amber-500 text-slate-900':'bg-slate-700');
   });
-  ['main','expense','income','counter','close'].forEach(x=>{
+  ['main','income','counter','close'].forEach(x=>{
     document.getElementById('cashTab-'+x).classList.toggle('hidden',x!==t);
   });
   renderCash();

@@ -155,9 +155,8 @@
     <div class="font-black tracking-wide">PETTY CASH</div>
   </div>
   <div class="flex-1 overflow-y-auto px-3 py-3 max-w-lg w-full mx-auto">
-    <div class="grid grid-cols-5 gap-1" id="cashTabs">
+    <div class="grid grid-cols-4 gap-1" id="cashTabs">
       <button data-t="main" onclick="setCashTab('main')" class="py-2.5 rounded-full font-black text-[10px] bg-amber-500 text-slate-900">MAIN CASH</button>
-      <button data-t="expense" onclick="setCashTab('expense')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">EXPENSE &amp; PURCHASE</button>
       <button data-t="income" onclick="setCashTab('income')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">OTHER INCOME</button>
       <button data-t="counter" onclick="setCashTab('counter')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE COUNTER</button>
       <button data-t="close" onclick="setCashTab('close')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE DAY</button>
@@ -180,11 +179,9 @@
           <button id="pettyAddBtn" onclick="addPettyCash()" class="px-5 rounded-xl font-black text-slate-900" style="background:linear-gradient(145deg,#fbbf24,#d97706)">ADD</button>
         </div>
       </div>
-      <div id="cashHistory" class="mt-3 space-y-2"></div>
-    </div>
-
-    <div id="cashTab-expense" class="mt-3 hidden">
-      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+      
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3 mt-3">
+        <div class="font-black text-sm mb-2">EXPENSE &amp; PURCHASE</div>
         <div class="relative">
           <input id="expSupplier" placeholder="Supplier name" autocomplete="off" oninput="supplierInput()" onfocus="supplierInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
           <div id="supplierDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-64 overflow-y-auto"></div>
@@ -198,6 +195,8 @@
         <button onclick="saveExpense()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">SAVE</button>
       </div>
       <div id="expenseHistory" class="mt-3 space-y-2"></div>
+    
+      <div id="cashHistory" class="mt-3 space-y-2"></div>
     </div>
 
     <div id="cashTab-income" class="mt-3 hidden">
@@ -345,7 +344,7 @@
       </div>
     </div>
     <div id="listItems" class="divide-y divide-slate-700 mt-2"></div>
-    <div class="grid grid-cols-5 gap-1.5 pt-3 border-t border-slate-700 mt-2 text-center">
+    <div class="grid grid-cols-4 gap-1.5 pt-3 border-t border-slate-700 mt-2 text-center">
       <div class="bg-slate-700/60 rounded-lg px-1 py-1.5 min-w-0">
         <div class="text-slate-400 text-[10px] leading-tight">Items</div>
         <b id="totalItems" class="text-white text-[12px]">0</b>
@@ -429,7 +428,7 @@
   </div>
 </div>
 
-<script src="app.js?v=85"></script>
+<script src="app.js?v=86"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
