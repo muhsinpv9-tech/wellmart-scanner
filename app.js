@@ -1119,7 +1119,7 @@ function setCashTab(t){
   document.querySelectorAll('#cashTabs button').forEach(b=>{
     b.className='py-2.5 rounded-full font-black text-[10px] '+(b.dataset.t===t?'bg-amber-500 text-slate-900':'bg-slate-700');
   });
-  ['main','expense','income','temp','counter','close'].forEach(x=>{
+  ['main','expense','income','counter','close'].forEach(x=>{
     document.getElementById('cashTab-'+x).classList.toggle('hidden',x!==t);
   });
   renderCash();
@@ -1157,7 +1157,7 @@ function renderCash(){
     const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
     const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
     const sh=k=>shifts.reduce((a,d)=>a+Number(d[k]||0),0);
-    const lines=[['Petty Cash',CASH.petty],['Income',CASH.income],['Counter (to petty)',CASH.counter],['Temp Loan Taken (pending)',tempIn()],['Temp Pay Given (pending)',-tempOut()],['Total Expense',-totalExp],['MAIN CASH',cashMain()]];
+    const lines=[['Petty Cash',CASH.petty],['Other Income',CASH.income],['Counter (to petty)',CASH.counter],['Temp Loan Taken (pending)',tempIn()],['Temp Pay Given (pending)',-tempOut()],['Total Expense',-totalExp],['MAIN CASH',cashMain()]];
     if(shifts.length){
       lines.push(['SHIFT 1+2 CASH SALE',sh('cash')],['SHIFT 1+2 CARD SALE',sh('card')],['SHIFT 1+2 CASH TO PETTY',sh('toPetty')],['SHIFT 1+2 TOTAL',sh('cash')+sh('card')+sh('toPetty')],['SHIFT 1+2 SYSTEM SALE',sh('system')],['DIFFERENCE',(sh('cash')+sh('card')+sh('toPetty'))-sh('system')]);
     }
@@ -1170,6 +1170,7 @@ function renderCash(){
     pa.disabled=locked; pb.disabled=locked;
     pa.classList.toggle('opacity-40',locked); pb.classList.toggle('opacity-40',locked);
     pa.placeholder=locked?'Day open - petty cash locked':'Amount';
+    const box=document.getElementById('pettyAddBox'); if(box) box.classList.toggle('hidden',locked);
   }
   set('adminPettyCurrent',fmt(CASH.petty));
   const toPetty=counterToPetty();
