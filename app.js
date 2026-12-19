@@ -1133,11 +1133,11 @@ function renderCash(){
   const row=(title,sub,amt,color)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="font-black ${color} shrink-0">${amt}</div></div>`;
   const eh=document.getElementById('expenseHistory');
   if(eh) eh.innerHTML=exp.length?exp.map(e=>{
-    const editable=Date.now()-e.t<5*60*1000;
-    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.supplier||'Expense')}</div><div class="text-[11px] text-slate-400">${e.source==='counter'?'COUNTER':'PETTY'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div>${editable?`<button onclick="editExpense(${e.idx})" class="px-3 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button>`:''}</div></div>`;
+    const editable=true;
+    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.supplier||'Expense')}</div><div class="text-[11px] text-slate-400">${e.source==='counter'?'COUNTER':'PETTY'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div><button onclick="editExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`;
   }).join(''):'<div class="text-center text-slate-400 text-sm py-4">No expenses</div>';
   const ih=document.getElementById('incomeHistory');
-  if(ih) ih.innerHTML=inc.length?inc.map(e=>row(e.from||'Income',new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400')).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
+  if(ih) ih.innerHTML=inc.length?inc.map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.from||'Income')}</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div><button onclick="editIncome(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteIncome(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
   const ch=document.getElementById('cashHistory');
   if(ch){
     const all=[...(CASH.expenses||[]).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).map(e=>({...e,kind:'inc'})),...(CASH.transfers||[]).map(e=>({...e,kind:'tr'}))].sort((a,b)=>b.t-a.t);
@@ -1149,14 +1149,16 @@ function renderCash(){
       :'<div class="text-center text-slate-400 text-sm py-4">No entries</div>';
   }
   const trh=document.getElementById('transferHistory');
-  if(trh) trh.innerHTML=(CASH.transfers||[]).length?[...CASH.transfers].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Counter to Main Cash</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editTransfer(${e.t})" class="px-3 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
+  if(trh) trh.innerHTML=(CASH.transfers||[]).length?[...CASH.transfers].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Counter to Main Cash</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editTransfer(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteTransfer(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   const tph=document.getElementById('tempPayHistory');
-  if(tph) tph.innerHTML=(CASH.tempPays||[]).length?(CASH.tempPays||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.returned?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp pay')}</div><div class="text-[11px] text-slate-400">${e.returned?'RETURNED':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-amber-400">-${fmt(e.amount)}</div>${e.returned?'':`<button onclick="returnTempPay(${e.idx})" class="px-3 py-1.5 rounded-lg bg-emerald-600 font-black text-[11px]">RETURNED</button>`}</div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary payments</div>';
+  if(tph) tph.innerHTML=(CASH.tempPays||[]).length?(CASH.tempPays||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.returned?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp pay')}</div><div class="text-[11px] text-slate-400">${e.returned?'RETURNED':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-amber-400">-${fmt(e.amount)}</div>${e.returned?'':`<button onclick="returnTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 font-black text-[11px]">RETURNED</button>`}<button onclick="editTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary payments</div>';
   const tlh=document.getElementById('tempLoanHistory');
-  if(tlh) tlh.innerHTML=(CASH.tempLoans||[]).length?(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.repaid?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp loan')}</div><div class="text-[11px] text-slate-400">${e.repaid?'REPAID':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div>${e.repaid?'':`<button onclick="repayTempLoan(${e.idx})" class="px-3 py-1.5 rounded-lg bg-red-600 font-black text-[11px]">REPAID</button>`}</div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary loans</div>';
+  if(tlh) tlh.innerHTML=(CASH.tempLoans||[]).length?(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.repaid?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp loan')}</div><div class="text-[11px] text-slate-400">${e.repaid?'REPAID':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div>${e.repaid?'':`<button onclick="repayTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-600 font-black text-[11px]">REPAID</button>`}<button onclick="editTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary loans</div>';
   set('otherBankBalance','AED '+fmt(CASH.bankBalance));
   const bph=document.getElementById('bankPayHistory');
-  if(bph) bph.innerHTML=(CASH.bankPayments||[]).length?[...CASH.bankPayments].reverse().map(e=>row(e.name||'Bank payment','CHEQUE • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-violet-400')).join(''):'<div class="text-center text-slate-400 text-sm py-3">No bank payments</div>';
+  if(bph) bph.innerHTML=(CASH.bankPayments||[]).length?[...CASH.bankPayments].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Bank payment')}</div><div class="text-[11px] text-slate-400">CHEQUE • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-violet-400">-${fmt(e.amount)}</div><button onclick="editBankPay(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteBankPay(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No bank payments</div>';
+  const bmh=document.getElementById('bankMainHistory');
+  if(bmh) bmh.innerHTML=(CASH.bankMainEntries||[]).length?[...CASH.bankMainEntries].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Bank to Main Cash</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   const oh=document.getElementById('otherHistory');
   if(oh){
     const all=[...(CASH.incomes||[]).map(e=>({t:e.t,title:e.from||'Other Income',sub:'OTHER INCOME',amt:'+'+fmt(e.amount),c:'text-emerald-400'})),
@@ -1281,6 +1283,19 @@ async function deleteDay(t){
   CASH.days=(CASH.days||[]).filter(x=>x.t!==t);
   await saveCash(); showToast('🗑 Day close deleted');
 }
+
+async function deleteExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return; if(!confirm('Delete this expense?')) return; if(e.source==='counter') CASH.counter=(CASH.counter||0)-Number(e.amount||0); CASH.expenses.splice(idx,1); await saveCash(); showToast('🗑 Expense deleted'); }
+async function editIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; const from=prompt('Received from',e.from||''); if(from===null) return; const v=prompt('Amount',e.amount); if(v===null) return; const amt=Number(v); if(!(amt>=0)){showToast('Enter amount');return;} CASH.income=(CASH.income||0)+(amt-Number(e.amount||0)); e.from=from.trim()||e.from; e.amount=amt; await saveCash(); showToast('✅ Income updated'); }
+async function deleteIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; if(!confirm('Delete this income?')) return; CASH.income=(CASH.income||0)-Number(e.amount||0); CASH.incomes=CASH.incomes.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Income deleted'); }
+async function deleteTransfer(t){ const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return; if(!confirm('Delete this entry?')) return; CASH.counter=(CASH.counter||0)-Number(e.amount||0); CASH.transfers=CASH.transfers.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }
+async function editTempPay(idx){ const e=(CASH.tempPays||[])[idx]; if(!e) return; const name=prompt('Name',e.name||''); if(name===null) return; const v=prompt('Amount',e.amount); if(v===null) return; const amt=Number(v); if(!(amt>=0)){showToast('Enter amount');return;} e.name=name.trim()||e.name; e.amount=amt; await saveCash(); showToast('✅ Updated'); }
+async function deleteTempPay(idx){ if(!(CASH.tempPays||[])[idx]) return; if(!confirm('Delete this entry?')) return; CASH.tempPays.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }
+async function editTempLoan(idx){ const e=(CASH.tempLoans||[])[idx]; if(!e) return; const name=prompt('Name',e.name||''); if(name===null) return; const v=prompt('Amount',e.amount); if(v===null) return; const amt=Number(v); if(!(amt>=0)){showToast('Enter amount');return;} e.name=name.trim()||e.name; e.amount=amt; await saveCash(); showToast('✅ Updated'); }
+async function deleteTempLoan(idx){ if(!(CASH.tempLoans||[])[idx]) return; if(!confirm('Delete this entry?')) return; CASH.tempLoans.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }
+async function editBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; const name=prompt('Paid to',e.name||''); if(name===null) return; const v=prompt('Amount',e.amount); if(v===null) return; const amt=Number(v); if(!(amt>=0)){showToast('Enter amount');return;} CASH.bankBalance=(CASH.bankBalance||0)+(Number(e.amount||0)-amt); e.name=name.trim()||e.name; e.amount=amt; await saveCash(); showToast('✅ Updated'); }
+async function deleteBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; if(!confirm('Delete this bank payment?')) return; CASH.bankBalance=(CASH.bankBalance||0)+Number(e.amount||0); CASH.bankPayments=CASH.bankPayments.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Bank payment deleted'); }
+async function editBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; const v=prompt('Bank to Main Cash amount',e.amount); if(v===null) return; const amt=Number(v); if(!(amt>=0)){showToast('Enter amount');return;} const diff=amt-Number(e.amount||0); CASH.bankBalance=(CASH.bankBalance||0)-diff; CASH.bankToMain=(CASH.bankToMain||0)+diff; e.amount=amt; await saveCash(); showToast('✅ Updated'); }
+async function deleteBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; if(!confirm('Delete this entry?')) return; CASH.bankBalance=(CASH.bankBalance||0)+Number(e.amount||0); CASH.bankToMain=(CASH.bankToMain||0)-Number(e.amount||0); CASH.bankMainEntries=CASH.bankMainEntries.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }
 async function editTransfer(t){
   const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return;
   const v=prompt('Counter to Main Cash amount',e.amount); if(v===null) return;
@@ -1350,14 +1365,16 @@ async function saveExpense(){
 }
 async function editExpense(idx){
   const e=(CASH.expenses||[])[idx]; if(!e) return;
-  if(Date.now()-e.t>=5*60*1000){ showToast('Edit time finished'); renderCash(); return; }
-  const val=prompt('New amount for '+(e.supplier||'expense'),e.amount);
+  const sup=prompt('Supplier name',e.supplier||''); if(sup===null) return;
+  const src=prompt('Cash source - type PETTY or COUNTER',(e.source||'petty').toUpperCase()); if(src===null) return;
+  const newSource=src.trim().toLowerCase()==='counter'?'counter':'petty';
+  const val=prompt('New amount for '+(sup||'expense'),e.amount);
   if(val===null) return;
   const amt=Number(val);
   if(!(amt>0)){ showToast('Enter amount'); return; }
-  if(e.source==='petty'&&amt>cashMain()+Number(e.amount||0)){ showToast('Not enough main cash'); return; }
-  if(e.source==='counter') CASH.counter=(CASH.counter||0)+(amt-Number(e.amount||0));
-  e.amount=amt;
+  if(e.source==='counter') CASH.counter=(CASH.counter||0)-Number(e.amount||0);
+  if(newSource==='counter') CASH.counter=(CASH.counter||0)+amt;
+  e.supplier=sup.trim()||e.supplier; e.source=newSource; e.amount=amt;
   await saveCash(); showToast('✅ Amount updated');
 }
 async function saveTempPay(){
@@ -1412,7 +1429,7 @@ async function bankToMain(){
   if(!(amt>0)){ showToast('Enter amount'); return; }
   if(amt>(CASH.bankBalance||0)){ showToast('Not enough bank balance'); return; }
   CASH.bankBalance=(CASH.bankBalance||0)-amt;
-  CASH.bankToMain=(CASH.bankToMain||0)+amt;
+  CASH.bankToMain=(CASH.bankToMain||0)+amt; CASH.bankMainEntries=[...(CASH.bankMainEntries||[]),{amount:amt,t:Date.now()}];
   document.getElementById('bankMainAmt').value='';
   await saveCash(); showToast('✅ Added from bank to main cash');
 }
@@ -1451,7 +1468,7 @@ async function closeDay(){
   const dayCard=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0)).reduce((a,d)=>a+Number(d.card||0),0);
   CASH.bankBalance=(CASH.bankBalance||0)+dayCard;
   CASH.days=[...(CASH.days||[]),{date:new Date().toLocaleDateString(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),card:dayCard,bankBalance:CASH.bankBalance,t:Date.now()}];
-  CASH.petty=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.lastCounterCloseT=Date.now();
+  CASH.petty=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.lastCounterCloseT=Date.now();
   await saveCash(); showToast('✅ Day closed');
 }
 
