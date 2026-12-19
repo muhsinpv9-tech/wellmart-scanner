@@ -1037,7 +1037,7 @@ async function addStaff(){
   if(!ex&&!isDefault&&!pass){ showToast('Enter password'); return; }
   if(ex){ ex.profile=collectProfile(); if(pass) ex.passHash=await hashPass(pass.toLowerCase()); }
   else STAFF_CONFIG.push({name:name,passHash:pass?await hashPass(pass.toLowerCase()):'',profile:collectProfile()});
-  await saveStaffConfig(); });
+  await saveStaffConfig();
   document.getElementById('newStaffName').value=''; document.getElementById('newStaffPass').value='';
   document.getElementById('addStaffForm').classList.add('hidden');
   renderStaffList(); showToast('✅ Staff saved: '+name);
@@ -1050,7 +1050,7 @@ function editStaffPass(name){
   const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
   if(ex) ex.passHash=h; else STAFF_CONFIG.push({name:name,passHash:h});
   await saveStaffConfig();
-  showToast('✅ Password updated for '+name);
+  showToast('✅ Password updated for '+name); });
 }
 function openPassword(){
   document.getElementById('passwordTitle').textContent = 'Password';
