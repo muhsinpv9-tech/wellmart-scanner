@@ -943,7 +943,7 @@ function resetOrderFilters(){
 function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; resetOrderFilters(); showScreen('homeScreen'); }
 function openSection(name){
   if(name === 'items'){ showScreen(null); focusSearch(); }
-  else if(name === 'petty'){ showScreen('pettyScreen'); }
+  else if(name === 'petty'){ showScreen('pettyScreen'); loadCash(); }
   else if(name === 'manage' || name === 'admin'){
     CURRENT_ROLE = null; CURRENT_STAFF=''; PASSWORD_TARGET=name;
     openPassword();
@@ -1089,6 +1089,99 @@ async function submitPassword(){
   else enterManage();
 }
 
+
+// ===== PETTY CASH =====
+let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[]};
+let CASH_TAB='main';
+function cashMain(){ return (CASH.petty||0)+(CASH.income||0)+(CASH.counter||0)-(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0); }
+function fmt(n){ return Number(n||0).toFixed(2); }
+async function loadCash(){
+  if(!initFirebase()) return;
+  try{
+    const doc=await DB.collection('pettycash').doc('cash-ledger').get();
+    if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],...doc.data()};
+  }catch(e){ console.error(e); }
+  renderCash();
+}
+async function saveCash(){
+  await DB.collection('pettycash').doc('cash-ledger').set(CASH);
+  renderCash();
+}
+function setCashTab(t){
+  CASH_TAB=t;
+  document.querySelectorAll('#cashTabs button').forEach(b=>{
+    b.className='py-2.5 rounded-full font-black text-[10px] '+(b.dataset.t===t?'bg-amber-500 text-slate-900':'bg-slate-700');
+  });
+  ['main','expense','income','close'].forEach(x=>{
+    document.getElementById('cashTab-'+x).classList.toggle('hidden',x!==t);
+  });
+  renderCash();
+}
+function renderCash(){
+  const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=v;};
+  set('mainCashTotal','AED '+fmt(cashMain()));
+  set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(CASH.income)); set('colCounter',fmt(CASH.counter));
+  const exp=[...(CASH.expenses||[])].reverse();
+  const inc=[...(CASH.incomes||[])].reverse();
+  const row=(title,sub,amt,color)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="font-black ${color} shrink-0">${amt}</div></div>`;
+  const eh=document.getElementById('expenseHistory');
+  if(eh) eh.innerHTML=exp.length?exp.map(e=>row(e.supplier||'Expense',(e.source==='counter'?'COUNTER':'PETTY')+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')).join(''):'<div class="text-center text-slate-400 text-sm py-4">No expenses</div>';
+  const ih=document.getElementById('incomeHistory');
+  if(ih) ih.innerHTML=inc.length?inc.map(e=>row(e.from||'Income',new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400')).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
+  const ch=document.getElementById('cashHistory');
+  if(ch){
+    const all=[...(CASH.expenses||[]).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).map(e=>({...e,kind:'inc'}))].sort((a,b)=>b.t-a.t);
+    ch.innerHTML=all.length?all.map(e=>e.kind==='exp'
+      ? row(e.supplier||'Expense',(e.source==='counter'?'COUNTER':'PETTY')+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')
+      : row(e.from||'Income','INCOME • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400')).join('')
+      :'<div class="text-center text-slate-400 text-sm py-4">No entries</div>';
+  }
+  const cs=document.getElementById('closeSummary');
+  if(cs){
+    const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
+    cs.innerHTML=[['Petty Cash',CASH.petty],['Income',CASH.income],['Counter',CASH.counter],['Total Expense',-totalExp],['MAIN CASH',cashMain()]]
+      .map(([k,v])=>`<div class="flex justify-between ${k==='MAIN CASH'?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span>AED ${fmt(v)}</span></div>`).join('');
+  }
+  const dh=document.getElementById('dayHistory');
+  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map(d=>row('Closed '+d.date,'Petty '+fmt(d.petty)+' • Income '+fmt(d.income)+' • Counter '+fmt(d.counter)+' • Expense '+fmt(d.expense),'AED '+fmt(d.main),'text-amber-400')).join(''):'';
+}
+async function addPettyCash(){
+  const amt=Number(document.getElementById('pettyAddAmt').value||0);
+  if(!(amt>0)){ showToast('Enter amount'); return; }
+  CASH.petty=(CASH.petty||0)+amt;
+  document.getElementById('pettyAddAmt').value='';
+  await saveCash(); showToast('✅ Petty cash added');
+}
+async function saveExpense(){
+  const source=document.querySelector('input[name="expSource"]:checked')?.value;
+  const supplier=document.getElementById('expSupplier').value.trim();
+  const amt=Number(document.getElementById('expAmount').value||0);
+  if(!source){ showToast('Select PETTY or COUNTER'); return; }
+  if(!supplier){ showToast('Enter supplier name'); return; }
+  if(!(amt>0)){ showToast('Enter amount'); return; }
+  if(source==='petty'&&amt>cashMain()){ showToast('Not enough main cash'); return; }
+  if(source==='counter') CASH.counter=(CASH.counter||0)+amt;
+  CASH.expenses=[...(CASH.expenses||[]),{supplier,amount:amt,source,t:Date.now()}];
+  document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value='';
+  await saveCash(); showToast('✅ Expense saved');
+}
+async function saveIncome(){
+  const from=document.getElementById('incFrom').value.trim();
+  const amt=Number(document.getElementById('incAmount').value||0);
+  if(!from){ showToast('Enter received from'); return; }
+  if(!(amt>0)){ showToast('Enter amount'); return; }
+  CASH.income=(CASH.income||0)+amt;
+  CASH.incomes=[...(CASH.incomes||[]),{from,amount:amt,t:Date.now()}];
+  document.getElementById('incFrom').value=''; document.getElementById('incAmount').value='';
+  await saveCash(); showToast('✅ Income saved');
+}
+async function closeDay(){
+  if(!confirm('Close today? Income, counter and expenses will reset. Main cash balance carries to petty cash.')) return;
+  const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
+  CASH.days=[...(CASH.days||[]),{date:new Date().toLocaleDateString(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),t:Date.now()}];
+  CASH.petty=cashMain(); CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[];
+  await saveCash(); showToast('✅ Day closed');
+}
 
 window.handleSearch=handleSearch;
 window.searchEnter=searchEnter;

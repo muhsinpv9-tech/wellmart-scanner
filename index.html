@@ -146,10 +146,66 @@
     <button onclick="backHome()" class="w-9 h-9 rounded-full bg-black/25 font-bold">←</button>
     <div class="font-black tracking-wide">PETTY CASH</div>
   </div>
-  <div class="flex-1 flex flex-col items-center justify-center px-6 text-center">
-    <div class="text-5xl mb-4">💵</div>
-    <div class="font-bold text-lg mb-2">Petty Cash</div>
-    <p class="text-slate-400 text-sm max-w-sm">Petty cash details will be added later.</p>
+  <div class="flex-1 overflow-y-auto px-3 py-3 max-w-lg w-full mx-auto">
+    <div class="grid grid-cols-4 gap-1.5" id="cashTabs">
+      <button data-t="main" onclick="setCashTab('main')" class="py-2.5 rounded-full font-black text-[10px] bg-amber-500 text-slate-900">MAIN CASH</button>
+      <button data-t="expense" onclick="setCashTab('expense')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">EXPENSE &amp; PURCHASE</button>
+      <button data-t="income" onclick="setCashTab('income')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">INCOME</button>
+      <button data-t="close" onclick="setCashTab('close')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE DAY</button>
+    </div>
+
+    <div id="cashTab-main" class="mt-3">
+      <div class="bg-slate-800 border border-amber-500/50 rounded-3xl p-4 text-center">
+        <div class="text-[11px] tracking-widest text-slate-400">MAIN CASH</div>
+        <div id="mainCashTotal" class="font-black text-3xl text-amber-400">AED 0.00</div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mt-2 text-center">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">PETTY CASH</div><div id="colPetty" class="font-black">0.00</div></div>
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">INCOME</div><div id="colIncome" class="font-black">0.00</div></div>
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">COUNTER</div><div id="colCounter" class="font-black">0.00</div></div>
+      </div>
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3 mt-3">
+        <div class="font-black text-sm mb-2">ADD PETTY CASH</div>
+        <div class="flex gap-2">
+          <input id="pettyAddAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+          <button onclick="addPettyCash()" class="px-5 rounded-xl font-black text-slate-900" style="background:linear-gradient(145deg,#fbbf24,#d97706)">ADD</button>
+        </div>
+      </div>
+      <div id="cashHistory" class="mt-3 space-y-2"></div>
+    </div>
+
+    <div id="cashTab-expense" class="mt-3 hidden">
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+        <div class="font-black text-sm mb-2">CASH SOURCE</div>
+        <div class="flex gap-2">
+          <label class="flex-1 flex items-center justify-center gap-2 bg-slate-700 rounded-xl py-3 font-black text-sm"><input type="radio" name="expSource" value="petty" class="w-5 h-5"> PETTY</label>
+          <label class="flex-1 flex items-center justify-center gap-2 bg-slate-700 rounded-xl py-3 font-black text-sm"><input type="radio" name="expSource" value="counter" class="w-5 h-5"> COUNTER</label>
+        </div>
+        <input id="expSupplier" placeholder="Supplier name" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-3">
+        <input id="expAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+        <button onclick="saveExpense()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">SAVE</button>
+      </div>
+      <div id="expenseHistory" class="mt-3 space-y-2"></div>
+    </div>
+
+    <div id="cashTab-income" class="mt-3 hidden">
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+        <div class="font-black text-sm mb-2">INCOME (BORROWED CASH)</div>
+        <input id="incFrom" placeholder="Received from" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+        <input id="incAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+        <button onclick="saveIncome()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#10b981,#047857)">SAVE</button>
+      </div>
+      <div id="incomeHistory" class="mt-3 space-y-2"></div>
+    </div>
+
+    <div id="cashTab-close" class="mt-3 hidden">
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4">
+        <div class="font-black text-sm mb-3">TODAY SUMMARY</div>
+        <div id="closeSummary" class="space-y-1.5 text-sm"></div>
+        <button onclick="closeDay()" class="w-full mt-4 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#7c3aed,#5b21b6)">CLOSE DAY</button>
+      </div>
+      <div id="dayHistory" class="mt-3 space-y-2"></div>
+    </div>
   </div>
 </div>
 
@@ -323,7 +379,7 @@
   </div>
 </div>
 
-<script src="app.js?v=76"></script>
+<script src="app.js?v=77"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
