@@ -154,8 +154,8 @@
     <button onclick="backHome()" class="w-9 h-9 rounded-full bg-black/25 font-bold">←</button>
     <div class="font-black tracking-wide">PETTY CASH</div>
   </div>
-  <div class="flex-1 overflow-y-auto px-3 py-3 max-w-lg w-full mx-auto">
-    <div class="grid grid-cols-4 gap-1" id="cashTabs">
+  <div class="flex-1 min-h-0 overflow-y-auto px-3 py-3 max-w-lg w-full mx-auto" style="-webkit-overflow-scrolling:touch">
+    <div class="grid grid-cols-4 gap-1 sticky top-0 z-30 bg-slate-900 py-2" id="cashTabs">
       <button data-t="main" onclick="setCashTab('main')" class="py-2.5 rounded-full font-black text-[10px] bg-amber-500 text-slate-900">EXPENSE &amp; PURCHASE</button>
       <button data-t="income" onclick="setCashTab('income')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">OTHER</button>
       <button data-t="counter" onclick="setCashTab('counter')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE COUNTER</button>
@@ -470,7 +470,7 @@
   </div>
 </div>
 
-<script src="app.js?v=94"></script>
+<script src="app.js?v=95"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

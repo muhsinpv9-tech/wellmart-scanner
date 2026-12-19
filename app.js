@@ -1167,7 +1167,7 @@ function renderCash(){
     const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
     const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
     const sh=k=>shifts.reduce((a,d)=>a+Number(d[k]||0),0);
-    const cashSale=sh('cash'), cardMag=sh('cardMag'), cardNet=sh('cardNet'), card=sh('card'), toPetty=sh('toPetty'), system=sh('system');
+    const cashSale=sh('cash'), cardMag=sh('cardMag'), cardNet=sh('cardNet'), card=sh('card'), toPetty=sh('toPetty')+counterToPetty(), system=sh('system');
     const cashIn=(CASH.petty||0)+cashSale+toPetty+(CASH.income||0)+(CASH.bankToMain||0)+tempIn();
     const cashOut=totalExp+tempOut();
     const cashHand=cashIn-cashOut;
