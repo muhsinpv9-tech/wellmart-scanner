@@ -1228,7 +1228,7 @@ function renderCash(){
       +head('BANK (CARD) - SEPARATE')
       +line('Card - Magnetic',cardMag)+line('Card - Network',cardNet)
       +line('TODAY CARD TOTAL',card,true)
-      +line('BANK BALANCE (CARRIED)',(CASH.bankBalance||0)+card,true)
+      +line('BANK BALANCE (CARRIED)',(CASH.bankBalance||0)+(CASH.dayOpen?card:0),true)
       +`<div class="text-center font-black rounded-xl py-3 mt-3 ${status.includes('MATCHED')?'bg-emerald-600':status.includes('SHORT')?'bg-red-700':status.includes('EXCESS')?'bg-amber-500 text-slate-900':'bg-slate-700'}">${status}</div>`;
   }
   const pa=document.getElementById('pettyAddAmt'), pb=document.getElementById('pettyAddBtn');
@@ -1492,6 +1492,7 @@ async function closeCounter(){
   await saveCash(); showToast('✅ Counter closed - '+status);
 }
 function closeDay(){
+  if(!CASH.dayOpen){ showToast('Day is not open'); return; }
   openEdit('Close today? Income, counter and expenses will reset. Next day opens by entering petty cash.',[],async()=>{
   const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
   const dayCard=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0)).reduce((a,d)=>a+Number(d.card||0),0);
