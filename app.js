@@ -915,6 +915,8 @@ let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
 let PASSWORD_TARGET = 'manage';
 const ADMIN_PASS_HASH = '322103b4740bf181d8bb5f69e1846ff16601b15131f2a7d6fac1ef1bc8955b43';
+const SUPERVISOR_PASS_HASH = 'e85311815dbd0888aaf989710b32e05c093b5080c1696cd2c4dc860208fc8d83';
+function isAdminLike(){ return CURRENT_ROLE==='admin'||CURRENT_ROLE==='supervisor'; }
 const STAFF_PASS_HASHES = {
   '9cd03a6a2745a28d25e195330be91b91620451f351b929bef31da73936b04202':'Ashiq',
   'edfb9eeb8a0a5f9db53ac0789efcec994b2cf1bab1ecfebd37fd457873345c6f':'Sruthi',
@@ -950,7 +952,7 @@ function openSection(name){
 function enterManage(){
   resetOrderFilters();
   const badge = document.getElementById('roleBadge');
-  if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : ('STAFF • '+CURRENT_STAFF.toUpperCase());
+  if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : CURRENT_ROLE==='supervisor' ? 'SUPERVISOR' : ('STAFF • '+CURRENT_STAFF.toUpperCase());
   showScreen('manageScreen');
   startOrders();
 }
@@ -1070,6 +1072,7 @@ async function submitPassword(){
   await loadStaffConfig();
   const custom=(STAFF_CONFIG||[]).find(x=>x.passHash===entered);
   if(entered === ADMIN_PASS_HASH){ CURRENT_ROLE = 'admin'; CURRENT_STAFF=''; }
+  else if(entered === SUPERVISOR_PASS_HASH){ CURRENT_ROLE = 'supervisor'; CURRENT_STAFF=''; }
   else if(custom){ CURRENT_ROLE='staff'; CURRENT_STAFF=custom.name; }
   else if(STAFF_PASS_HASHES[entered]){
     CURRENT_ROLE = 'staff'; CURRENT_STAFF = STAFF_PASS_HASHES[entered];
@@ -1143,7 +1146,7 @@ function escHtml(t){ return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&a
 function startOrders(){
   if(!initFirebase()){ showToast('Could not connect'); return; }
   const tools=document.getElementById('adminTools');
-  if(tools) tools.classList.toggle('hidden', CURRENT_ROLE!=='admin');
+  if(tools) tools.classList.toggle('hidden', !isAdminLike());
   if(ordersUnsub) ordersUnsub();
   ordersUnsub = DB.collection('orders').orderBy('createdAt','desc').onSnapshot(snap=>{
     ORDERS = snap.docs.map(d=>({id:d.id, ...d.data()}));
@@ -1179,7 +1182,9 @@ function statusBadge(st){
 function renderOrders(){
   expireNoStock();
   const box=document.getElementById('ordersList'); if(!box) return;
+  if(CURRENT_ROLE==='supervisor') ORDER_FILTER='pending';
   document.querySelectorAll('#statusFilters button').forEach(b=>{
+    b.style.display=(CURRENT_ROLE==='supervisor'&&b.dataset.f!=='pending')?'none':'';
     b.className='flex-1 py-2.5 rounded-full font-black text-xs '+(b.dataset.f===ORDER_FILTER?'bg-violet-600 text-white':'bg-slate-700');
   });
   const mf=document.getElementById('markerFilters');
@@ -1204,7 +1209,7 @@ function renderOrders(){
   const sum=document.getElementById('manageSummary');
   if(sum) sum.innerHTML=[['new','🟢 NEW'],['placed','PLACED'],['nostock','🟡 NO STOCK'],['notreceived','🔴 NOT RECVD']].map(([k,label])=>
     `<div class="bg-slate-800 border border-slate-700 rounded-xl py-1.5 px-0.5"><div class="font-black text-base leading-tight">${counts[k]}</div><div class="text-[8px] tracking-wide text-slate-400 whitespace-nowrap">${label}</div></div>`).join('');
-  const staffF=CURRENT_ROLE==='admin'?(document.getElementById('staffFilter')?.value||''):'';
+  const staffF=isAdminLike()?(document.getElementById('staffFilter')?.value||''):'';
   const catF=document.getElementById('categoryFilter')?.value||'';
   const sf=document.getElementById('staffFilter'), cf=document.getElementById('categoryFilter');
   if(sf){
@@ -1229,13 +1234,13 @@ function renderOrders(){
   if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">No orders</div>'; return; }
   box.innerHTML=rows.map(o=>{
     const dup = isActiveOrder(o) && ORDERS.some(x=>x.id!==o.id && sameItem(x,o) && isActiveOrder(x));
-    const canEdit = CURRENT_ROLE==='admin' || o.status==='pending';
+    const canEdit = isAdminLike() || o.status==='pending';
     return `<div class="border ${o.escalated?'border-emerald-400':dup?'border-red-500':'border-slate-700'} rounded-2xl p-3" style="background:${o.escalated?'linear-gradient(145deg,rgba(16,185,129,.40),rgba(4,120,87,.28))':'#1e293b'}">
       <div class="flex gap-2 items-start">
         <div class="flex-1 min-w-0">
           <div class="text-[13px] leading-tight">${o.status==='pending'?markerDot(o)+' ':''}${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
           <div class="text-[11px] text-slate-400 mt-0.5">${escHtml(o.staff||'')} • ${escHtml(o.section||'')} • ${escHtml(o.barcode||'')}${o.cf?' • CF '+escHtml(o.cf):''}</div>
-          <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.escalated?'<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400 text-slate-900">⬆ ESCALATED</span>':''}${o.supplier?`<span class="text-[11px] font-bold text-violet-300">🏢 ${escHtml(o.supplier)}</span>`:''}${CURRENT_ROLE==='admin'&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
+          <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.escalated?'<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400 text-slate-900">⬆ ESCALATED</span>':''}${o.supplier?`<span class="text-[11px] font-bold text-violet-300">🏢 ${escHtml(o.supplier)}</span>`:''}${isAdminLike()&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
         </div>
         <div class="flex gap-1 items-center shrink-0">
           ${canEdit?`<button onclick="orderQty('${o.id}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>`:''}
@@ -1244,7 +1249,7 @@ function renderOrders(){
         </div>
       </div>
       <div class="flex gap-2 mt-2">
-        ${o.status==='pending'&&CURRENT_ROLE==='admin'&&effectiveMarker(o)!=='notreceived'?`<button onclick="setStockSel('${o.id}','in')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='in'?'bg-emerald-500 text-white ring-2 ring-emerald-300':'bg-slate-700 text-slate-300'}">✓ IN STOCK</button><button onclick="setStockSel('${o.id}','no')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='no'?'bg-amber-500 text-slate-900 ring-2 ring-amber-300':'bg-slate-700 text-slate-300'}">🟡 NO STOCK</button>`:''}
+        ${o.status==='pending'&&isAdminLike()&&effectiveMarker(o)!=='notreceived'?`<button onclick="setStockSel('${o.id}','in')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='in'?'bg-emerald-500 text-white ring-2 ring-emerald-300':'bg-slate-700 text-slate-300'}">✓ IN STOCK</button><button onclick="setStockSel('${o.id}','no')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='no'?'bg-amber-500 text-slate-900 ring-2 ring-amber-300':'bg-slate-700 text-slate-300'}">🟡 NO STOCK</button>`:''}
         ${o.status==='pending'&&((CURRENT_ROLE==='staff'&&['nostock','notreceived'].includes(effectiveMarker(o)))||(CURRENT_ROLE==='admin'&&effectiveMarker(o)==='notreceived'))?`<button onclick="reOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">↻ RE ORDER</button>`:''}
         ${o.status==='ordered'?`<button onclick="receivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">✓ RECEIVED</button><button onclick="notReceivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-red-700 font-black text-[11px]">🔴 NOT RECEIVED</button>`:''}
         ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="w-10 py-2 rounded-lg bg-red-900/70 font-bold text-[11px] shrink-0">🗑</button>`:''}
