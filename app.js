@@ -1126,11 +1126,14 @@ function renderCash(){
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=v;};
   set('mainCashTotal','AED '+fmt(cashMain()));
   set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(CASH.income)); set('colCounter',fmt(CASH.counter));
-  const exp=[...(CASH.expenses||[])].reverse();
+  const exp=(CASH.expenses||[]).map((e,i)=>({...e,idx:i})).reverse();
   const inc=[...(CASH.incomes||[])].reverse();
   const row=(title,sub,amt,color)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="font-black ${color} shrink-0">${amt}</div></div>`;
   const eh=document.getElementById('expenseHistory');
-  if(eh) eh.innerHTML=exp.length?exp.map(e=>row(e.supplier||'Expense',(e.source==='counter'?'COUNTER':'PETTY')+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')).join(''):'<div class="text-center text-slate-400 text-sm py-4">No expenses</div>';
+  if(eh) eh.innerHTML=exp.length?exp.map(e=>{
+    const editable=Date.now()-e.t<5*60*1000;
+    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.supplier||'Expense')}</div><div class="text-[11px] text-slate-400">${e.source==='counter'?'COUNTER':'PETTY'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div>${editable?`<button onclick="editExpense(${e.idx})" class="px-3 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button>`:''}</div></div>`;
+  }).join(''):'<div class="text-center text-slate-400 text-sm py-4">No expenses</div>';
   const ih=document.getElementById('incomeHistory');
   if(ih) ih.innerHTML=inc.length?inc.map(e=>row(e.from||'Income',new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400')).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
   const ch=document.getElementById('cashHistory');
@@ -1210,6 +1213,18 @@ async function saveExpense(){
   CASH.expenses=[...(CASH.expenses||[]),{supplier,amount:amt,source,t:Date.now()}];
   document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; clearExpSource();
   await saveCash(); showToast('✅ Expense saved');
+}
+async function editExpense(idx){
+  const e=(CASH.expenses||[])[idx]; if(!e) return;
+  if(Date.now()-e.t>=5*60*1000){ showToast('Edit time finished'); renderCash(); return; }
+  const val=prompt('New amount for '+(e.supplier||'expense'),e.amount);
+  if(val===null) return;
+  const amt=Number(val);
+  if(!(amt>0)){ showToast('Enter amount'); return; }
+  if(e.source==='petty'&&amt>cashMain()+Number(e.amount||0)){ showToast('Not enough main cash'); return; }
+  if(e.source==='counter') CASH.counter=(CASH.counter||0)+(amt-Number(e.amount||0));
+  e.amount=amt;
+  await saveCash(); showToast('✅ Amount updated');
 }
 async function saveIncome(){
   const from=document.getElementById('incFrom').value.trim();
@@ -1331,7 +1346,7 @@ function expireNoStock(){
     }
   });
 }
-setInterval(()=>{ if(ORDERS.length){ expireNoStock(); const m=document.getElementById('manageScreen'); if(m&&!m.classList.contains('hidden')) renderOrders(); } },60000);
+setInterval(()=>{ const ps=document.getElementById('pettyScreen'); if(ps&&!ps.classList.contains('hidden')) renderCash(); if(ORDERS.length){ expireNoStock(); const m=document.getElementById('manageScreen'); if(m&&!m.classList.contains('hidden')) renderOrders(); } },60000);
 function markerDot(o){ const m=effectiveMarker(o); return m==='nostock'?'🟡':m==='notreceived'?'🔴':'🟢'; }
 function statusBadge(st){
   const map={pending:'bg-amber-500 text-slate-900',ordered:'bg-violet-500 text-white',received:'bg-emerald-500 text-white'};
