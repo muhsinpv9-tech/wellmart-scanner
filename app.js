@@ -1091,20 +1091,22 @@ async function submitPassword(){
 
 
 // ===== PETTY CASH =====
-let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],customSuppliers:[]};
+let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[]};
 let CASH_TAB='main';
 function counterToPetty(){
   const since=CASH.lastCounterCloseT||0;
   return (CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>since).reduce((a,e)=>a+Number(e.amount||0),0)
        + (CASH.transfers||[]).filter(e=>e.t>since).reduce((a,e)=>a+Number(e.amount||0),0);
 }
-function cashMain(){ return (CASH.petty||0)+(CASH.income||0)+(CASH.counter||0)-(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0); }
+function tempOut(){ return (CASH.tempPays||[]).filter(e=>!e.returned).reduce((a,e)=>a+Number(e.amount||0),0); }
+function tempIn(){ return (CASH.tempLoans||[]).filter(e=>!e.repaid).reduce((a,e)=>a+Number(e.amount||0),0); }
+function cashMain(){ return (CASH.petty||0)+(CASH.income||0)+(CASH.counter||0)+tempIn()-tempOut()-(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0); }
 function fmt(n){ return Number(n||0).toFixed(2); }
 async function loadCash(){
   if(!initFirebase()) return;
   try{
     const doc=await DB.collection('pettycash').doc('cash-ledger').get();
-    if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],customSuppliers:[],...doc.data()};
+    if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[],...doc.data()};
   }catch(e){ console.error(e); }
   renderCash();
 }
@@ -1117,7 +1119,7 @@ function setCashTab(t){
   document.querySelectorAll('#cashTabs button').forEach(b=>{
     b.className='py-2.5 rounded-full font-black text-[10px] '+(b.dataset.t===t?'bg-amber-500 text-slate-900':'bg-slate-700');
   });
-  ['main','expense','income','counter','close'].forEach(x=>{
+  ['main','expense','income','temp','counter','close'].forEach(x=>{
     document.getElementById('cashTab-'+x).classList.toggle('hidden',x!==t);
   });
   renderCash();
@@ -1146,11 +1148,21 @@ function renderCash(){
       : row(e.from||'Income','INCOME • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400')).join('')
       :'<div class="text-center text-slate-400 text-sm py-4">No entries</div>';
   }
+  const tph=document.getElementById('tempPayHistory');
+  if(tph) tph.innerHTML=(CASH.tempPays||[]).length?(CASH.tempPays||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.returned?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp pay')}</div><div class="text-[11px] text-slate-400">${e.returned?'RETURNED':'PENDING'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-amber-400">-${fmt(e.amount)}</div>${e.returned?'':`<button onclick="returnTempPay(${e.idx})" class="px-3 py-1.5 rounded-lg bg-emerald-600 font-black text-[11px]">RETURNED</button>`}</div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary payments</div>';
+  const tlh=document.getElementById('tempLoanHistory');
+  if(tlh) tlh.innerHTML=(CASH.tempLoans||[]).length?(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.repaid?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp loan')}</div><div class="text-[11px] text-slate-400">${e.repaid?'REPAID':'PENDING'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div>${e.repaid?'':`<button onclick="repayTempLoan(${e.idx})" class="px-3 py-1.5 rounded-lg bg-red-600 font-black text-[11px]">REPAID</button>`}</div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary loans</div>';
   const cs=document.getElementById('closeSummary');
   if(cs){
     const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
-    cs.innerHTML=[['Petty Cash',CASH.petty],['Income',CASH.income],['Counter',CASH.counter],['Total Expense',-totalExp],['MAIN CASH',cashMain()]]
-      .map(([k,v])=>`<div class="flex justify-between ${k==='MAIN CASH'?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span>AED ${fmt(v)}</span></div>`).join('');
+    const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
+    const sh=k=>shifts.reduce((a,d)=>a+Number(d[k]||0),0);
+    const lines=[['Petty Cash',CASH.petty],['Income',CASH.income],['Counter (to petty)',CASH.counter],['Temp Loan Taken (pending)',tempIn()],['Temp Pay Given (pending)',-tempOut()],['Total Expense',-totalExp],['MAIN CASH',cashMain()]];
+    if(shifts.length){
+      lines.push(['SHIFT 1+2 CASH SALE',sh('cash')],['SHIFT 1+2 CARD SALE',sh('card')],['SHIFT 1+2 CASH TO PETTY',sh('toPetty')],['SHIFT 1+2 TOTAL',sh('cash')+sh('card')+sh('toPetty')],['SHIFT 1+2 SYSTEM SALE',sh('system')],['DIFFERENCE',(sh('cash')+sh('card')+sh('toPetty'))-sh('system')]);
+    }
+    cs.innerHTML=lines.map(([k,v])=>`<div class="flex justify-between ${k==='MAIN CASH'||k==='DIFFERENCE'?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span>AED ${fmt(v)}</span></div>`).join('')
+      +(shifts.length?'':'<div class="text-slate-400 text-xs pt-2">No shift closed yet today</div>');
   }
   const pa=document.getElementById('pettyAddAmt'), pb=document.getElementById('pettyAddBtn');
   if(pa&&pb){
@@ -1180,7 +1192,7 @@ async function addPettyCash(){
   if(CASH.dayOpen){ showToast('Day already open'); return; }
   const amt=Number(document.getElementById('pettyAddAmt').value||0);
   if(!(amt>0)){ showToast('Enter amount'); return; }
-  CASH.petty=(CASH.petty||0)+amt; CASH.dayOpen=true;
+  CASH.petty=(CASH.petty||0)+amt; CASH.dayOpen=true; CASH.dayStartT=Date.now(); CASH.counterCloses=(CASH.counterCloses||[]).filter(d=>d.t>CASH.dayStartT);
   document.getElementById('pettyAddAmt').value='';
   await saveCash(); showToast('✅ Day open - petty cash locked');
 }
@@ -1246,6 +1258,36 @@ async function editExpense(idx){
   if(e.source==='counter') CASH.counter=(CASH.counter||0)+(amt-Number(e.amount||0));
   e.amount=amt;
   await saveCash(); showToast('✅ Amount updated');
+}
+async function saveTempPay(){
+  const name=document.getElementById('tempPayName').value.trim();
+  const amt=Number(document.getElementById('tempPayAmount').value||0);
+  if(!name){ showToast('Enter name'); return; }
+  if(!(amt>0)){ showToast('Enter amount'); return; }
+  if(amt>cashMain()){ showToast('Not enough main cash'); return; }
+  CASH.tempPays=[...(CASH.tempPays||[]),{name,amount:amt,returned:false,t:Date.now()}];
+  document.getElementById('tempPayName').value=''; document.getElementById('tempPayAmount').value='';
+  await saveCash(); showToast('✅ Temporary cash given');
+}
+async function returnTempPay(idx){
+  const e=(CASH.tempPays||[])[idx]; if(!e||e.returned) return;
+  e.returned=true; e.returnedT=Date.now();
+  await saveCash(); showToast('✅ Cash returned to main cash');
+}
+async function saveTempLoan(){
+  const name=document.getElementById('tempLoanName').value.trim();
+  const amt=Number(document.getElementById('tempLoanAmount').value||0);
+  if(!name){ showToast('Enter name'); return; }
+  if(!(amt>0)){ showToast('Enter amount'); return; }
+  CASH.tempLoans=[...(CASH.tempLoans||[]),{name,amount:amt,repaid:false,t:Date.now()}];
+  document.getElementById('tempLoanName').value=''; document.getElementById('tempLoanAmount').value='';
+  await saveCash(); showToast('✅ Temporary cash taken');
+}
+async function repayTempLoan(idx){
+  const e=(CASH.tempLoans||[])[idx]; if(!e||e.repaid) return;
+  if(Number(e.amount)>cashMain()){ showToast('Not enough main cash'); return; }
+  e.repaid=true; e.repaidT=Date.now();
+  await saveCash(); showToast('✅ Temporary loan repaid');
 }
 async function saveIncome(){
   const from=document.getElementById('incFrom').value.trim();
