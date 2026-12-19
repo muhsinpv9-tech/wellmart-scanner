@@ -1186,6 +1186,25 @@ function renderCash(){
   }
   const coh=document.getElementById('counterHistory');
   if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>row('Shift close '+new Date(d.t).toLocaleString(),'Cash '+fmt(d.cash)+' • Magnetic '+fmt(d.cardMag)+' • Network '+fmt(d.cardNet)+' • Card '+fmt(d.card)+' • To Petty '+fmt(d.toPetty)+' • System '+fmt(d.system),d.status,'text-sky-400')).join(''):'';
+  const csh=document.getElementById('closeShiftHistory');
+  if(csh){
+    const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
+    csh.innerHTML=shifts.length?shifts.map((d,i)=>`
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+        <div class="flex justify-between"><div class="font-black text-sm">COUNTER CLOSE ${i+1}</div><div class="text-[11px] text-slate-400">${new Date(d.t).toLocaleString()}</div></div>
+        <div class="text-sm mt-2 space-y-1">
+          <div class="flex justify-between"><span>Cash Sale</span><span>AED ${fmt(d.cash)}</span></div>
+          <div class="flex justify-between"><span>Card - Magnetic</span><span>AED ${fmt(d.cardMag)}</span></div>
+          <div class="flex justify-between"><span>Card - Network</span><span>AED ${fmt(d.cardNet)}</span></div>
+          <div class="flex justify-between"><span>Total Card Sale</span><span>AED ${fmt(d.card)}</span></div>
+          <div class="flex justify-between"><span>Cash to Petty</span><span>AED ${fmt(d.toPetty)}</span></div>
+          <div class="flex justify-between font-black"><span>Total</span><span>AED ${fmt(d.total)}</span></div>
+          <div class="flex justify-between"><span>System Sale</span><span>AED ${fmt(d.system)}</span></div>
+          <div class="flex justify-between font-black text-amber-400"><span>Difference</span><span>${escHtml(d.status)}</span></div>
+        </div>
+      </div>`).join('')
+    :'<div class="text-center text-slate-400 text-sm py-3">No counter closed yet today</div>';
+  }
   const dh=document.getElementById('dayHistory');
   if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map(d=>row('Closed '+d.date,'Petty '+fmt(d.petty)+' • Income '+fmt(d.income)+' • Counter '+fmt(d.counter)+' • Expense '+fmt(d.expense),'AED '+fmt(d.main),'text-amber-400')).join(''):'';
 }
