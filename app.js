@@ -1110,7 +1110,21 @@ async function loadCash(){
   }catch(e){ console.error(e); }
   renderCash();
 }
+function recomputeShifts(){
+  if(!CASH.dayOpen) return;
+  const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0)).sort((a,b)=>a.t-b.t);
+  let since=CASH.dayStartT||0;
+  shifts.forEach(d=>{
+    d.toPetty=(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>since&&e.t<=d.t).reduce((a,e)=>a+Number(e.amount||0),0)
+      +(CASH.transfers||[]).filter(e=>e.t>since&&e.t<=d.t).reduce((a,e)=>a+Number(e.amount||0),0);
+    d.total=Number(d.cash||0)+Number(d.card||0)+d.toPetty;
+    d.diff=d.total-Number(d.system||0);
+    d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
+    since=d.t;
+  });
+}
 async function saveCash(){
+  recomputeShifts();
   await DB.collection('pettycash').doc('cash-ledger').set(CASH);
   renderCash();
 }
@@ -1276,40 +1290,13 @@ function editShift(t){ const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d)
     d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
     await saveCash(); showToast('✅ Shift updated'); }); }
 function editDay(t){ const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
-  openEdit('EDIT DAY CLOSE',[
-    {key:'petty',label:'Petty Cash',value:d.petty||0,type:'number'},
-    {key:'income',label:'Other Income',value:d.income||0,type:'number'},
-    {key:'counter',label:'Counter',value:d.counter||0,type:'number'},
-    {key:'expense',label:'Expense',value:d.expense||0,type:'number'},
-    {key:'card',label:'Card Total',value:d.card||0,type:'number'},
-    {key:'bank',label:'Bank Balance',value:d.bankBalance||0,type:'number'}],async v=>{
-    d.petty=v.petty; d.income=v.income; d.counter=v.counter; d.expense=v.expense; d.card=v.card; d.bankBalance=v.bank;
-    d.main=v.petty+v.income+v.counter-v.expense;
-    await saveCash(); showToast('✅ Day close updated'); }); }
-function deleteShift(t){ confirmEdit('Delete this counter close?',async()=>{ CASH.counterCloses=(CASH.counterCloses||[]).filter(x=>x.t!==t); await saveCash(); showToast('🗑 Counter close deleted'); }); }
-function deleteDay(t){ const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return; confirmEdit('Delete this day close?',async()=>{ CASH.bankBalance=(CASH.bankBalance||0)-Number(d.card||0); CASH.days=CASH.days.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Day close deleted'); }); }
-
-function deleteExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return; confirmEdit('Delete this expense?',async()=>{ if(e.source==='counter') CASH.counter=(CASH.counter||0)-Number(e.amount||0); CASH.expenses.splice(idx,1); await saveCash(); showToast('🗑 Expense deleted'); }); }
-function editIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT OTHER INCOME',[{key:'from',label:'Received from',value:e.from||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH.income=(CASH.income||0)+(v.amount-Number(e.amount||0)); e.from=v.from.trim()||e.from; e.amount=v.amount; await saveCash(); showToast('✅ Income updated'); }); }
-function deleteIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this income?',async()=>{ CASH.income=(CASH.income||0)-Number(e.amount||0); CASH.incomes=CASH.incomes.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Income deleted'); }); }
-function deleteTransfer(t){ const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this entry?',async()=>{ CASH.counter=(CASH.counter||0)-Number(e.amount||0); CASH.transfers=CASH.transfers.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }); }
-function editTempPay(idx){ const e=(CASH.tempPays||[])[idx]; if(!e) return; openEdit('EDIT TEMP PAY',[{key:'name',label:'Name',value:e.name||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ e.name=v.name.trim()||e.name; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
-function deleteTempPay(idx){ if(!(CASH.tempPays||[])[idx]) return; confirmEdit('Delete this entry?',async()=>{ CASH.tempPays.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }); }
-function editTempLoan(idx){ const e=(CASH.tempLoans||[])[idx]; if(!e) return; openEdit('EDIT TEMP LOAN',[{key:'name',label:'Name',value:e.name||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ e.name=v.name.trim()||e.name; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
-function deleteTempLoan(idx){ if(!(CASH.tempLoans||[])[idx]) return; confirmEdit('Delete this entry?',async()=>{ CASH.tempLoans.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }); }
-function editBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT BANK PAYMENT',[{key:'name',label:'Paid to',value:e.name||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH.bankBalance=(CASH.bankBalance||0)+(Number(e.amount||0)-v.amount); e.name=v.name.trim()||e.name; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
-function deleteBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this bank payment?',async()=>{ CASH.bankBalance=(CASH.bankBalance||0)+Number(e.amount||0); CASH.bankPayments=CASH.bankPayments.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Bank payment deleted'); }); }
-function editBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT BANK TO MAIN CASH',[{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ const diff=v.amount-Number(e.amount||0); CASH.bankBalance=(CASH.bankBalance||0)-diff; CASH.bankToMain=(CASH.bankToMain||0)+diff; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
-function deleteBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this entry?',async()=>{ CASH.bankBalance=(CASH.bankBalance||0)+Number(e.amount||0); CASH.bankToMain=(CASH.bankToMain||0)-Number(e.amount||0); CASH.bankMainEntries=CASH.bankMainEntries.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }); }
-function editTransfer(t){ const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT COUNTER TO MAIN CASH',[{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH.counter=(CASH.counter||0)+(v.amount-Number(e.amount||0)); e.amount=v.amount; await saveCash(); showToast('✅ Entry updated'); }); }
-async function addPettyCash(){
-  if(CASH.dayOpen){ showToast('Day already open'); return; }
-  const amt=Number(document.getElementById('pettyAddAmt').value||0);
-  if(!(amt>0)){ showToast('Enter amount'); return; }
-  CASH.petty=(CASH.petty||0)+amt; CASH.dayOpen=true; CASH.dayStartT=Date.now(); 
-  document.getElementById('pettyAddAmt').value='';
-  await saveCash(); showToast('✅ Day open - petty cash locked');
-}
+  openEdit('DAY CLOSE DETAILS (auto)',[
+    {key:'petty',label:'Petty Cash (auto)',value:d.petty||0,type:'number',readonly:true},
+    {key:'income',label:'Other Income (auto)',value:d.income||0,type:'number',readonly:true},
+    {key:'counter',label:'Counter (auto)',value:d.counter||0,type:'number',readonly:true},
+    {key:'expense',label:'Expense (auto)',value:d.expense||0,type:'number',readonly:true},
+    {key:'card',label:'Card Total (auto)',value:d.card||0,type:'number',readonly:true},
+    {key:'bank',label:'Bank Balance (auto)',value:d.bankBalance||0,type:'number',readonly:true}],async()=>{}); }
 async function addFromCounter(){
   const amt=Number(document.getElementById('counterAddAmt').value||0);
   if(!(amt>0)){ showToast('Enter amount'); return; }
