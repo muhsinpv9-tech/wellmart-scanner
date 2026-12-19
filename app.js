@@ -1037,14 +1037,14 @@ async function addStaff(){
   if(!ex&&!isDefault&&!pass){ showToast('Enter password'); return; }
   if(ex){ ex.profile=collectProfile(); if(pass) ex.passHash=await hashPass(pass.toLowerCase()); }
   else STAFF_CONFIG.push({name:name,passHash:pass?await hashPass(pass.toLowerCase()):'',profile:collectProfile()});
-  await saveStaffConfig();
+  await saveStaffConfig(); });
   document.getElementById('newStaffName').value=''; document.getElementById('newStaffPass').value='';
   document.getElementById('addStaffForm').classList.add('hidden');
   renderStaffList(); showToast('✅ Staff saved: '+name);
 }
-async function editStaffPass(name){
-  const pass=prompt('New password for '+name);
-  if(!pass) return;
+function editStaffPass(name){
+  openEdit('NEW PASSWORD - '+name,[{key:'pass',label:'New password',value:''}],async v=>{
+  const pass=v.pass; if(!pass) return;
   await loadStaffConfig();
   const h=await hashPass(pass.trim().toLowerCase());
   const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
@@ -1455,14 +1455,14 @@ async function closeCounter(){
   document.getElementById('ccCash').value=''; document.getElementById('ccCardMag').value=''; document.getElementById('ccCardNet').value=''; document.getElementById('ccSystem').value='';
   await saveCash(); showToast('✅ Counter closed - '+status);
 }
-async function closeDay(){
-  if(!confirm('Close today? Income, counter and expenses will reset. Next day opens by entering petty cash.')) return;
+function closeDay(){
+  openEdit('Close today? Income, counter and expenses will reset. Next day opens by entering petty cash.',[],async()=>{
   const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
   const dayCard=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0)).reduce((a,d)=>a+Number(d.card||0),0);
   CASH.bankBalance=(CASH.bankBalance||0)+dayCard;
   CASH.days=[...(CASH.days||[]),{date:new Date().toLocaleDateString(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),card:dayCard,bankBalance:CASH.bankBalance,t:Date.now()}];
   CASH.petty=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.lastCounterCloseT=Date.now();
-  await saveCash(); showToast('✅ Day closed');
+  await saveCash(); showToast('✅ Day closed'); },'CLOSE DAY');
 }
 
 window.handleSearch=handleSearch;
@@ -1757,8 +1757,7 @@ function notReceivedItem(id){
   showToast('🔴 Marked as not received');
 }
 function deleteOrder(id){
-  if(!confirm('Delete this item?')) return;
-  DB.collection('orders').doc(id).delete();
+  confirmEdit('Delete this item?',async()=>{ DB.collection('orders').doc(id).delete(); });
 }
 async function assignSelected(){
   const supplier=(document.getElementById('supplierName').value||'').trim();
