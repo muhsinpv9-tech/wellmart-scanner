@@ -1172,7 +1172,7 @@ function renderCash(){
     const cashOut=totalExp+tempOut();
     const cashHand=cashIn-cashOut;
     const tallyTotal=cashHand;
-    const tallyExpected=(CASH.petty||0)+(system-card)+(CASH.income||0)+(CASH.bankToMain||0)+tempIn()-tempOut()-totalExp;
+    const tallyExpected=(CASH.petty||0)+(system-card)+counterToPetty()+(CASH.income||0)+(CASH.bankToMain||0)+tempIn()-tempOut()-totalExp;
     const diff=tallyTotal-tallyExpected;
     const status=!shifts.length?'NO COUNTER CLOSED':Math.abs(diff)<0.005?'✅ MATCHED':diff<0?'🔴 SHORT AED '+fmt(-diff):'🟡 EXCESS AED '+fmt(diff);
     const line=(k,v,bold)=>`<div class="flex justify-between ${bold?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span>AED ${fmt(v)}</span></div>`;
