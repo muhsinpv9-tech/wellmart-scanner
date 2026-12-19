@@ -1091,7 +1091,7 @@ async function submitPassword(){
 
 
 // ===== PETTY CASH =====
-let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[]};
+let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],customSuppliers:[]};
 let CASH_TAB='main';
 function counterToPetty(){
   const since=CASH.lastCounterCloseT||0;
@@ -1104,7 +1104,7 @@ async function loadCash(){
   if(!initFirebase()) return;
   try{
     const doc=await DB.collection('pettycash').doc('cash-ledger').get();
-    if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],...doc.data()};
+    if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],customSuppliers:[],...doc.data()};
   }catch(e){ console.error(e); }
   renderCash();
 }
@@ -1199,7 +1199,7 @@ function supplierInput(){
   const dd=document.getElementById('supplierDropdown');
   if(!q){ dd.classList.add('hidden'); return; }
   const words=q.split(/\s+/);
-  const hits=SUPPLIERS.filter(n=>words.every(w=>n.toLowerCase().includes(w))).slice(0,30);
+  const hits=[...SUPPLIERS,...(CASH.customSuppliers||[])].filter(n=>words.every(w=>n.toLowerCase().includes(w))).slice(0,30);
   dd.innerHTML=hits.length?hits.map(n=>`<button type="button" onmousedown="pickSupplier(this.dataset.n)" data-n="${escHtml(n)}" class="w-full text-left px-3 py-2.5 text-sm font-bold border-b border-slate-700 last:border-0">${escHtml(n)}</button>`).join('')
     :'<div class="px-3 py-2.5 text-sm text-slate-400">No supplier found</div>';
   dd.classList.remove('hidden');
@@ -1229,6 +1229,9 @@ async function saveExpense(){
   if(source==='petty'&&amt>cashMain()){ showToast('Not enough main cash'); return; }
   if(source==='counter') CASH.counter=(CASH.counter||0)+amt;
   CASH.expenses=[...(CASH.expenses||[]),{supplier,amount:amt,source,t:Date.now()}];
+  const allSup=[...SUPPLIERS,...(CASH.customSuppliers||[])];
+  if(supplier&&!allSup.some(n=>n.toLowerCase()===supplier.toLowerCase()))
+    CASH.customSuppliers=[...(CASH.customSuppliers||[]),supplier.toUpperCase()];
   document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; clearExpSource();
   await saveCash(); showToast('✅ Expense saved');
 }
