@@ -1157,12 +1157,33 @@ function renderCash(){
     const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
     const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
     const sh=k=>shifts.reduce((a,d)=>a+Number(d[k]||0),0);
-    const lines=[['Petty Cash',CASH.petty],['Other Income',CASH.income],['Counter (to petty)',CASH.counter],['Temp Loan Taken (pending)',tempIn()],['Temp Pay Given (pending)',-tempOut()],['Total Expense',-totalExp],['MAIN CASH',cashMain()]];
-    if(shifts.length){
-      lines.push(['TOTAL CASH SALE',sh('cash')],['TOTAL CARD SALE - MAGNETIC',sh('cardMag')],['TOTAL CARD SALE - NETWORK',sh('cardNet')],['TOTAL CARD SALE',sh('card')],['TOTAL CASH TO PETTY',sh('toPetty')],['TOTAL',sh('cash')+sh('card')+sh('toPetty')],['TOTAL SYSTEM SALE',sh('system')],['DIFFERENCE',(sh('cash')+sh('card')+sh('toPetty'))-sh('system')]);
-    }
-    cs.innerHTML=lines.map(([k,v])=>`<div class="flex justify-between ${k==='MAIN CASH'||k==='DIFFERENCE'?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span>AED ${fmt(v)}</span></div>`).join('')
-      +(shifts.length?'':'<div class="text-slate-400 text-xs pt-2">No shift closed yet today</div>');
+    const cashSale=sh('cash'), cardMag=sh('cardMag'), cardNet=sh('cardNet'), card=sh('card'), toPetty=sh('toPetty'), system=sh('system');
+    const cashIn=(CASH.petty||0)+cashSale+toPetty+(CASH.income||0)+tempIn();
+    const cashOut=totalExp+tempOut();
+    const cashHand=cashIn-cashOut;
+    const tallyTotal=cashHand+card;
+    const tallyExpected=(CASH.petty||0)+system+(CASH.income||0)+tempIn()-tempOut()-totalExp;
+    const diff=tallyTotal-tallyExpected;
+    const status=!shifts.length?'NO COUNTER CLOSED':Math.abs(diff)<0.005?'✅ MATCHED':diff<0?'🔴 SHORT AED '+fmt(-diff):'🟡 EXCESS AED '+fmt(diff);
+    const line=(k,v,bold)=>`<div class="flex justify-between ${bold?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span>AED ${fmt(v)}</span></div>`;
+    const head=t=>`<div class="font-black text-[11px] tracking-widest text-slate-400 pt-3">${t}</div>`;
+    cs.innerHTML=
+      head('CASH IN')
+      +line('Petty Cash',CASH.petty)+line('Total Cash Sale',cashSale)+line('Cash to Petty',toPetty)
+      +line('Other Income',CASH.income)+line('Temp Cash Loan Taken',tempIn())
+      +line('TOTAL CASH IN',cashIn,true)
+      +head('CASH OUT')
+      +line('Purchase & Expense',-totalExp)+line('Temp Cash Pay Given',-tempOut())
+      +line('TOTAL CASH OUT',-cashOut,true)
+      +line('CASH IN HAND',cashHand,true)
+      +head('BANK (CARD)')
+      +line('Card - Magnetic',cardMag)+line('Card - Network',cardNet)
+      +line('TOTAL BANK',card,true)
+      +head('FINAL TALLY')
+      +line('Cash in Hand + Bank',tallyTotal)
+      +line('Petty + System Sale + Other Income + Temp Loan - Temp Pay - Expense',tallyExpected)
+      +line('Total System Sale',system)
+      +`<div class="text-center font-black rounded-xl py-3 mt-3 ${status.includes('MATCHED')?'bg-emerald-600':status.includes('SHORT')?'bg-red-700':status.includes('EXCESS')?'bg-amber-500 text-slate-900':'bg-slate-700'}">${status}</div>`;
   }
   const pa=document.getElementById('pettyAddAmt'), pb=document.getElementById('pettyAddBtn');
   if(pa&&pb){
