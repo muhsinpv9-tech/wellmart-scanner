@@ -1195,9 +1195,26 @@ function renderCash(){
     const status=!shifts.length?'NO COUNTER CLOSED':Math.abs(diff)<0.005?'✅ MATCHED':diff<0?'🔴 SHORT AED '+fmt(-diff):'🟡 EXCESS AED '+fmt(diff);
     const line=(k,v,bold)=>`<div class="flex justify-between ${bold?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span>AED ${fmt(v)}</span></div>`;
     const head=t=>`<div class="font-black text-[11px] tracking-widest text-slate-400 pt-3">${t}</div>`;
+    const sub=(k,v)=>`<div class="flex justify-between text-[13px] text-slate-400 pl-4"><span>${k}</span><span>AED ${fmt(v)}</span></div>`;
+    let sinceB=CASH.dayStartT||0, breakdown='';
+    [...shifts].sort((a,b)=>a.t-b.t).forEach((d,i)=>{
+      const exp=(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>sinceB&&e.t<=d.t).reduce((a,e)=>a+Number(e.amount||0),0);
+      const tr=(CASH.transfers||[]).filter(e=>e.t>sinceB&&e.t<=d.t).reduce((a,e)=>a+Number(e.amount||0),0);
+      breakdown+=`<div class="text-[12px] font-black tracking-widest text-slate-500 pl-4 pt-1">SHIFT ${i+1}</div>`
+        +sub('Counter Cash',d.cash)+sub('Expense & Purchase',exp)+sub('To Petty',tr)
+        +`<div class="flex justify-between text-[13px] font-black text-slate-300 pl-4"><span>Shift ${i+1} Total</span><span>AED ${fmt(Number(d.cash||0)+exp+tr)}</span></div>`;
+      sinceB=d.t;
+    });
+    const liveExp=(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>sinceB).reduce((a,e)=>a+Number(e.amount||0),0);
+    const liveTr=(CASH.transfers||[]).filter(e=>e.t>sinceB).reduce((a,e)=>a+Number(e.amount||0),0);
+    if(CASH.dayOpen&&(liveExp||liveTr)){
+      breakdown+=`<div class="text-[12px] font-black tracking-widest text-slate-500 pl-4 pt-1">SHIFT ${shifts.length+1} (RUNNING)</div>`
+        +sub('Counter Cash',0)+sub('Expense & Purchase',liveExp)+sub('To Petty',liveTr)
+        +`<div class="flex justify-between text-[13px] font-black text-slate-300 pl-4"><span>Shift ${shifts.length+1} Total</span><span>AED ${fmt(liveExp+liveTr)}</span></div>`;
+    }
     cs.innerHTML=
       head('CASH IN')
-      +line('Petty Cash',CASH.petty)+line('Total Cash Sale',cashSale+toPetty)
+      +line('Petty Cash',CASH.petty)+line('Total Cash Sale',cashSale+toPetty)+breakdown
       +line('Other Income',CASH.income)+line('Bank to Main Cash',CASH.bankToMain)+line('Temp Cash Loan Taken',tempIn())
       +line('TOTAL CASH IN',cashIn,true)
       +head('CASH OUT')
