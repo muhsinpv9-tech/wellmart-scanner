@@ -1217,7 +1217,7 @@ function renderCash(){
     else { ccS.textContent='🟡 EXCESS AED '+fmt(diff); ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-amber-500 text-slate-900'; }
   }
   const coh=document.getElementById('counterHistory');
-  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>row('Shift close '+new Date(d.t).toLocaleString(),'Cash '+fmt(d.cash)+' • Magnetic '+fmt(d.cardMag)+' • Network '+fmt(d.cardNet)+' • Card '+fmt(d.card)+' • To Petty '+fmt(d.toPetty)+' • System '+fmt(d.system),d.status,'text-sky-400')).join(''):'';
+  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">Shift close ${new Date(d.t).toLocaleString()}</div><div class="font-black text-sky-400 text-sm">${escHtml(d.status)}</div></div><div class="text-xs text-slate-400 mt-1">Cash ${fmt(d.cash)} • Magnetic ${fmt(d.cardMag)} • Network ${fmt(d.cardNet)} • Card ${fmt(d.card)} • To Petty ${fmt(d.toPetty)} • Total ${fmt(d.total)} • System ${fmt(d.system)}</div><button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button></div>`).join(''):'';
   const csh=document.getElementById('closeShiftHistory');
   if(csh){
     const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
@@ -1234,17 +1234,42 @@ function renderCash(){
           <div class="flex justify-between"><span>System Sale</span><span>AED ${fmt(d.system)}</span></div>
           <div class="flex justify-between font-black text-amber-400"><span>Difference</span><span>${escHtml(d.status)}</span></div>
         </div>
+        <button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button>
       </div>`).join('')
     :'<div class="text-center text-slate-400 text-sm py-3">No counter closed yet today</div>';
   }
   const dh=document.getElementById('dayHistory');
-  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map(d=>row('Closed '+d.date,'Petty '+fmt(d.petty)+' • Income '+fmt(d.income)+' • Counter '+fmt(d.counter)+' • Expense '+fmt(d.expense),'AED '+fmt(d.main),'text-amber-400')).join(''):'';
+  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>`<div class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}Closed ${escHtml(d.date)}</div><div class="font-black text-amber-400 text-sm">AED ${fmt(d.main)}</div></div><div class="text-xs text-slate-400 mt-1">Petty ${fmt(d.petty)} • Other Income ${fmt(d.income)} • Counter ${fmt(d.counter)} • Expense ${fmt(d.expense)} • Card ${fmt(d.card)} • Bank Balance ${fmt(d.bankBalance)}</div><button onclick="editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button></div>`).join(''):'';
+}
+async function editShift(t){
+  const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d) return;
+  const ask=(label,val)=>{ const v=prompt(label,val); return v===null?null:Number(v); };
+  const cash=ask('Cash Sale',d.cash||0); if(cash===null||isNaN(cash)) return;
+  const mag=ask('Card Sale - Magnetic',d.cardMag||0); if(mag===null||isNaN(mag)) return;
+  const net=ask('Card Sale - Network',d.cardNet||0); if(net===null||isNaN(net)) return;
+  const sys=ask('System Sale',d.system||0); if(sys===null||isNaN(sys)) return;
+  d.cash=cash; d.cardMag=mag; d.cardNet=net; d.card=mag+net; d.system=sys;
+  d.total=cash+d.card+(d.toPetty||0); d.diff=d.total-sys;
+  d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
+  await saveCash(); showToast('✅ Shift updated');
+}
+async function editDay(t){
+  const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
+  const ask=(label,val)=>{ const v=prompt(label,val); return v===null?null:Number(v); };
+  const petty=ask('Petty Cash',d.petty||0); if(petty===null||isNaN(petty)) return;
+  const income=ask('Other Income',d.income||0); if(income===null||isNaN(income)) return;
+  const counter=ask('Counter',d.counter||0); if(counter===null||isNaN(counter)) return;
+  const expense=ask('Expense',d.expense||0); if(expense===null||isNaN(expense)) return;
+  const card=ask('Card Total',d.card||0); if(card===null||isNaN(card)) return;
+  d.petty=petty; d.income=income; d.counter=counter; d.expense=expense; d.card=card;
+  d.main=petty+income+counter-expense;
+  await saveCash(); showToast('✅ Day close updated');
 }
 async function addPettyCash(){
   if(CASH.dayOpen){ showToast('Day already open'); return; }
   const amt=Number(document.getElementById('pettyAddAmt').value||0);
   if(!(amt>0)){ showToast('Enter amount'); return; }
-  CASH.petty=(CASH.petty||0)+amt; CASH.dayOpen=true; CASH.dayStartT=Date.now(); CASH.counterCloses=(CASH.counterCloses||[]).filter(d=>d.t>CASH.dayStartT);
+  CASH.petty=(CASH.petty||0)+amt; CASH.dayOpen=true; CASH.dayStartT=Date.now(); 
   document.getElementById('pettyAddAmt').value='';
   await saveCash(); showToast('✅ Day open - petty cash locked');
 }
