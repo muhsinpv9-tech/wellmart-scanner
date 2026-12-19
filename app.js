@@ -1253,7 +1253,7 @@ function openEdit(title,fields,cb,saveLabel){
   document.getElementById('editModalSave').textContent=saveLabel||'SAVE';
   document.getElementById('editModalFields').innerHTML=fields.map((f,i)=>f.type==='select'
     ? `<div><div class="text-[11px] tracking-widest text-slate-400 mb-1">${escHtml(f.label)}</div><select id="ef_${i}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">${f.options.map(o=>`<option value="${o}" ${o===f.value?'selected':''}>${o.toUpperCase()}</option>`).join('')}</select></div>`
-    : `<div><div class="text-[11px] tracking-widest text-slate-400 mb-1">${escHtml(f.label)}</div><input id="ef_${i}" type="${f.type==='number'?'number':'text'}" ${f.type==='number'?'inputmode="decimal"':''} value="${escHtml(String(f.value??''))}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"></div>`).join('')
+    : `<div><div class="text-[11px] tracking-widest text-slate-400 mb-1">${escHtml(f.label)}</div><input id="ef_${i}" ${f.readonly?'readonly':''} type="${f.type==='number'?'number':'text'}" ${f.type==='number'?'inputmode="decimal"':''} value="${escHtml(String(f.value??''))}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"></div>`).join('')
     || '<div class="text-sm text-slate-300">Are you sure?</div>';
   const m=document.getElementById('editModal'); m.classList.remove('hidden'); m.classList.add('flex');
 }
@@ -1269,10 +1269,10 @@ function editShift(t){ const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d)
     {key:'cash',label:'Cash Sale',value:d.cash||0,type:'number'},
     {key:'mag',label:'Card Sale - Magnetic',value:d.cardMag||0,type:'number'},
     {key:'net',label:'Card Sale - Network',value:d.cardNet||0,type:'number'},
-    {key:'toPetty',label:'Cash to Petty',value:d.toPetty||0,type:'number'},
+    {key:'toPetty',label:'Cash to Petty (auto)',value:d.toPetty||0,type:'number',readonly:true},
     {key:'system',label:'System Sale',value:d.system||0,type:'number'}],async v=>{
-    d.cash=v.cash; d.cardMag=v.mag; d.cardNet=v.net; d.card=v.mag+v.net; d.toPetty=v.toPetty; d.system=v.system;
-    d.total=v.cash+d.card+v.toPetty; d.diff=d.total-v.system;
+    d.cash=v.cash; d.cardMag=v.mag; d.cardNet=v.net; d.card=v.mag+v.net; d.system=v.system;
+    d.total=v.cash+d.card+(d.toPetty||0); d.diff=d.total-v.system;
     d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
     await saveCash(); showToast('✅ Shift updated'); }); }
 function editDay(t){ const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
