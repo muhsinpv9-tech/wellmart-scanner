@@ -149,18 +149,18 @@
 </div>
 
 <!-- PETTY CASH -->
-<div id="pettyScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
+<div id="pettyScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" style="overflow-y:auto;-webkit-overflow-scrolling:touch">
   <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#f59e0b,#b45309)">
     <button onclick="backHome()" class="w-9 h-9 rounded-full bg-black/25 font-bold">←</button>
     <div class="font-black tracking-wide">PETTY CASH</div>
   </div>
-    <div class="grid grid-cols-4 gap-1 px-3 pt-3 pb-1 max-w-lg w-full mx-auto shrink-0" id="cashTabs">
+    <div class="grid grid-cols-4 gap-1 px-3 pt-3 pb-2 max-w-lg w-full mx-auto shrink-0 sticky top-0 z-30 bg-slate-900" id="cashTabs">
       <button data-t="main" onclick="setCashTab('main')" class="py-2.5 rounded-full font-black text-[10px] bg-amber-500 text-slate-900">EXPENSE &amp; PURCHASE</button>
       <button data-t="income" onclick="setCashTab('income')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">OTHER</button>
       <button data-t="counter" onclick="setCashTab('counter')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE COUNTER</button>
       <button data-t="close" onclick="setCashTab('close')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE DAY</button>
     </div>
-  <div class="flex-1 min-h-0 overflow-y-auto px-3 py-3 max-w-lg w-full mx-auto" style="-webkit-overflow-scrolling:touch">
+  <div class="px-3 py-3 pb-24 max-w-lg w-full mx-auto">
 
     <div id="cashTab-main" class="mt-3">
       <div class="bg-slate-800 border border-amber-500/50 rounded-3xl p-3 text-center mb-2">
@@ -295,7 +295,7 @@
         <div id="ccStatus" class="mt-3 text-center font-black rounded-xl py-3 bg-slate-700">Enter amounts</div>
         <button onclick="closeCounter()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">CLOSE COUNTER</button>
       </div>
-      <div id="counterHistory" class="mt-3 space-y-2"></div>
+      <div class="font-black text-sm mt-4 mb-2">CLOSED SHIFTS - VIEW / EDIT</div><div id="counterHistory" class="mt-3 space-y-2"></div>
     </div>
 
     <div id="cashTab-close" class="mt-3 hidden">
@@ -304,8 +304,8 @@
         <div id="closeSummary" class="space-y-1.5 text-sm"></div>
         <button onclick="closeDay()" class="w-full mt-4 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#7c3aed,#5b21b6)">CLOSE DAY</button>
       </div>
-      <div id="closeShiftHistory" class="mt-3 space-y-2"></div>
-      <div id="dayHistory" class="mt-3 space-y-2"></div>
+      <div class="font-black text-sm mt-4 mb-2">COUNTER CLOSE DETAILS - VIEW / EDIT</div><div id="closeShiftHistory" class="mt-3 space-y-2"></div>
+      <div class="font-black text-sm mt-4 mb-2">DAY CLOSE DETAILS - VIEW / EDIT</div><div id="dayHistory" class="mt-3 space-y-2"></div>
     </div>
   </div>
 </div>
@@ -480,7 +480,7 @@
   </div>
 </div>
 
-<script src="app.js?v=99"></script>
+<script src="app.js?v=100"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
