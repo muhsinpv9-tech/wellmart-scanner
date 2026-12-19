@@ -1159,7 +1159,7 @@ function renderCash(){
     const sh=k=>shifts.reduce((a,d)=>a+Number(d[k]||0),0);
     const lines=[['Petty Cash',CASH.petty],['Other Income',CASH.income],['Counter (to petty)',CASH.counter],['Temp Loan Taken (pending)',tempIn()],['Temp Pay Given (pending)',-tempOut()],['Total Expense',-totalExp],['MAIN CASH',cashMain()]];
     if(shifts.length){
-      lines.push(['SHIFT 1+2 CASH SALE',sh('cash')],['SHIFT 1+2 CARD SALE',sh('card')],['SHIFT 1+2 CASH TO PETTY',sh('toPetty')],['SHIFT 1+2 TOTAL',sh('cash')+sh('card')+sh('toPetty')],['SHIFT 1+2 SYSTEM SALE',sh('system')],['DIFFERENCE',(sh('cash')+sh('card')+sh('toPetty'))-sh('system')]);
+      lines.push(['TOTAL CASH SALE',sh('cash')],['TOTAL CARD SALE - MAGNETIC',sh('cardMag')],['TOTAL CARD SALE - NETWORK',sh('cardNet')],['TOTAL CARD SALE',sh('card')],['TOTAL CASH TO PETTY',sh('toPetty')],['TOTAL',sh('cash')+sh('card')+sh('toPetty')],['TOTAL SYSTEM SALE',sh('system')],['DIFFERENCE',(sh('cash')+sh('card')+sh('toPetty'))-sh('system')]);
     }
     cs.innerHTML=lines.map(([k,v])=>`<div class="flex justify-between ${k==='MAIN CASH'||k==='DIFFERENCE'?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span>AED ${fmt(v)}</span></div>`).join('')
       +(shifts.length?'':'<div class="text-slate-400 text-xs pt-2">No shift closed yet today</div>');
@@ -1177,7 +1177,7 @@ function renderCash(){
   set('ccToPetty',fmt(toPetty));
   const ccS=document.getElementById('ccStatus');
   if(ccS){
-    const cash=Number(document.getElementById('ccCash')?.value||0), card=Number(document.getElementById('ccCard')?.value||0), sys=Number(document.getElementById('ccSystem')?.value||0);
+    const cash=Number(document.getElementById('ccCash')?.value||0), card=Number(document.getElementById('ccCardMag')?.value||0)+Number(document.getElementById('ccCardNet')?.value||0), sys=Number(document.getElementById('ccSystem')?.value||0); set('ccCardTotal',fmt(card));
     const total=cash+card+toPetty, diff=total-sys;
     if(!cash&&!card&&!sys){ ccS.textContent='Enter amounts'; ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-slate-700'; }
     else if(Math.abs(diff)<0.005){ ccS.textContent='✅ MATCHED - AED '+fmt(total); ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-emerald-600'; }
@@ -1185,7 +1185,7 @@ function renderCash(){
     else { ccS.textContent='🟡 EXCESS AED '+fmt(diff); ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-amber-500 text-slate-900'; }
   }
   const coh=document.getElementById('counterHistory');
-  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>row('Shift close '+new Date(d.t).toLocaleString(),'Cash '+fmt(d.cash)+' • Card '+fmt(d.card)+' • To Petty '+fmt(d.toPetty)+' • System '+fmt(d.system),d.status,'text-sky-400')).join(''):'';
+  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>row('Shift close '+new Date(d.t).toLocaleString(),'Cash '+fmt(d.cash)+' • Magnetic '+fmt(d.cardMag)+' • Network '+fmt(d.cardNet)+' • Card '+fmt(d.card)+' • To Petty '+fmt(d.toPetty)+' • System '+fmt(d.system),d.status,'text-sky-400')).join(''):'';
   const dh=document.getElementById('dayHistory');
   if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map(d=>row('Closed '+d.date,'Petty '+fmt(d.petty)+' • Income '+fmt(d.income)+' • Counter '+fmt(d.counter)+' • Expense '+fmt(d.expense),'AED '+fmt(d.main),'text-amber-400')).join(''):'';
 }
@@ -1309,14 +1309,14 @@ async function adminEditPetty(){
   await saveCash(); showToast('✅ Petty cash updated');
 }
 async function closeCounter(){
-  const cash=Number(document.getElementById('ccCash').value||0), card=Number(document.getElementById('ccCard').value||0), sys=Number(document.getElementById('ccSystem').value||0);
+  const cash=Number(document.getElementById('ccCash').value||0), cardMag=Number(document.getElementById('ccCardMag').value||0), cardNet=Number(document.getElementById('ccCardNet').value||0), card=cardMag+cardNet, sys=Number(document.getElementById('ccSystem').value||0);
   if(!(sys>0)){ showToast('Enter system sale'); return; }
   const toPetty=counterToPetty();
   const total=cash+card+toPetty, diff=total-sys;
   const status=Math.abs(diff)<0.005?'✅ MATCHED':diff<0?'🔴 SHORT '+fmt(-diff):'🟡 EXCESS '+fmt(diff);
-  CASH.counterCloses=[...(CASH.counterCloses||[]),{cash,card,toPetty,system:sys,total,diff,status,t:Date.now()}];
+  CASH.counterCloses=[...(CASH.counterCloses||[]),{cash,card,cardMag,cardNet,toPetty,system:sys,total,diff,status,t:Date.now()}];
   CASH.lastCounterCloseT=Date.now();
-  document.getElementById('ccCash').value=''; document.getElementById('ccCard').value=''; document.getElementById('ccSystem').value='';
+  document.getElementById('ccCash').value=''; document.getElementById('ccCardMag').value=''; document.getElementById('ccCardNet').value=''; document.getElementById('ccSystem').value='';
   await saveCash(); showToast('✅ Counter closed - '+status);
 }
 async function closeDay(){

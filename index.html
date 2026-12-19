@@ -236,8 +236,11 @@
         <div class="font-black text-sm mb-2">CLOSE COUNTER (SHIFT)</div>
         <label class="text-[11px] text-slate-400 font-bold">CASH SALE</label>
         <input id="ccCash" type="number" inputmode="decimal" placeholder="Cash sale" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
-        <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE</label>
-        <input id="ccCard" type="number" inputmode="decimal" placeholder="Card sale" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - MAGNETIC</label>
+        <input id="ccCardMag" type="number" inputmode="decimal" placeholder="Magnetic machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - NETWORK</label>
+        <input id="ccCardNet" type="number" inputmode="decimal" placeholder="Network machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">TOTAL CARD SALE</span><span id="ccCardTotal" class="font-black text-sky-400">0.00</span></div>
         <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">CASH TO PETTY (COUNTER PURCHASE)</span><span id="ccToPetty" class="font-black text-amber-400">0.00</span></div>
         <label class="text-[11px] text-slate-400 font-bold block mt-3">SYSTEM SALE</label>
         <input id="ccSystem" type="number" inputmode="decimal" placeholder="System sale" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
@@ -428,7 +431,7 @@
   </div>
 </div>
 
-<script src="app.js?v=86"></script>
+<script src="app.js?v=87"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
