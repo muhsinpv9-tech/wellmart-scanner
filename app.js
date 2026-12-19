@@ -1190,15 +1190,20 @@ function renderOrders(){
       : [['all','ALL'],['notreceived','🔴 STATUS']];
     mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1.5 px-1 rounded-full font-bold text-[10px] whitespace-nowrap ${MARKER_FILTER===m?'bg-slate-500 text-white':'bg-slate-700'}">${label}</button>`).join('');
   }
-  const counts={pending:0,ordered:0};
+  const counts={new:0,placed:0,nostock:0,notreceived:0};
   ORDERS.forEach(o=>{
     if(CURRENT_ROLE==='staff'&&(o.staff||'').toLowerCase()!==(CURRENT_STAFF||'').toLowerCase()) return;
-    if(o.status==='pending'&&effectiveMarker(o)!=='notreceived') counts.pending++;
-    if(o.status==='ordered') counts.ordered++;
+    if(o.status==='ordered') counts.placed++;
+    else if(o.status==='pending'){
+      const m=effectiveMarker(o);
+      if(m==='nostock') counts.nostock++;
+      else if(m==='notreceived') counts.notreceived++;
+      else counts.new++;
+    }
   });
   const sum=document.getElementById('manageSummary');
-  if(sum) sum.innerHTML=['pending','ordered'].map(k=>
-    `<div class="bg-slate-800 border border-slate-700 rounded-2xl py-2"><div class="font-black text-lg">${counts[k]}</div><div class="text-[10px] tracking-widest text-slate-400">${statusLabel(k)}</div></div>`).join('');
+  if(sum) sum.innerHTML=[['new','🟢 NEW'],['placed','PLACED'],['nostock','🟡 NO STOCK'],['notreceived','🔴 NOT RECVD']].map(([k,label])=>
+    `<div class="bg-slate-800 border border-slate-700 rounded-xl py-1.5 px-0.5"><div class="font-black text-base leading-tight">${counts[k]}</div><div class="text-[8px] tracking-wide text-slate-400 whitespace-nowrap">${label}</div></div>`).join('');
   const staffF=CURRENT_ROLE==='admin'?(document.getElementById('staffFilter')?.value||''):'';
   const catF=document.getElementById('categoryFilter')?.value||'';
   const sf=document.getElementById('staffFilter'), cf=document.getElementById('categoryFilter');
