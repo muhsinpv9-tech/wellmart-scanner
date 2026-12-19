@@ -1091,15 +1091,20 @@ async function submitPassword(){
 
 
 // ===== PETTY CASH =====
-let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0};
+let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[]};
 let CASH_TAB='main';
+function counterToPetty(){
+  const since=CASH.lastCounterCloseT||0;
+  return (CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>since).reduce((a,e)=>a+Number(e.amount||0),0)
+       + (CASH.transfers||[]).filter(e=>e.t>since).reduce((a,e)=>a+Number(e.amount||0),0);
+}
 function cashMain(){ return (CASH.petty||0)+(CASH.income||0)+(CASH.counter||0)-(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0); }
 function fmt(n){ return Number(n||0).toFixed(2); }
 async function loadCash(){
   if(!initFirebase()) return;
   try{
     const doc=await DB.collection('pettycash').doc('cash-ledger').get();
-    if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,...doc.data()};
+    if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],...doc.data()};
   }catch(e){ console.error(e); }
   renderCash();
 }
@@ -1130,9 +1135,11 @@ function renderCash(){
   if(ih) ih.innerHTML=inc.length?inc.map(e=>row(e.from||'Income',new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400')).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
   const ch=document.getElementById('cashHistory');
   if(ch){
-    const all=[...(CASH.expenses||[]).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).map(e=>({...e,kind:'inc'}))].sort((a,b)=>b.t-a.t);
+    const all=[...(CASH.expenses||[]).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).map(e=>({...e,kind:'inc'})),...(CASH.transfers||[]).map(e=>({...e,kind:'tr'}))].sort((a,b)=>b.t-a.t);
     ch.innerHTML=all.length?all.map(e=>e.kind==='exp'
       ? row(e.supplier||'Expense',(e.source==='counter'?'COUNTER':'PETTY')+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')
+      : e.kind==='tr'
+      ? row('Counter to Main Cash','COUNTER • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-sky-400')
       : row(e.from||'Income','INCOME • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400')).join('')
       :'<div class="text-center text-slate-400 text-sm py-4">No entries</div>';
   }
@@ -1150,7 +1157,7 @@ function renderCash(){
     pa.placeholder=locked?'Day open - petty cash locked':'Amount';
   }
   set('adminPettyCurrent',fmt(CASH.petty));
-  const toPetty=(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>(CASH.lastCounterCloseT||0)).reduce((a,e)=>a+Number(e.amount||0),0);
+  const toPetty=counterToPetty();
   set('ccToPetty',fmt(toPetty));
   const ccS=document.getElementById('ccStatus');
   if(ccS){
@@ -1173,6 +1180,14 @@ async function addPettyCash(){
   CASH.petty=(CASH.petty||0)+amt; CASH.dayOpen=true;
   document.getElementById('pettyAddAmt').value='';
   await saveCash(); showToast('✅ Day open - petty cash locked');
+}
+async function addFromCounter(){
+  const amt=Number(document.getElementById('counterAddAmt').value||0);
+  if(!(amt>0)){ showToast('Enter amount'); return; }
+  CASH.counter=(CASH.counter||0)+amt;
+  CASH.transfers=[...(CASH.transfers||[]),{amount:amt,t:Date.now()}];
+  document.getElementById('counterAddAmt').value='';
+  await saveCash(); showToast('✅ Added from counter to main cash');
 }
 async function saveExpense(){
   const source=document.querySelector('input[name="expSource"]:checked')?.value;
@@ -1208,7 +1223,7 @@ async function adminEditPetty(){
 async function closeCounter(){
   const cash=Number(document.getElementById('ccCash').value||0), card=Number(document.getElementById('ccCard').value||0), sys=Number(document.getElementById('ccSystem').value||0);
   if(!(sys>0)){ showToast('Enter system sale'); return; }
-  const toPetty=(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>(CASH.lastCounterCloseT||0)).reduce((a,e)=>a+Number(e.amount||0),0);
+  const toPetty=counterToPetty();
   const total=cash+card+toPetty, diff=total-sys;
   const status=Math.abs(diff)<0.005?'✅ MATCHED':diff<0?'🔴 SHORT '+fmt(-diff):'🟡 EXCESS '+fmt(diff);
   CASH.counterCloses=[...(CASH.counterCloses||[]),{cash,card,toPetty,system:sys,total,diff,status,t:Date.now()}];
@@ -1220,7 +1235,7 @@ async function closeDay(){
   if(!confirm('Close today? Income, counter and expenses will reset. Next day opens by entering petty cash.')) return;
   const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
   CASH.days=[...(CASH.days||[]),{date:new Date().toLocaleDateString(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),t:Date.now()}];
-  CASH.petty=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.lastCounterCloseT=Date.now();
+  CASH.petty=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.lastCounterCloseT=Date.now();
   await saveCash(); showToast('✅ Day closed');
 }
 

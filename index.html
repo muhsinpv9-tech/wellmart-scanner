@@ -180,6 +180,13 @@
           <button id="pettyAddBtn" onclick="addPettyCash()" class="px-5 rounded-xl font-black text-slate-900" style="background:linear-gradient(145deg,#fbbf24,#d97706)">ADD</button>
         </div>
       </div>
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3 mt-3">
+        <div class="font-black text-sm mb-2">ADD FROM COUNTER TO MAIN CASH</div>
+        <div class="flex gap-2">
+          <input id="counterAddAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+          <button onclick="addFromCounter()" class="px-5 rounded-xl font-black text-white" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">ADD</button>
+        </div>
+      </div>
       <div id="cashHistory" class="mt-3 space-y-2"></div>
     </div>
 
@@ -404,7 +411,7 @@
   </div>
 </div>
 
-<script src="app.js?v=78"></script>
+<script src="app.js?v=79"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
