@@ -1197,7 +1197,7 @@ function renderCash(){
     const head=t=>`<div class="font-black text-[11px] tracking-widest text-slate-400 pt-3">${t}</div>`;
     cs.innerHTML=
       head('CASH IN')
-      +line('Petty Cash',CASH.petty)+line('Total Cash Sale',cashSale)+line('Cash to Petty',toPetty)
+      +line('Petty Cash',CASH.petty)+line('Total Cash Sale',cashSale+toPetty)
       +line('Other Income',CASH.income)+line('Bank to Main Cash',CASH.bankToMain)+line('Temp Cash Loan Taken',tempIn())
       +line('TOTAL CASH IN',cashIn,true)
       +head('CASH OUT')
