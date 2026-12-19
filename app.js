@@ -1127,7 +1127,7 @@ function setCashTab(t){
 function renderCash(){
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=v;};
   set('mainCashTotal','AED '+fmt(cashMain())); set('mainCashTotal2','AED '+fmt(cashMain()));
-  set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(CASH.income)); set('colCounter',fmt(CASH.counter)); set('colPetty2',fmt(CASH.petty)); set('colIncome2',fmt(CASH.income)); set('colCounter2',fmt(CASH.counter));
+  set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(CASH.income)); set('colCounter',fmt(CASH.counter)); set('expTotal',fmt((CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0))); set('expPettyTotal',fmt((CASH.expenses||[]).filter(e=>e.source!=='counter').reduce((a,e)=>a+Number(e.amount||0),0))); set('expCounterTotal',fmt((CASH.expenses||[]).filter(e=>e.source==='counter').reduce((a,e)=>a+Number(e.amount||0),0))); set('colPetty2',fmt(CASH.petty)); set('colIncome2',fmt(CASH.income)); set('colCounter2',fmt(CASH.counter));
   const exp=(CASH.expenses||[]).map((e,i)=>({...e,idx:i})).reverse();
   const inc=[...(CASH.incomes||[])].reverse();
   const row=(title,sub,amt,color)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="font-black ${color} shrink-0">${amt}</div></div>`;
