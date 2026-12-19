@@ -1342,7 +1342,7 @@ async function repayTempLoan(idx){
   await saveCash(); showToast('✅ Temporary loan repaid');
 }
 function setOtherPanel(k){
-  ['income','counter','temploan','temppay','bankpay','bankmain','bankbal','history'].forEach(x=>{
+  ['income','counter','temploan','temppay','bankpay','bankmain','bankbal','maincash'].forEach(x=>{
     const el=document.getElementById('otherPanel-'+x); if(el) el.classList.toggle('hidden',x!==k);
   });
   renderCash();
