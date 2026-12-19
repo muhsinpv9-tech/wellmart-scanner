@@ -1113,7 +1113,7 @@ async function saveCash(){
   renderCash();
 }
 function setCashTab(t){
-  CASH_TAB=t;
+  CASH_TAB=t; clearExpSource();
   document.querySelectorAll('#cashTabs button').forEach(b=>{
     b.className='py-2.5 rounded-full font-black text-[10px] '+(b.dataset.t===t?'bg-amber-500 text-slate-900':'bg-slate-700');
   });
@@ -1189,6 +1189,15 @@ async function addFromCounter(){
   document.getElementById('counterAddAmt').value='';
   await saveCash(); showToast('✅ Added from counter to main cash');
 }
+let EXP_SOURCE_TIMER=null;
+function clearExpSource(){
+  document.querySelectorAll('input[name="expSource"]').forEach(r=>r.checked=false);
+  if(EXP_SOURCE_TIMER){ clearTimeout(EXP_SOURCE_TIMER); EXP_SOURCE_TIMER=null; }
+}
+function expSourcePicked(){
+  if(EXP_SOURCE_TIMER) clearTimeout(EXP_SOURCE_TIMER);
+  EXP_SOURCE_TIMER=setTimeout(clearExpSource,10000);
+}
 async function saveExpense(){
   const source=document.querySelector('input[name="expSource"]:checked')?.value;
   const supplier=document.getElementById('expSupplier').value.trim();
@@ -1199,7 +1208,7 @@ async function saveExpense(){
   if(source==='petty'&&amt>cashMain()){ showToast('Not enough main cash'); return; }
   if(source==='counter') CASH.counter=(CASH.counter||0)+amt;
   CASH.expenses=[...(CASH.expenses||[]),{supplier,amount:amt,source,t:Date.now()}];
-  document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value='';
+  document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; clearExpSource();
   await saveCash(); showToast('✅ Expense saved');
 }
 async function saveIncome(){
