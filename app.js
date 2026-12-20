@@ -936,6 +936,7 @@ const STAFF_PASS_HASHES = {
   '0a860283bd5a052289ec9bfe066a793ba6dcfc00f44f4d4a13232685c05c6f27':'Ribu'
 };
 function showScreen(id){
+  if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
   ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
@@ -1833,20 +1834,28 @@ async function assignSelected(){
 
 /* ITEM CHECK */
 let CHECK_ITEMS=null, CHECK_BY_CODE=null, CHECK_BY_ID=null, CHECK_TIMER=null, CHECK_CURRENT=null;
+let CHECK_ACTIVE=false, CHECK_LEAVING=false, CHECK_POINTER_AT=0;
 let CHECK_UNLOCK=null, CHECK_SCANS=null, CHECK_SYNC_STARTED=false, CHECK_DIRTY=false, CHECK_WRITING=false, CHECK_WRITE_TIMER=null, CHECK_LAST_WRITTEN='', CHECK_CLEARED_AT=0;
 try{ CHECK_CLEARED_AT=Number(localStorage.getItem('wellmart_check_cleared_at')||0)||0; }catch(e){}
+function stopItemCheck(){
+  CHECK_ACTIVE=false; CHECK_LEAVING=true;
+  if(CHECK_TIMER){ clearInterval(CHECK_TIMER); CHECK_TIMER=null; }
+  const inp=document.getElementById('checkInput');
+  if(inp && document.activeElement===inp) inp.blur();
+}
 function focusCheckInput(){
   const doFocus=()=>{
+    if(!CHECK_ACTIVE || CHECK_LEAVING) return;
+    if(Date.now()-CHECK_POINTER_AT<700) return; // a button tap is in progress; never steal it
     const inp=document.getElementById('checkInput');
     const scr=document.getElementById('checkScreen');
-    if(inp && scr && !scr.classList.contains('hidden') && document.activeElement!==inp){
+    const ae=document.activeElement;
+    if(ae && ae.tagName==='BUTTON') return; // user is pressing a button (e.g. Home)
+    if(inp && scr && !scr.classList.contains('hidden') && ae!==inp){
       try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }
     }
   };
   doFocus();
-  // A tap on the MISTAKE button moves focus after the click handler runs
-  // (and disabling the button drops focus to body), so one synchronous
-  // focus() inside the handler is not enough — retry after the tap settles.
   setTimeout(doFocus,60);
   setTimeout(doFocus,250);
 }
@@ -1856,7 +1865,7 @@ function focusCheckInput(){
 document.addEventListener('keydown',e=>{
   const scr=document.getElementById('checkScreen');
   const inp=document.getElementById('checkInput');
-  if(!scr||!inp||scr.classList.contains('hidden')) return;
+  if(!CHECK_ACTIVE||CHECK_LEAVING||!scr||!inp||scr.classList.contains('hidden')) return;
   if(document.activeElement===inp) return;
   const tag=(e.target&&e.target.tagName)||'';
   if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return;
@@ -2015,14 +2024,15 @@ function viewCheckScan(code){
   const inp=document.getElementById('checkInput'); inp.value=code; checkLookup(false);
 }
 async function openItemCheck(){
+  CHECK_ACTIVE=true; CHECK_LEAVING=false;
   renderCheckScans(); updateMistakeBtn(); startCheckSync();
   focusCheckInput();
   if(CHECK_TIMER) clearInterval(CHECK_TIMER);
-  CHECK_TIMER=setInterval(()=>{ if(document.activeElement!==document.getElementById('checkInput')) focusCheckInput(); },300);
+  CHECK_TIMER=setInterval(()=>{ if(CHECK_ACTIVE && !CHECK_LEAVING && Date.now()-CHECK_POINTER_AT>=700 && !(document.activeElement&&document.activeElement.tagName==='BUTTON') && document.activeElement!==document.getElementById('checkInput')) focusCheckInput(); },300);
   if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
   document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
   try{
-    const res=await fetch('itemcheck.json?v=134');
+    const res=await fetch('itemcheck.json?v=135');
     CHECK_ITEMS=await res.json();
     CHECK_BY_CODE={}; CHECK_BY_ID={};
     CHECK_ITEMS.forEach(it=>{

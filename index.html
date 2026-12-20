@@ -32,9 +32,9 @@
 </div>
 
 <!-- ITEM CHECK -->
-<div id="checkScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" onclick="focusCheckInput()">
+<div id="checkScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" onclick="if(event.target.tagName!=='BUTTON')focusCheckInput()" onpointerdown="if(event.target.tagName==='BUTTON')CHECK_POINTER_AT=Date.now()">
   <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">
-    <button onclick="event.stopPropagation();backHome()" class="px-3 h-9 rounded-full bg-sky-900 font-bold text-xs whitespace-nowrap shrink-0">🏠 Home</button>
+    <button onpointerdown="event.stopPropagation();CHECK_LEAVING=true;stopItemCheck();backHome()" onclick="event.stopPropagation()" class="px-3 h-9 rounded-full bg-sky-900 font-bold text-xs whitespace-nowrap shrink-0">🏠 Home</button>
     <div class="font-black tracking-wide text-sm whitespace-nowrap">ITEM CHECK</div>
     <span id="checkCount" class="ml-auto text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0"></span>
   </div>
@@ -501,7 +501,7 @@
   </div>
 </div>
 
-<script src="app.js?v=134"></script>
+<script src="app.js?v=135"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
