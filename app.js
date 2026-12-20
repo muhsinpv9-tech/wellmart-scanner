@@ -1833,7 +1833,7 @@ async function assignSelected(){
 
 /* ITEM CHECK */
 let CHECK_ITEMS=null, CHECK_BY_CODE=null, CHECK_BY_ID=null, CHECK_TIMER=null, CHECK_CURRENT=null, CHECK_CLEAR_ARM=false;
-let CHECK_SCANS=null, CHECK_SYNC_STARTED=false, CHECK_DIRTY=false, CHECK_WRITING=false, CHECK_WRITE_TIMER=null, CHECK_LAST_WRITTEN='', CHECK_CLEARED_AT=0;
+let CHECK_UNLOCK=null, CHECK_SCANS=null, CHECK_SYNC_STARTED=false, CHECK_DIRTY=false, CHECK_WRITING=false, CHECK_WRITE_TIMER=null, CHECK_LAST_WRITTEN='', CHECK_CLEARED_AT=0;
 try{ CHECK_CLEARED_AT=Number(localStorage.getItem('wellmart_check_cleared_at')||0)||0; }catch(e){}
 function focusCheckInput(){
   const inp=document.getElementById('checkInput');
@@ -1928,26 +1928,31 @@ function recordCheckScan(code,name,found){
   const scans=loadCheckScans();
   const key=code.replace(/^0+/,'')||'0';
   let r=scans.find(x=>(String(x.code).replace(/^0+/,'')||'0')===key);
+  CHECK_UNLOCK=(r&&r.mistake)?r.code:null;
   if(r){ r.count=(r.count||1)+1; r.t=Date.now(); if(name) r.name=name; r.found=!!found; }
   else { r={code:code,name:name||'',t:Date.now(),count:1,mistake:false,found:!!found}; scans.push(r); }
   saveCheckScans(scans);
   CHECK_CURRENT=r.code;
   renderCheckScans(); updateMistakeBtn();
 }
+function mistakeBtnHtml(){
+  return '<button id="checkMistakeBtn" onclick="event.stopPropagation();toggleCheckMistake()" class="px-3 py-1 rounded-full text-[11px] font-black border border-red-500 text-red-400 bg-red-900/20 whitespace-nowrap">⚠️ MISTAKE</button>';
+}
 function updateMistakeBtn(){
-  const wrap=document.getElementById('checkMistakeWrap'), btn=document.getElementById('checkMistakeBtn');
-  if(!wrap||!btn) return;
-  if(!CHECK_CURRENT){ wrap.classList.add('hidden'); return; }
-  wrap.classList.remove('hidden');
+  const btn=document.getElementById('checkMistakeBtn');
+  if(!btn||!CHECK_CURRENT) return;
   const r=loadCheckScans().find(x=>x.code===CHECK_CURRENT);
-  if(r&&r.mistake){ btn.textContent='⚠️ MISTAKE MARKED'; btn.disabled=true; btn.className='w-full py-4 rounded-2xl font-black tracking-widest border-2 border-red-500 text-white bg-red-600 opacity-90'; }
-  else { btn.textContent='⚠️ MISTAKE'; btn.disabled=false; btn.className='w-full py-4 rounded-2xl font-black tracking-widest border-2 border-red-500 text-red-400 bg-red-900/20 active:scale-[0.98] transition-transform'; }
+  const base='px-3 py-1 rounded-full text-[11px] font-black border whitespace-nowrap ';
+  if(r&&r.mistake&&CHECK_UNLOCK===CHECK_CURRENT){ btn.textContent='⚠️ MISTAKE MARKED'; btn.disabled=false; btn.className=base+'border-red-400 text-white bg-red-600 active:scale-[0.98]'; }
+  else if(r&&r.mistake){ btn.textContent='⚠️ MISTAKE MARKED'; btn.disabled=true; btn.className=base+'border-red-500 text-white bg-red-600 opacity-90'; }
+  else { btn.textContent='⚠️ MISTAKE'; btn.disabled=false; btn.className=base+'border-red-500 text-red-400 bg-red-900/20 active:scale-[0.98]'; }
 }
 function toggleCheckMistake(){
   if(!CHECK_CURRENT){ focusCheckInput(); return; }
   const scans=loadCheckScans();
   const r=scans.find(x=>x.code===CHECK_CURRENT);
-  if(r&&!r.mistake){ r.mistake=true; saveCheckScans(scans); }
+  if(r&&!r.mistake){ r.mistake=true; CHECK_UNLOCK=null; saveCheckScans(scans); }
+  else if(r&&r.mistake&&CHECK_UNLOCK===CHECK_CURRENT){ r.mistake=false; CHECK_UNLOCK=null; saveCheckScans(scans); }
   updateMistakeBtn(); renderCheckScans(); focusCheckInput();
 }
 function renderCheckScans(){
@@ -1977,6 +1982,7 @@ function renderCheckScans(){
   box.innerHTML=html;
 }
 function viewCheckScan(code){
+  CHECK_UNLOCK=null;
   const inp=document.getElementById('checkInput'); inp.value=code; checkLookup(false);
 }
 function copyCheckScans(){
@@ -2006,7 +2012,7 @@ async function openItemCheck(){
   if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
   document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
   try{
-    const res=await fetch('itemcheck.json?v=129');
+    const res=await fetch('itemcheck.json?v=130');
     CHECK_ITEMS=await res.json();
     CHECK_BY_CODE={}; CHECK_BY_ID={};
     CHECK_ITEMS.forEach(it=>{
@@ -2035,15 +2041,15 @@ function checkLookup(record){
   const box=document.getElementById('checkResult');
   if(!it){
     if(record!==false) recordCheckScan(code,'',false); else { CHECK_CURRENT=code; updateMistakeBtn(); }
-    box.innerHTML='<div class="bg-red-900/40 border-2 border-red-500 rounded-3xl p-6 text-center"><div class="text-red-400 font-black text-2xl tracking-widest">ITEM NOT FOUND</div><div class="text-slate-300 font-bold mt-2">'+escHtml(code)+'</div></div>';
-    focusCheckInput(); return;
+    box.innerHTML='<div class="bg-red-900/40 border-2 border-red-500 rounded-3xl p-6 text-center"><div class="text-red-400 font-black text-2xl tracking-widest">ITEM NOT FOUND</div><div class="text-slate-300 font-bold mt-2">'+escHtml(code)+'</div><div class="mt-3">'+mistakeBtnHtml()+'</div></div>';
+    updateMistakeBtn(); focusCheckInput(); return;
   }
   if(record!==false) recordCheckScan(code,it[1],true); else { CHECK_CURRENT=code; updateMistakeBtn(); }
   const money=v=>(v===null||v===undefined||v==='')?'—':Number(v).toFixed(2);
   const group=(CHECK_BY_ID[it[7]]||[]).slice().sort((a,b)=>a[5]-b[5]);
   const badge=it[8]?'<span class="bg-emerald-600 text-white text-[11px] font-black px-3 py-1 rounded-full">MAIN ITEM</span>':'<span class="bg-amber-500 text-slate-900 text-[11px] font-black px-3 py-1 rounded-full">ALTERNATIVE BARCODE</span>';
   let html='<div class="bg-slate-800 border border-slate-700 rounded-3xl p-5 space-y-3">'
-    +'<div class="flex items-start justify-between gap-2"><div class="font-black text-2xl leading-tight">'+escHtml(it[1])+'</div>'+badge+'</div>'
+    +'<div class="flex items-start justify-between gap-2"><div class="font-black text-2xl leading-tight">'+escHtml(it[1])+'</div><div class="flex flex-col items-end gap-1.5 shrink-0">'+badge+mistakeBtnHtml()+'</div></div>'
     +'<div class="text-slate-400 font-bold text-sm">Barcode: '+escHtml(it[0])+' &nbsp;•&nbsp; '+escHtml(it[9])+'</div>'
     +'<div class="grid grid-cols-3 gap-1.5 text-center">'
     +'<div class="bg-slate-900 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">COST</div><div class="font-black text-lg">'+money(it[2])+'</div></div>'
@@ -2067,5 +2073,6 @@ function checkLookup(record){
   }
   html+='</div>';
   box.innerHTML=html;
+  updateMistakeBtn();
   focusCheckInput();
 }
