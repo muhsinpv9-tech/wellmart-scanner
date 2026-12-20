@@ -28,7 +28,6 @@
     <button onclick="openSection('petty')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-amber-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">💵 PETTY CASH</button>
     <button onclick="openSection('admin')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">🛡️ ADMIN</button>
     <button onclick="openSection('check')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">🔎 ITEM CHECK</button>
-    <button onclick="openSection('brand')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-pink-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ec4899,#be185d)">🏷️ BRAND CHECK</button>
   </div>
 </div>
 
@@ -50,25 +49,6 @@
   </div>
 </div>
 
-<!-- BRAND CHECK -->
-<div id="brandScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
-  <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#ec4899,#be185d)">
-    <button onclick="backHome()" class="px-3 h-9 rounded-full bg-pink-900 font-bold text-xs whitespace-nowrap shrink-0">🏠 Home</button>
-    <div class="font-black tracking-wide text-sm whitespace-nowrap">BRAND CHECK</div>
-    <span id="brandProgress" class="ml-auto text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0"></span>
-  </div>
-  <div class="px-4 pt-3 max-w-3xl mx-auto w-full space-y-2">
-    <div id="brandSyncStatus" class="text-center text-[11px] font-black text-slate-500"></div>
-    <div class="flex gap-2">
-      <button data-bf="all" onclick="setBrandFilter('all')" class="brand-filter flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">ALL</button>
-      <button data-bf="pending" onclick="setBrandFilter('pending')" class="brand-filter flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">PENDING</button>
-      <button data-bf="done" onclick="setBrandFilter('done')" class="brand-filter flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">DONE</button>
-    </div>
-  </div>
-  <div class="flex-1 overflow-y-auto px-4 py-3">
-    <div id="brandList" class="max-w-3xl mx-auto space-y-2 pb-6"></div>
-  </div>
-</div>
 
 <!-- MANAGE STATUS ORDER -->
 <div id="manageScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
@@ -522,7 +502,7 @@
   </div>
 </div>
 
-<script src="app.js?v=136"></script>
+<script src="app.js?v=135"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

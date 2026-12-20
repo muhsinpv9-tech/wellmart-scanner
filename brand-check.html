@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WELLMART - Brand Check</title>
+<meta name="theme-color" content="#be185d">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-slate-900 min-h-screen text-white">
+<div class="sticky top-0 z-10 px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#ec4899,#be185d)">
+  <div class="font-black tracking-wide text-sm whitespace-nowrap">🏷️ BRAND CHECK</div>
+  <span id="progress" class="ml-auto text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0"></span>
+</div>
+<div class="px-4 pt-3 max-w-3xl mx-auto w-full space-y-2">
+  <div id="syncStatus" class="text-center text-[11px] font-black text-slate-500"></div>
+  <div class="flex gap-2">
+    <button data-f="all" onclick="setFilter('all')" class="filter-btn flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">ALL</button>
+    <button data-f="pending" onclick="setFilter('pending')" class="filter-btn flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">PENDING</button>
+    <button data-f="done" onclick="setFilter('done')" class="filter-btn flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">DONE</button>
+  </div>
+</div>
+<div class="px-4 py-3 max-w-3xl mx-auto w-full">
+  <div id="list" class="space-y-2 pb-6"></div>
+</div>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDQjoUeDuHPZ6l9zrqCqiqEySB4YEDWgMA",
+  authDomain: "wellmart-dffbf.firebaseapp.com",
+  projectId: "wellmart-dffbf",
+  storageBucket: "wellmart-dffbf.firebasestorage.app",
+  messagingSenderId: "995388994039",
+  appId: "1:995388994039:web:8c3705dac324fe3ecc3ef2"
+};
+let DB=null;
+try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(); }catch(e){ console.error(e); }
+function escHtml(t){ return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let ITEMS=null, ANSWERS=null, FILTER='all', DIRTY=false, WRITING=false, WRITE_TIMER=null, LAST_WRITTEN='';
+function loadAnswers(){
+  if(ANSWERS) return ANSWERS;
+  try{ ANSWERS=JSON.parse(localStorage.getItem('wellmart_brand_check')||'{}'); }catch(e){ ANSWERS={}; }
+  if(!ANSWERS||typeof ANSWERS!=='object'||Array.isArray(ANSWERS)) ANSWERS={};
+  return ANSWERS;
+}
+function setStatus(txt,color){
+  const el=document.getElementById('syncStatus');
+  el.textContent=txt; el.className='text-center text-[11px] font-black '+(color||'text-slate-500');
+}
+function saveAnswers(){
+  try{ localStorage.setItem('wellmart_brand_check',JSON.stringify(loadAnswers())); }catch(e){}
+  DIRTY=true; setStatus('Saving…','text-amber-400');
+  if(WRITE_TIMER) clearTimeout(WRITE_TIMER);
+  WRITE_TIMER=setTimeout(writeOnline,600);
+}
+function writeOnline(){
+  if(!DB){ setStatus('Offline - saved on phone','text-red-400'); return; }
+  if(WRITING){ if(WRITE_TIMER) clearTimeout(WRITE_TIMER); WRITE_TIMER=setTimeout(writeOnline,600); return; }
+  const payload={answers:loadAnswers(),updatedAt:Date.now()};
+  const sig=JSON.stringify(payload.answers);
+  WRITING=true; DIRTY=false;
+  DB.collection('pettycash').doc('brand-check').set(payload,{merge:true}).then(()=>{
+    WRITING=false; LAST_WRITTEN=sig;
+    if(DIRTY) saveAnswers(); else setStatus('✅ Saved online','text-emerald-400');
+  }).catch(err=>{ console.error(err); WRITING=false; DIRTY=true; setStatus('Offline - saved on phone','text-red-400'); });
+}
+function startSync(){
+  if(!DB){ setStatus('Offline - saved on phone','text-red-400'); return; }
+  setStatus('Loading…','text-amber-400');
+  DB.collection('pettycash').doc('brand-check').onSnapshot(doc=>{
+    const data=doc.exists?doc.data():{};
+    const remote=(data.answers&&typeof data.answers==='object')?data.answers:{};
+    const local=loadAnswers(); let changed=false;
+    Object.keys(remote).forEach(k=>{
+      const r=remote[k], l=local[k];
+      if(!r||typeof r!=='object') return;
+      if(!l||(r.t||0)>=(l.t||0)){ if(JSON.stringify(l)!==JSON.stringify(r)){ local[k]=r; changed=true; } }
+    });
+    if(changed){ try{ localStorage.setItem('wellmart_brand_check',JSON.stringify(local)); }catch(e){} render(); }
+    const localSig=JSON.stringify(local), remoteSig=JSON.stringify(remote);
+    if(localSig!==remoteSig && remoteSig!==LAST_WRITTEN) saveAnswers();
+    else if(!DIRTY) setStatus(doc.metadata.fromCache?'Offline - saved on phone':'✅ Saved online',doc.metadata.fromCache?'text-red-400':'text-emerald-400');
+  },err=>{ console.error(err); setStatus('Offline - saved on phone','text-red-400'); });
+}
+function setFilter(f){ FILTER=f; render(); }
+function setAnswer(code,has){
+  const a=loadAnswers(); const prev=a[code]||{};
+  a[code]={has:!!has,brand:has?(prev.brand||''):'',t:Date.now()};
+  saveAnswers(); render();
+}
+function setBrandName(code,val){
+  const a=loadAnswers();
+  if(!a[code]) a[code]={has:true,brand:'',t:Date.now()};
+  a[code].has=true; a[code].brand=String(val||'').trim().toUpperCase(); a[code].t=Date.now();
+  saveAnswers();
+}
+function render(){
+  document.querySelectorAll('.filter-btn').forEach(b=>{
+    b.className='filter-btn flex-1 py-2.5 rounded-full font-black text-xs '+(b.dataset.f===FILTER?'bg-pink-600 text-white':'bg-slate-700');
+  });
+  const list=document.getElementById('list');
+  if(!ITEMS){ list.innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>'; return; }
+  const answers=loadAnswers();
+  const done=ITEMS.filter(it=>answers[it[1]]).length;
+  document.getElementById('progress').textContent=done+'/'+ITEMS.length+' DONE';
+  const rows=ITEMS.filter(it=>{
+    const a=answers[it[1]];
+    if(FILTER==='pending') return !a;
+    if(FILTER==='done') return !!a;
+    return true;
+  });
+  if(!rows.length){ list.innerHTML='<div class="text-center text-slate-400 font-bold py-8">No items</div>'; return; }
+  list.innerHTML=rows.map(it=>{
+    const a=answers[it[1]];
+    const border=a?(a.has?'border-emerald-500 bg-emerald-950/40':'border-red-500 bg-red-950/40'):'border-slate-700 bg-slate-800';
+    const badge=a?(a.has?'<span class="text-[10px] font-black bg-emerald-600 px-2 py-0.5 rounded-full shrink-0">✓ HAS BRAND</span>':'<span class="text-[10px] font-black bg-red-600 px-2 py-0.5 rounded-full shrink-0">✕ NO BRAND</span>'):'';
+    const brandInput=(a&&a.has)?'<input value="'+escHtml(a.brand||'')+'" placeholder="Brand name" autocomplete="off" autocapitalize="characters" class="w-full mt-2 bg-slate-700 border border-emerald-600 rounded-xl px-3 py-2.5 outline-none text-sm font-bold uppercase" onchange="setBrandName(\''+escHtml(it[1])+'\',this.value)">':'';
+    return '<div class="border-2 '+border+' rounded-2xl p-3">'
+      +'<div class="flex items-start gap-2"><div class="flex-1 min-w-0">'
+      +'<div class="font-black text-sm">'+it[0]+'. '+escHtml(it[2])+'</div>'
+      +'<div class="text-[11px] text-slate-400 font-bold mt-0.5">'+escHtml(it[1])+' • '+escHtml(it[3])+'</div>'
+      +'</div>'+badge+'</div>'
+      +'<div class="flex gap-2 mt-2.5">'
+      +'<button onclick="setAnswer(\''+escHtml(it[1])+'\',true)" class="flex-1 py-3 rounded-xl font-black text-sm '+(a&&a.has?'bg-emerald-600 text-white':'bg-slate-700 text-emerald-300')+'">✓ HAS BRAND</button>'
+      +'<button onclick="setAnswer(\''+escHtml(it[1])+'\',false)" class="flex-1 py-3 rounded-xl font-black text-sm '+(a&&!a.has?'bg-red-600 text-white':'bg-slate-700 text-red-300')+'">✕ NO BRAND</button>'
+      +'</div>'+brandInput+'</div>';
+  }).join('');
+}
+loadAnswers(); render(); startSync();
+fetch('brandcheck.json?v=1').then(r=>r.json()).then(d=>{ ITEMS=d; render(); }).catch(e=>{
+  document.getElementById('list').innerHTML='<div class="text-center text-red-400 font-black py-8">ITEM LIST FAILED TO LOAD</div>';
+});
+</script>
+</body>
+</html>
