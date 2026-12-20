@@ -87,13 +87,13 @@ function startSync(){
 }
 function setFilter(f){ FILTER=f; render(); }
 
-const ADD_ACTIONS=[['brand','ADD BRAND','Brand name'],['type','ADD TYPE','Type e.g. SHAMPOO'],['flavour','ADD FLAVOUR','Flavour'],['size','ADD SIZE','Size e.g. 200ML'],['group','CHANGE GROUP','New group']];
+const ADD_ACTIONS=[['brand','ADD BRAND','Brand name'],['type','ADD TYPE','Type e.g. SHAMPOO'],['flavour','ADD FLAVOUR','Flavour'],['size','ADD SIZE','Size e.g. 200ML'],['group','CHANGE GROUP','New group'],['fullName','CHANGE FULL NAME','Full item name']];
 function normAnswer(raw){
   if(!raw||typeof raw!=='object') return null;
   if(Array.isArray(raw.actions)||raw.status) return raw;
   // old HAS BRAND / NO BRAND
-  if(raw.has===true) return {actions:['brand'],brand:raw.brand||'',type:'',flavour:'',size:'',group:'',status:'done',t:raw.t||0};
-  if(raw.has===false) return {actions:[],brand:'',type:'',flavour:'',size:'',group:'',status:'ignore',t:raw.t||0};
+  if(raw.has===true) return {actions:['brand'],brand:raw.brand||'',type:'',flavour:'',size:'',group:'',fullName:'',status:'done',t:raw.t||0};
+  if(raw.has===false) return {actions:[],brand:'',type:'',flavour:'',size:'',group:'',fullName:'',status:'ignore',t:raw.t||0};
   return null;
 }
 function getAnswer(code){ return normAnswer(loadAnswers()[code]); }
@@ -102,13 +102,16 @@ function isRemove(a){ return !!a && a.status==='remove'; }
 function isCheck(a){ return !!a && a.status==='check'; }
 function ensureAnswer(code){
   const all=loadAnswers(); let a=normAnswer(all[code]);
-  if(!a) a={actions:[],brand:'',type:'',flavour:'',size:'',group:'',status:'',t:Date.now()};
+  if(!a) a={actions:[],brand:'',type:'',flavour:'',size:'',group:'',fullName:'',status:'',t:Date.now()};
   all[code]=a; return a;
 }
 function toggleAdd(code,field){
   const a=ensureAnswer(code);
   const i=a.actions.indexOf(field);
-  if(i>=0) a.actions.splice(i,1); else a.actions.push(field);
+  if(i>=0) a.actions.splice(i,1); else { a.actions.push(field);
+    if(field==='fullName' && !String(a.fullName||'').trim()){
+      const it=(ITEMS||[]).find(x=>x[1]===code); if(it) a.fullName=String(it[2]||'').toUpperCase();
+    } }
   a.status=''; // editing: stays PENDING until OK is pressed
   const opened=i<0;
   a.t=Date.now(); saveAnswers(); render();
@@ -139,6 +142,18 @@ function confirmAdd(code){
     return;
   }
   a.status='done'; a.t=Date.now(); saveAnswers(); render();
+}
+async function pasteField(code,field,btn){
+  const el=document.querySelector('input[data-code="'+code+'"][data-field="'+field+'"]');
+  try{
+    const txt=await navigator.clipboard.readText();
+    if(txt){ if(el) el.value=txt.trim().toUpperCase(); setField(code,field,txt); render();
+      const e2=document.querySelector('input[data-code="'+code+'"][data-field="'+field+'"]'); if(e2) e2.focus(); }
+    else if(el) el.focus();
+  }catch(e){
+    if(el){ el.focus(); }
+    setStatus('Paste blocked - long-press box and tap Paste','text-amber-400');
+  }
 }
 function render(){
   document.querySelectorAll('.filter-btn').forEach(b=>{
@@ -173,7 +188,7 @@ function render(){
       return '<button onclick="toggleAdd(\''+escHtml(code)+'\',\''+f+'\')" class="py-2.5 px-1 rounded-xl font-black text-[11px] '+(on?'bg-pink-600 text-white':'bg-slate-700 text-pink-200')+'">'+(on?'✓ ':'')+label+'</button>';
     }).join('');
     const inputs=a?ADD_ACTIONS.filter(([f])=>a.actions.includes(f)).map(([f,label,ph])=>
-      '<input type="text" inputmode="text" enterkeyhint="done" data-code="'+escHtml(code)+'" data-field="'+f+'" value="'+escHtml(a[f]||'')+'" placeholder="'+ph+'" autocomplete="off" autocorrect="off" autocapitalize="characters" class="w-full mt-2 bg-slate-700 border border-pink-600 rounded-xl px-3 py-2.5 outline-none text-base font-bold uppercase" oninput="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)" onchange="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)">'
+      '<div class="flex gap-2 mt-2"><input type="text" inputmode="text" enterkeyhint="done" data-code="'+escHtml(code)+'" data-field="'+f+'" value="'+escHtml(a[f]||'')+'" placeholder="'+ph+'" autocomplete="off" autocorrect="off" autocapitalize="characters" class="flex-1 min-w-0 bg-slate-700 border border-pink-600 rounded-xl px-3 py-2.5 outline-none text-base font-bold uppercase" oninput="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)" onchange="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)"><button type="button" title="Paste from clipboard" onclick="pasteField(\''+escHtml(code)+'\',\''+f+'\',this)" class="shrink-0 px-3 rounded-xl bg-slate-600 font-black text-[11px]">📋 PASTE</button></div>'
     ).join(''):'';
     return '<div class="border-2 '+border+' rounded-2xl p-3">'
       +'<div class="flex items-start gap-2"><div class="flex-1 min-w-0">'
