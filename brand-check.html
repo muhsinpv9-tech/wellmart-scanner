@@ -4,16 +4,23 @@
 <title>WELLMART - Name Format Check</title><meta name="theme-color" content="#be185d">
 <script src="https://cdn.tailwindcss.com"></script>
 <style>html,body{height:100dvh}body{display:flex;flex-direction:column;overflow:hidden}body.scrollable{overflow-y:auto}#listWrap{flex:1;min-height:0;display:flex;flex-direction:column}#list{flex:1;min-height:0;display:flex;flex-direction:column}body.scrollable #list{display:block}input,.selectable{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+body{height:var(--vvh,100dvh)}
+body.kb-open #topControls{display:none}
+body.kb-open #headerBar{padding-top:2px;padding-bottom:2px}
+body.kb-open .item-name{font-size:20px!important;line-height:1.15}
+body.kb-open .excl-btn{padding-top:8px!important;padding-bottom:8px!important}
+body.kb-open #okBtn,body.kb-open #skipBtn{padding-top:10px!important;padding-bottom:10px!important}
+body.kb-open #inputsWrap{overflow-y:auto;max-height:38dvh}
 @keyframes bcshake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}.bc-shake{animation:bcshake .45s;border-color:#ef4444!important}</style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body class="bg-slate-900 text-white">
-<div class="shrink-0 px-3 py-1.5 flex items-center gap-2" style="background:linear-gradient(145deg,#ec4899,#be185d)">
+<div id="headerBar" class="shrink-0 px-3 py-1.5 flex items-center gap-2" style="background:linear-gradient(145deg,#ec4899,#be185d)">
  <div class="font-black tracking-wide text-sm">🏷️ NAME CHECK</div>
  <span id="progress" class="ml-auto text-[11px] font-black bg-white/20 px-2 py-0.5 rounded-full whitespace-nowrap"></span>
 </div>
-<div class="shrink-0 px-3 pt-1.5 max-w-3xl mx-auto w-full space-y-1.5">
+<div id="topControls" class="shrink-0 px-3 pt-1.5 max-w-3xl mx-auto w-full space-y-1.5">
  <div id="syncStatus" class="text-center text-[11px] font-black text-slate-500 leading-tight" style="min-height:14px"></div>
  <div class="flex gap-1.5"><input id="searchBox" type="search" inputmode="search" enterkeyhint="search" placeholder="🔍 Search name or barcode..." autocomplete="off" autocorrect="off" spellcheck="false" class="flex-1 min-w-0 bg-slate-800 border border-slate-600 rounded-full px-4 py-2.5 outline-none text-base" style="font-size:16px" oninput="setSearch(this.value)"><button type="button" onclick="clearSearch()" class="shrink-0 px-3 rounded-full bg-slate-700 font-black text-sm">✕</button></div>
  <div class="flex gap-1.5">
@@ -122,21 +129,21 @@ function bigCard(it){
  const matchCount=SEARCH?ITEMS.filter(x=>matches(x)).length:0;
  return '<div class="flex-1 min-h-0 flex flex-col border-2 border-slate-600 bg-slate-800 rounded-3xl p-3 gap-2">'
  +'<div class="flex items-start gap-2 shrink-0"><div class="flex-1 min-w-0"><div class="text-pink-300 font-black text-xs">'+it[0]+' / '+ITEMS.length+(badge(a)?' &nbsp;'+badge(a):'')+'</div>'
- +'<div class="selectable font-black text-2xl leading-tight mt-0.5">'+escHtml(it[2])+'</div>'
+ +'<div class="selectable item-name font-black text-2xl leading-tight mt-0.5">'+escHtml(it[2])+'</div>'
  +'<div class="selectable text-sm text-slate-300 font-bold mt-1">'+escHtml(code)+' &nbsp;•&nbsp; '+escHtml(it[3])+'</div>'
  +'<div class="mt-1.5"><span class="inline-block bg-amber-500 text-black font-black text-xs px-2 py-0.5 rounded-full">'+escHtml(it[4])+'</span>'
  +(SEARCH?' <span class="text-xs font-black text-slate-400">'+matchCount+' match</span> <button onclick="nextMatch(\''+escHtml(code)+'\')" class="text-xs font-black bg-slate-700 px-2 py-0.5 rounded-full">NEXT ›</button>':'')+'</div></div>'
  +'<a href="https://www.google.com/search?q='+encodeURIComponent(code)+'" target="_blank" rel="noopener" title="Search barcode on Google" class="shrink-0 w-11 h-11 flex items-center justify-center rounded-full bg-slate-700 text-xl">🔍</a></div>'
  +'<div class="grid grid-cols-3 gap-1.5 shrink-0">'
- +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'ignore\')" class="py-3.5 px-1 rounded-2xl font-black text-base bg-slate-700 text-slate-100">IGNORE</button>'
- +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'check\')" class="py-3.5 px-1 rounded-2xl font-black text-base bg-slate-700 text-amber-300">CHECK</button>'
- +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'remove\')" class="py-3.5 px-1 rounded-2xl font-black text-base bg-slate-700 text-red-300">REMOVE</button></div>'
+ +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'ignore\')" class="excl-btn py-3.5 px-1 rounded-2xl font-black text-base bg-slate-700 text-slate-100">IGNORE</button>'
+ +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'check\')" class="excl-btn py-3.5 px-1 rounded-2xl font-black text-base bg-slate-700 text-amber-300">CHECK</button>'
+ +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'remove\')" class="excl-btn py-3.5 px-1 rounded-2xl font-black text-base bg-slate-700 text-red-300">REMOVE</button></div>'
  +'<div class="grid grid-cols-3 gap-1.5 shrink-0">'+addBtns+'</div>'
- +(inputs?'<div class="space-y-1.5 overflow-y-auto min-h-0 shrink-0">'+inputs+'</div>':'')
+ +(inputs?'<div id="inputsWrap" class="space-y-1.5 overflow-y-auto min-h-0">'+inputs+'</div>':'')
  +'<div class="flex gap-1.5 shrink-0">'
 
- +((a&&a.actions&&a.actions.length)?'<button onclick="confirmAdd(\''+escHtml(code)+'\')" class="flex-1 py-3.5 rounded-2xl bg-emerald-600 font-black text-xl">✓ OK</button>':'')
- +'<button onclick="skipItem(\''+escHtml(code)+'\')" class="px-5 py-3.5 rounded-2xl bg-slate-700 font-black text-slate-300">SKIP →</button></div>'
+ +((a&&a.actions&&a.actions.length)?'<button id="okBtn" onclick="confirmAdd(\''+escHtml(code)+'\')" class="flex-1 py-3.5 rounded-2xl bg-emerald-600 font-black text-xl">✓ OK</button>':'')
+ +'<button id="skipBtn" onclick="skipItem(\''+escHtml(code)+'\')" class="px-5 py-3.5 rounded-2xl bg-slate-700 font-black text-slate-300">SKIP →</button></div>'
  +'<div class="flex-1"></div>'
  +'</div>';}
 function render(fromSync){
@@ -179,6 +186,38 @@ function render(fromSync){
 }
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(NEED_RENDER&&!isEditingInput())render();},60);});
 document.getElementById('groupList').innerHTML=GROUPS.map(g=>'<option value="'+escHtml(g)+'"></option>').join('');
+
+// Keyboard handling: shrink layout to visual viewport so input + OK stay above keyboard/accessory bar
+function applyViewport(){
+ const vv=window.visualViewport;
+ const h=vv?vv.height:window.innerHeight;
+ document.documentElement.style.setProperty('--vvh',h+'px');
+ const kb = vv ? (window.innerHeight - vv.height > 80) : false;
+ document.body.classList.toggle('kb-open', kb || isEditingInput() && document.activeElement && document.activeElement.dataset && !!document.activeElement.dataset.code);
+ if(kb) window.scrollTo(0,0);
+}
+function ensureVisible(){
+ const ok=document.getElementById('okBtn');
+ const act=document.activeElement;
+ if(act&&act.dataset&&act.dataset.code){try{act.scrollIntoView({block:'nearest'});}catch(e){}}
+ if(ok){try{ok.scrollIntoView({block:'nearest'});}catch(e){}}
+}
+if(window.visualViewport){
+ window.visualViewport.addEventListener('resize',()=>{applyViewport();setTimeout(ensureVisible,60);});
+ window.visualViewport.addEventListener('scroll',applyViewport);
+}
+window.addEventListener('resize',applyViewport);
+document.addEventListener('focusin',e=>{
+ if(e.target&&e.target.dataset&&e.target.dataset.code){
+  document.body.classList.add('kb-open');applyViewport();
+  [120,350,650].forEach(t=>setTimeout(()=>{applyViewport();ensureVisible();},t));
+ }
+});
+document.addEventListener('focusout',()=>{
+ setTimeout(()=>{if(!isEditingInput()){document.body.classList.remove('kb-open');applyViewport();}},120);
+});
+applyViewport();
+
 loadAnswers();render();startSync();
 fetch('brandcheck.json?v=5').then(r=>r.json()).then(d=>{ITEMS=d;render();}).catch(e=>{document.getElementById('list').innerHTML='<div class="text-center text-red-400 font-black py-10">ITEM LIST FAILED TO LOAD</div>';});
 </script></body></html>
