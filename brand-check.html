@@ -233,5 +233,5 @@ document.addEventListener('focusout',()=>{
 applyViewport();
 
 loadAnswers();render();startSync();
-fetch('brandcheck.json?v=7').then(r=>r.json()).then(d=>{ITEMS=d;render();}).catch(e=>{document.getElementById('list').innerHTML='<div class="text-center text-red-400 font-black py-10">ITEM LIST FAILED TO LOAD</div>';});
+fetch('brandcheck.json?v=8').then(r=>r.json()).then(d=>{ITEMS=d;render();}).catch(e=>{document.getElementById('list').innerHTML='<div class="text-center text-red-400 font-black py-10">ITEM LIST FAILED TO LOAD</div>';});
 </script></body></html>
