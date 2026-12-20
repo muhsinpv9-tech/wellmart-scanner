@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;background:#eef6fb}
+.price-tag{background:#FFD400;color:#111;font-weight:900;border-radius:8px;padding:2px 8px;display:inline-block;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.tab-btn{flex:1;padding:10px 2px;font-weight:900;font-size:12px;color:#dff2ff;border-bottom:4px solid transparent}
+.tab-btn.active{color:#FFD400;border-bottom-color:#FFD400}
+.add-btn{background:#0F7AB9;color:#fff;font-weight:900;border-radius:999px;padding:7px 16px;font-size:13px}
+.qty-btn{width:32px;height:32px;border-radius:999px;background:#0F7AB9;color:#fff;font-weight:900;font-size:18px;line-height:1}
+.chip{white-space:nowrap;background:#fff;border:2px solid #bfe3f5;color:#0b5a88;font-weight:800;border-radius:999px;padding:6px 12px;font-size:12px}
+.chip.active{background:#0F7AB9;color:#fff;border-color:#0F7AB9}
+input,textarea{font-size:16px}
+</style></head>
+<body class="text-slate-800">
+<header class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
+ <div class="max-w-3xl mx-auto px-3 py-3 flex items-center gap-3">
+  <img src="data:image/jpeg;base64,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" alt="Well Mart" class="w-14 h-14 rounded-full object-cover bg-white shrink-0">
+  <div class="min-w-0">
+   <div class="font-black text-xl leading-tight tracking-wide">WELL MART <span class="text-yellow-300">SUPERMARKET</span></div>
+   <div class="font-black text-yellow-300 text-sm">🚚 FREE HOME DELIVERY</div>
+   <div class="text-[11px] text-sky-100">📍 Opposite Nibras School, RDK 7 Building, Dubai Investment Park 1</div>
+  </div>
+  <a href="tel:+971562393777" class="ml-auto shrink-0 bg-yellow-400 text-slate-900 font-black rounded-full px-3 py-2 text-sm">📞 056 239 3777</a>
+ </div>
+ <nav class="max-w-3xl mx-auto flex" style="background:rgba(0,0,0,.18)">
+  <button class="tab-btn active" data-tab="offers" onclick="setTab('offers')">🔥 OFFERS</button>
+  <button class="tab-btn" data-tab="cats" onclick="setTab('cats')">🛒 CATEGORIES</button>
+  <button class="tab-btn" data-tab="search" onclick="setTab('search')">🔍 SEARCH</button>
+  <button class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
+  <button class="tab-btn" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
+ </nav>
+</header>
+<main class="max-w-3xl mx-auto px-3 py-3 pb-24">
+ <div id="status" class="text-center text-xs font-bold text-slate-500 min-h-[16px]"></div>
+ <section id="tab-offers">
+  <div class="bg-yellow-400 text-slate-900 font-black text-center rounded-xl py-2 mb-3">❄️ HELLO WINTER OFFERS ❄️</div>
+  <div id="offerGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+ </section>
+ <section id="tab-cats" class="hidden">
+  <input id="groupSearch" type="search" placeholder="Search category..." class="w-full bg-white border-2 border-sky-200 rounded-full px-4 py-2.5 outline-none mb-2" oninput="renderGroups()">
+  <div id="groupChips" class="flex gap-2 overflow-x-auto pb-2"></div>
+  <div id="catTitle" class="font-black text-sky-800 my-2"></div>
+  <div id="catList" class="space-y-2"></div>
+  <button id="catMore" class="add-btn w-full mt-3 hidden" onclick="moreCat()">LOAD MORE</button>
+ </section>
+ <section id="tab-search" class="hidden">
+  <input id="searchBox" type="search" placeholder="🔍 Search item name..." class="w-full bg-white border-2 border-sky-200 rounded-full px-4 py-3 outline-none" oninput="renderSearch()">
+  <div id="searchInfo" class="text-xs font-bold text-slate-500 my-2"></div>
+  <div id="searchList" class="space-y-2"></div>
+ </section>
+ <section id="tab-cart" class="hidden">
+  <div id="cartList" class="space-y-2"></div>
+  <div id="cartEmpty" class="text-center py-10 text-slate-500 font-bold">🧺 Your cart is empty<br><span class="text-sm">Add items from OFFERS or CATEGORIES</span></div>
+  <div id="cartForm" class="hidden">
+   <div class="flex justify-between font-black text-lg bg-white rounded-xl px-4 py-3 mt-3 shadow"><span>TOTAL</span><span id="cartTotal" class="text-sky-700"></span></div>
+   <div class="bg-white rounded-xl p-4 mt-3 shadow space-y-2">
+    <div class="font-black text-sky-800">Delivery Details</div>
+    <input id="custName" placeholder="Your name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
+    <input id="custPhone" type="tel" placeholder="Phone / WhatsApp number *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
+    <textarea id="custAddr" rows="2" placeholder="Delivery address *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none"></textarea>
+    <div id="formErr" class="text-red-600 text-sm font-bold"></div>
+    <button id="placeBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5" onclick="placeOrder()">✅ PLACE ORDER</button>
+    <div class="text-center text-xs text-slate-500">Free home delivery • Pay on delivery • <a class="text-sky-700 font-bold" href="tel:+971562393777">056 239 3777</a></div>
+   </div>
+  </div>
+  <div id="orderDone" class="hidden text-center bg-green-50 border-2 border-green-300 rounded-2xl p-6 mt-4">
+   <div class="text-5xl">✅</div><div class="font-black text-xl text-green-700 mt-2">Order placed!</div>
+   <div id="orderDoneText" class="text-sm text-slate-600 mt-1"></div>
+  </div>
+ </section>
+ <section id="tab-orders" class="hidden">
+  <div class="font-black text-sky-800 mb-2">Customer Orders <span id="ordersCount" class="text-slate-500 text-sm"></span></div>
+  <div id="ordersList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">Loading orders...</div></div>
+ </section>
+</main>
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-6 bg-slate-900 text-white font-bold px-4 py-2.5 rounded-full shadow-lg hidden z-50 text-sm"></div>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDQjoUeDuHPZ6l9zrqCqiqEySB4YEDWgMA",
+  authDomain: "wellmart-dffbf.firebaseapp.com",
+  projectId: "wellmart-dffbf",
+  storageBucket: "wellmart-dffbf.firebasestorage.app",
+  messagingSenderId: "995388994039",
+  appId: "1:995388994039:web:8c3705dac324fe3ecc3ef2"
+};
+let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(); }catch(e){ console.error(e); }
+let OFFERS=[],ITEMS=[],GROUPS=[],TAB='offers',CURGROUP='',CATLIMIT=100;
+let CART={}; try{ CART=JSON.parse(localStorage.getItem('wellmart_shop_cart')||'{}'); }catch(e){ CART={}; }
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function money(n){return 'AED '+Number(n||0).toFixed(2);}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.remove('hidden');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.add('hidden'),1800);}
+function saveCart(){try{localStorage.setItem('wellmart_shop_cart',JSON.stringify(CART));}catch(e){} updateBadge();}
+function cartCount(){return Object.values(CART).reduce((s,i)=>s+i.qty,0);}
+function cartTotal(){return Object.values(CART).reduce((s,i)=>s+i.qty*i.price,0);}
+function updateBadge(){const b=document.getElementById('cartBadge'),n=cartCount();b.textContent=n;b.classList.toggle('hidden',!n);}
+function setTab(t){TAB=t;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+ ['offers','cats','search','cart','orders'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
+ if(t==='cart')renderCart(); if(t==='orders')loadOrders(); window.scrollTo(0,0);}
+function qtyControl(key){
+ const q=CART[key]?CART[key].qty:0;
+ if(!q) return '<button class="add-btn" onclick="addItem(\''+key+'\')">+ ADD</button>';
+ return '<div class="flex items-center gap-2"><button class="qty-btn" onclick="changeQty(\''+key+'\',-1)">−</button><span class="font-black text-lg min-w-[24px] text-center">'+q+'</span><button class="qty-btn" onclick="changeQty(\''+key+'\',1)">+</button></div>';
+}
+const CATALOG={};
+function addItem(key){const it=CATALOG[key];if(!it)return;
+ if(CART[key])CART[key].qty++;else CART[key]={name:it.name,price:it.price,qty:1};
+ saveCart();toast('Added: '+it.name);refreshLists();}
+function changeQty(key,d){if(!CART[key])return;CART[key].qty+=d;if(CART[key].qty<=0)delete CART[key];saveCart();refreshLists();}
+function refreshLists(){renderOffers();if(CURGROUP)renderCatItems();renderSearch(true);if(TAB==='cart')renderCart();}
+function renderOffers(){
+ document.getElementById('offerGrid').innerHTML=OFFERS.map((o,i)=>{
+  const key='offer-'+i;CATALOG[key]={name:o.name,price:o.price};
+  return '<div class="bg-white rounded-2xl shadow overflow-hidden flex flex-col">'
+  +'<div class="relative bg-white"><img src="'+esc(o.img)+'" alt="'+esc(o.name)+'" loading="lazy" class="w-full h-36 object-contain p-2">'
+  +'<span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">OFFER</span></div>'
+  +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight flex-1">'+esc(o.name)+'</div>'
+  +'<div class="flex items-center justify-between gap-1"><span class="price-tag text-sm">'+money(o.price)+'</span>'+qtyControl(key)+'</div></div></div>';
+ }).join('');
+}
+function itemRow(it){
+ const key='item-'+it[0];CATALOG[key]={name:it[1],price:it[2]};
+ return '<div class="bg-white rounded-xl shadow px-3 py-2.5 flex items-center gap-2">'
+ +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(it[1])+'</div>'
+ +'<div class="text-[11px] text-slate-400 font-bold">'+esc(it[3])+'</div></div>'
+ +'<span class="price-tag text-[13px] shrink-0">'+money(it[2])+'</span><div class="shrink-0">'+qtyControl(key)+'</div></div>';
+}
+function renderGroups(){
+ const q=(document.getElementById('groupSearch').value||'').trim().toUpperCase();
+ const list=GROUPS.filter(g=>!q||g[0].includes(q)).slice(0,60);
+ document.getElementById('groupChips').innerHTML=list.map(g=>
+  '<button class="chip'+(g[0]===CURGROUP?' active':'')+'" onclick="pickGroup(\''+esc(g[0]).replace(/'/g,"\\'")+'\')">'+esc(g[0])+' ('+g[1]+')</button>').join('')
+  ||'<div class="text-slate-500 font-bold text-sm py-2">No category found</div>';
+}
+function pickGroup(g){CURGROUP=g;CATLIMIT=100;renderGroups();renderCatItems();}
+function renderCatItems(){
+ const items=ITEMS.filter(i=>i[3]===CURGROUP);
+ document.getElementById('catTitle').textContent=CURGROUP+' • '+items.length+' items';
+ document.getElementById('catList').innerHTML=items.slice(0,CATLIMIT).map(itemRow).join('');
+ document.getElementById('catMore').classList.toggle('hidden',items.length<=CATLIMIT);
+}
+function moreCat(){CATLIMIT+=100;renderCatItems();}
+function renderSearch(keep){
+ const q=(document.getElementById('searchBox').value||'').trim().toUpperCase();
+ if(q.length<2){document.getElementById('searchList').innerHTML='';document.getElementById('searchInfo').textContent=q?'Type at least 2 letters':'';return;}
+ const words=q.split(/\s+/);
+ const res=ITEMS.filter(i=>words.every(w=>i[1].toUpperCase().includes(w)));
+ document.getElementById('searchInfo').textContent=res.length+' item(s) found'+(res.length>100?' — showing first 100':'');
+ document.getElementById('searchList').innerHTML=res.slice(0,100).map(itemRow).join('')||'<div class="text-center text-slate-500 font-bold py-8">No item found</div>';
+}
+function renderCart(){
+ const keys=Object.keys(CART);
+ document.getElementById('cartEmpty').classList.toggle('hidden',!!keys.length);
+ document.getElementById('cartForm').classList.toggle('hidden',!keys.length);
+ document.getElementById('cartList').innerHTML=keys.map(k=>{const i=CART[k];
+  return '<div class="bg-white rounded-xl shadow px-3 py-2.5 flex items-center gap-2">'
+  +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(i.name)+'</div>'
+  +'<div class="text-xs text-slate-500 font-bold">'+money(i.price)+' × '+i.qty+' = <span class="text-sky-700">'+money(i.price*i.qty)+'</span></div></div>'
+  +qtyControl(k)+'</div>';}).join('');
+ document.getElementById('cartTotal').textContent=money(cartTotal());
+}
+function placeOrder(){
+ const name=document.getElementById('custName').value.trim();
+ const phone=document.getElementById('custPhone').value.trim();
+ const addr=document.getElementById('custAddr').value.trim();
+ const err=document.getElementById('formErr');
+ if(!Object.keys(CART).length){err.textContent='Cart is empty';return;}
+ if(!name||!phone||!addr){err.textContent='Please fill name, phone and address';return;}
+ if(phone.replace(/\D/g,'').length<7){err.textContent='Please enter a valid phone number';return;}
+ err.textContent='';
+ const id='ord-'+Date.now();
+ const order={id:id,name:name,phone:phone,address:addr,
+  items:Object.values(CART).map(i=>({name:i.name,price:i.price,qty:i.qty})),
+  total:Math.round(cartTotal()*100)/100,status:'NEW',time:Date.now()};
+ const btn=document.getElementById('placeBtn');btn.disabled=true;btn.textContent='Sending...';
+ const done=()=>{
+  CART={};saveCart();renderCart();refreshLists();
+  document.getElementById('orderDone').classList.remove('hidden');
+  document.getElementById('orderDoneText').textContent='Thank you '+name+'! Total '+money(order.total)+'. We will call '+phone+' for delivery.';
+  btn.disabled=false;btn.textContent='✅ PLACE ORDER';window.scrollTo(0,0);
+ };
+ if(!DB){err.textContent='No connection. Please call 056 239 3777';btn.disabled=false;btn.textContent='✅ PLACE ORDER';return;}
+ const payload={orders:{}};payload.orders[id]=order;
+ DB.collection('pettycash').doc('customer-orders').set(payload,{merge:true}).then(done).catch(e=>{
+  console.error(e);err.textContent='Could not send order. Please call 056 239 3777';
+  btn.disabled=false;btn.textContent='✅ PLACE ORDER';});
+}
+let ORDERS_UNSUB=null,ORDERS={};
+function loadOrders(){
+ if(ORDERS_UNSUB)return;
+ if(!DB){document.getElementById('ordersList').innerHTML='<div class="text-red-600 font-bold text-center py-8">No connection</div>';return;}
+ ORDERS_UNSUB=DB.collection('pettycash').doc('customer-orders').onSnapshot(doc=>{
+  ORDERS=(doc.exists&&doc.data().orders)||{};renderOrders();
+ },e=>{console.error(e);document.getElementById('ordersList').innerHTML='<div class="text-red-600 font-bold text-center py-8">Could not load orders</div>';});
+}
+function renderOrders(){
+ const list=Object.values(ORDERS).sort((a,b)=>b.time-a.time);
+ const newCount=list.filter(o=>o.status!=='DONE').length;
+ document.getElementById('ordersCount').textContent='• '+list.length+' total • '+newCount+' new';
+ if(!list.length){document.getElementById('ordersList').innerHTML='<div class="text-slate-500 font-bold text-center py-8">No orders yet</div>';return;}
+ document.getElementById('ordersList').innerHTML=list.map(o=>{
+  const d=new Date(o.time);
+  const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const done=o.status==='DONE';
+  return '<div class="bg-white rounded-2xl shadow p-3 '+(done?'opacity-60':'border-2 border-green-400')+'">'
+  +'<div class="flex items-center gap-2"><span class="font-black '+(done?'text-slate-500':'text-green-600')+'">'+(done?'✅ DONE':'🆕 NEW')+'</span>'
+  +'<span class="text-xs text-slate-400 font-bold">'+when+'</span>'
+  +'<span class="ml-auto price-tag">'+money(o.total)+'</span></div>'
+  +'<div class="font-black mt-1">'+esc(o.name)+' • <a class="text-sky-700" href="tel:'+esc(o.phone)+'">'+esc(o.phone)+'</a></div>'
+  +'<div class="text-sm text-slate-600">📍 '+esc(o.address)+'</div>'
+  +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
+  +'<button class="w-full mt-3 font-black rounded-full py-2.5 '+(done?'bg-slate-200 text-slate-600':'bg-green-600 text-white')+'" onclick="toggleOrder(\''+o.id+'\')">'+(done?'↩️ MARK AS NEW':'✅ MARK DONE')+'</button></div>';
+ }).join('');
+}
+function toggleOrder(id){
+ const o=ORDERS[id];if(!o||!DB)return;
+ const upd={};upd['orders.'+id+'.status']=(o.status==='DONE'?'NEW':'DONE');
+ DB.collection('pettycash').doc('customer-orders').update(upd).catch(e=>{console.error(e);toast('Could not update');});
+}
+fetch('shop-data.json?v=1').then(r=>r.json()).then(d=>{
+ OFFERS=d.offers;ITEMS=d.items;GROUPS=d.groups;
+ renderOffers();renderGroups();updateBadge();
+ if(GROUPS.length)pickGroup(GROUPS[0][0]);
+}).catch(e=>{console.error(e);document.getElementById('status').textContent='Could not load items. Please refresh.';});
+updateBadge();
+</script></body></html>
