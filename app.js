@@ -1832,20 +1832,98 @@ async function assignSelected(){
 }
 
 /* ITEM CHECK */
-let CHECK_ITEMS=null, CHECK_BY_CODE=null, CHECK_BY_ID=null, CHECK_TIMER=null;
+let CHECK_ITEMS=null, CHECK_BY_CODE=null, CHECK_BY_ID=null, CHECK_TIMER=null, CHECK_CURRENT=null, CHECK_CLEAR_ARM=false;
 function focusCheckInput(){
   const inp=document.getElementById('checkInput');
   const scr=document.getElementById('checkScreen');
   if(inp && scr && !scr.classList.contains('hidden')) inp.focus();
 }
+
+function loadCheckScans(){ try{ return JSON.parse(localStorage.getItem('wellmart_check_scans')||'[]'); }catch(e){ return []; } }
+function saveCheckScans(a){ try{ localStorage.setItem('wellmart_check_scans',JSON.stringify(a)); }catch(e){} }
+function recordCheckScan(code,name,found){
+  const scans=loadCheckScans();
+  const key=code.replace(/^0+/,'')||'0';
+  let r=scans.find(x=>(String(x.code).replace(/^0+/,'')||'0')===key);
+  if(r){ r.count=(r.count||1)+1; r.t=Date.now(); if(name) r.name=name; r.found=!!found; }
+  else { r={code:code,name:name||'',t:Date.now(),count:1,mistake:false,found:!!found}; scans.push(r); }
+  saveCheckScans(scans);
+  CHECK_CURRENT=r.code;
+  renderCheckScans(); updateMistakeBtn();
+}
+function updateMistakeBtn(){
+  const wrap=document.getElementById('checkMistakeWrap'), btn=document.getElementById('checkMistakeBtn');
+  if(!wrap||!btn) return;
+  if(!CHECK_CURRENT){ wrap.classList.add('hidden'); return; }
+  wrap.classList.remove('hidden');
+  const r=loadCheckScans().find(x=>x.code===CHECK_CURRENT);
+  if(r&&r.mistake){ btn.textContent='⚠️ MISTAKE MARKED'; btn.className='w-full py-4 rounded-2xl font-black tracking-widest border-2 border-red-500 text-white bg-red-600 active:scale-[0.98] transition-transform'; }
+  else { btn.textContent='⚠️ MISTAKE'; btn.className='w-full py-4 rounded-2xl font-black tracking-widest border-2 border-red-500 text-red-400 bg-red-900/20 active:scale-[0.98] transition-transform'; }
+}
+function toggleCheckMistake(){
+  if(!CHECK_CURRENT){ focusCheckInput(); return; }
+  const scans=loadCheckScans();
+  const r=scans.find(x=>x.code===CHECK_CURRENT);
+  if(r){ r.mistake=!r.mistake; saveCheckScans(scans); }
+  updateMistakeBtn(); renderCheckScans(); focusCheckInput();
+}
+function renderCheckScans(){
+  const box=document.getElementById('checkScans'); if(!box) return;
+  const scans=loadCheckScans().slice().sort((a,b)=>b.t-a.t);
+  const bad=scans.filter(x=>x.mistake), ok=scans.filter(x=>!x.mistake);
+  const row=r=>{
+    const time=new Date(r.t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    return '<div onclick="event.stopPropagation();viewCheckScan(\''+escHtml(r.code)+'\')" class="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer '+(r.mistake?'bg-red-900/50 border-2 border-red-500':'bg-slate-800 border border-slate-700')+'">'
+      +(r.mistake?'<span class="shrink-0">⚠️</span>':'')
+      +'<span class="min-w-0"><span class="block font-bold text-sm truncate '+(r.mistake?'text-red-200':'')+'">'+escHtml(r.name||'ITEM NOT FOUND')+'</span>'
+      +'<span class="block text-xs text-slate-400 font-bold">'+escHtml(r.code)+'</span></span>'
+      +'<span class="ml-auto text-right shrink-0"><span class="block text-xs text-slate-400 font-bold">'+time+'</span>'
+      +((r.count||1)>1?'<span class="block text-[10px] text-slate-500 font-black">x'+r.count+'</span>':'')
+      +'</span></div>';
+  };
+  let html='<div class="pt-2"><div class="flex items-center gap-2 mb-2"><div class="text-[11px] tracking-widest text-slate-400 font-black">SCANNED ITEMS ('+scans.length+')</div>'
+    +(bad.length?'<span class="text-[10px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ '+bad.length+' MISTAKE</span>':'')
+    +'<span class="ml-auto flex gap-1.5">'
+    +'<button onclick="event.stopPropagation();copyCheckScans()" class="px-3 py-1.5 rounded-full bg-sky-700 font-black text-[11px]">COPY LIST</button>'
+    +'<button onclick="event.stopPropagation();clearCheckScans()" class="px-3 py-1.5 rounded-full '+(CHECK_CLEAR_ARM?'bg-red-600':'bg-slate-700')+' font-black text-[11px]">'+(CHECK_CLEAR_ARM?'TAP AGAIN TO CLEAR':'CLEAR')+'</button>'
+    +'</span></div>';
+  if(!scans.length) html+='<div class="text-center text-slate-500 font-bold text-sm py-3">No scans stored yet</div>';
+  if(bad.length) html+='<div class="text-[11px] tracking-widest text-red-400 font-black mb-1.5">⚠️ MISTAKE ITEMS</div><div class="space-y-1.5 mb-3">'+bad.map(row).join('')+'</div>';
+  if(ok.length) html+='<div class="space-y-1.5">'+ok.map(row).join('')+'</div>';
+  html+='</div>';
+  box.innerHTML=html;
+}
+function viewCheckScan(code){
+  const inp=document.getElementById('checkInput'); inp.value=code; checkLookup(false);
+}
+function copyCheckScans(){
+  const scans=loadCheckScans().slice().sort((a,b)=>b.t-a.t);
+  const bad=scans.filter(x=>x.mistake), ok=scans.filter(x=>!x.mistake);
+  const line=r=>r.code+' - '+(r.name||'ITEM NOT FOUND')+((r.count||1)>1?' (x'+r.count+')':'');
+  let text='MISTAKE ITEMS ('+bad.length+')\n'+bad.map(line).join('\n')+'\n\nALL SCANNED ITEMS ('+scans.length+')\n'+scans.map(line).join('\n');
+  const done=()=>{ showToast('✅ List copied'); focusCheckInput(); };
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done).catch(()=>{ fallbackCopy(text); done(); }); }
+  else { fallbackCopy(text); done(); }
+}
+function fallbackCopy(text){
+  const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} ta.remove();
+}
+function clearCheckScans(){
+  if(!CHECK_CLEAR_ARM){ CHECK_CLEAR_ARM=true; renderCheckScans(); focusCheckInput();
+    setTimeout(()=>{ CHECK_CLEAR_ARM=false; renderCheckScans(); },4000); return; }
+  CHECK_CLEAR_ARM=false; saveCheckScans([]); CHECK_CURRENT=null;
+  updateMistakeBtn(); renderCheckScans(); showToast('Scanned list cleared'); focusCheckInput();
+}
 async function openItemCheck(){
+  renderCheckScans(); updateMistakeBtn();
   focusCheckInput();
   if(CHECK_TIMER) clearInterval(CHECK_TIMER);
   CHECK_TIMER=setInterval(()=>{ if(document.activeElement!==document.getElementById('checkInput')) focusCheckInput(); },800);
   if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
   document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
   try{
-    const res=await fetch('itemcheck.json?v=126');
+    const res=await fetch('itemcheck.json?v=127');
     CHECK_ITEMS=await res.json();
     CHECK_BY_CODE={}; CHECK_BY_ID={};
     CHECK_ITEMS.forEach(it=>{
@@ -1859,22 +1937,25 @@ async function openItemCheck(){
   }
   focusCheckInput();
 }
-function checkLookup(){
+function checkLookup(record){
   const inp=document.getElementById('checkInput');
   const code=(inp.value||'').trim();
   inp.value='';
   if(!code){ focusCheckInput(); return; }
   document.getElementById('checkLast').textContent='Last scanned: '+code;
   if(!CHECK_ITEMS){
+    if(record!==false) recordCheckScan(code,'',false);
     document.getElementById('checkResult').innerHTML='<div class="text-center text-amber-400 font-black py-8">LOADING... SCAN AGAIN</div>';
     focusCheckInput(); return;
   }
   const it=CHECK_BY_CODE[code.replace(/^0+/,'')||'0'];
   const box=document.getElementById('checkResult');
   if(!it){
+    if(record!==false) recordCheckScan(code,'',false); else { CHECK_CURRENT=code; updateMistakeBtn(); }
     box.innerHTML='<div class="bg-red-900/40 border-2 border-red-500 rounded-3xl p-6 text-center"><div class="text-red-400 font-black text-2xl tracking-widest">ITEM NOT FOUND</div><div class="text-slate-300 font-bold mt-2">'+escHtml(code)+'</div></div>';
     focusCheckInput(); return;
   }
+  if(record!==false) recordCheckScan(code,it[1],true); else { CHECK_CURRENT=code; updateMistakeBtn(); }
   const money=v=>(v===null||v===undefined||v==='')?'—':Number(v).toFixed(2);
   const group=(CHECK_BY_ID[it[7]]||[]).slice().sort((a,b)=>a[5]-b[5]);
   const badge=it[8]?'<span class="bg-emerald-600 text-white text-[11px] font-black px-3 py-1 rounded-full">MAIN ITEM</span>':'<span class="bg-amber-500 text-slate-900 text-[11px] font-black px-3 py-1 rounded-full">ALTERNATIVE BARCODE</span>';
