@@ -128,7 +128,7 @@ function fastParse(text){
   const idx = (n)=> header.findIndex(h=>h.includes(n));
   const iBarcode = idx('barcode'), iName = idx('itemname'), iMRP = idx('mrp'),
         iCost = idx('costprice'), iGroup = idx('groupname'), iStock = idx('livestock'),
-        iCF = idx('cf'), iNo = idx('itemno');
+        iCF = idx('cf'), iNo = idx('itemno'), iMain = idx('mainitem');
   const out = [];
   for(let i=1; i<lines.length; i++){
     const line = lines[i];
@@ -143,6 +143,7 @@ function fastParse(text){
       stock: (r[iStock]||'').replace(/"/g,'').trim(),
       cf: (r[iCF]||'').replace(/"/g,'').trim(),
       itemNo: (r[iNo]||'').replace(/"/g,'').trim(),
+      mainBarcode: iMain>=0 ? (r[iMain]||'').replace(/"/g,'').trim() : '',
       isManual: false
     });
   }
@@ -152,7 +153,7 @@ function fastParse(text){
 async function loadProducts(){
   setStatus('Loading items...', 'bg-orange-500');
   renderList();
-  const cached = localStorage.getItem('wellmart_cache_v2');
+  const cached = localStorage.getItem('wellmart_cache_v3');
   const cachedTime = localStorage.getItem('wellmart_cache_time');
   const isFresh = cached && cachedTime && (Date.now() - Number(cachedTime) < 1000*60*60*6);
   if(isFresh){
@@ -175,7 +176,7 @@ async function fetchFreshInBackground(){
     MANUAL_ITEMS.forEach(m=>{ if(!PRODUCTS.find(p=>p.barcode===m.barcode)) PRODUCTS.push(m); });
     try{
       const onlySheet = PRODUCTS.filter(p=>!p.isManual);
-      localStorage.setItem('wellmart_cache_v2', JSON.stringify(onlySheet));
+      localStorage.setItem('wellmart_cache_v3', JSON.stringify(onlySheet));
       localStorage.setItem('wellmart_cache_time', String(Date.now()));
     }catch(e){}
     setStatus(`${PRODUCTS.length} items loaded • Ready`, 'bg-emerald-500');
@@ -349,6 +350,14 @@ function showSingleByBarcode(barcode){
   if(p) showSingle(p);
 }
 
+
+function itemVariants(p){
+  const main = (p.mainBarcode||'').trim();
+  if(!main) return [p];
+  const rows = PRODUCTS.filter(x=> (x.mainBarcode||'').trim()===main);
+  return rows.length ? rows.slice().sort((a,b)=> (parseFloat(a.cf)||0)-(parseFloat(b.cf)||0)) : [p];
+}
+
 function openGroupPopup(p){
   const modal=document.getElementById('item-modal');
   if(!modal) return;
@@ -359,8 +368,8 @@ function openGroupPopup(p){
     <div class="bg-slate-700 p-2 rounded-xl text-center"><div class="text-slate-400 text-xs">MRP</div><b>AED ${p.mrp.toFixed(2)}</b></div>
     <div class="bg-slate-700 p-2 rounded-xl text-center"><div class="text-slate-400 text-xs">Cost</div><b>AED ${p.cost.toFixed(2)}</b></div>
     <div class="bg-slate-700 p-2 rounded-xl text-center"><div class="text-slate-400 text-xs">Stock</div><b>${p.stock}</b></div>`;
-  document.getElementById('popup-rows').innerHTML = `
-    <tr><td class="px-3 py-2">${p.cf||'-'}</td><td class="px-3 py-2 font-mono">${p.barcode}</td><td class="px-3 py-2 text-right">${p.cost.toFixed(2)}</td><td class="px-3 py-2 text-right">${p.mrp.toFixed(2)}</td><td class="px-3 py-2 text-right">${p.stock}</td></tr>`;
+  document.getElementById('popup-rows').innerHTML = itemVariants(p).map(v=>`
+    <tr onclick="showSingleByBarcode('${v.barcode}');openGroupPopup(PRODUCTS.find(x=>x.barcode==='${v.barcode}'))" class="cursor-pointer ${v.barcode===p.barcode?'bg-emerald-900/40 font-bold':''}"><td class="px-3 py-2">${v.cf||'-'}</td><td class="px-3 py-2 font-mono">${v.barcode}</td><td class="px-3 py-2 text-right">${v.cost.toFixed(2)}</td><td class="px-3 py-2 text-right">${v.mrp.toFixed(2)}</td><td class="px-3 py-2 text-right">${v.stock}</td></tr>`).join('');
   const addBtn=document.getElementById('popup-add-btn');
   if(addBtn){ addBtn.textContent = '➕ Add to List'; addBtn.classList.remove('hidden'); addBtn.onclick = ()=> addFromPopup(p.barcode); }
   const qc=document.getElementById('popup-qty-controls');
