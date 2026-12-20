@@ -84,7 +84,7 @@ function pickCurrent(afterCode){
 function advance(fromCode){EDITING=false;const nxt=pickCurrent(fromCode);CURRENT=nxt?nxt[1]:null;render();}
 function skipItem(code){advance(code);}
 function toggleAdd(code,field){const a=ensureAnswer(code);const i=a.actions.indexOf(field);
- if(i>=0)a.actions.splice(i,1);else{a.actions.push(field);if(field==='fullName'&&!String(a.fullName||'').trim()){const it=ITEMS.find(x=>x[1]===code);if(it)a.fullName=String(it[2]||'').toUpperCase();}}
+ if(i>=0)a.actions.splice(i,1);else{a.actions.push(field);const it=ITEMS.find(x=>x[1]===code);if(field==='fullName'&&!String(a.fullName||'').trim()){if(it)a.fullName=String(it[2]||'').toUpperCase();}if(field==='type'&&!String(a.type||'').trim()){if(it)a.type=String(it[3]||'').toUpperCase();}}
  a.status='';a.t=Date.now();saveAnswers();render();
  if(i<0){const el=document.querySelector('input[data-code="'+code+'"][data-field="'+field+'"]');if(el){el.focus();try{el.select();el.setSelectionRange(0,el.value.length);}catch(e){}}}}
 function setField(code,field,val){const a=ensureAnswer(code);a[field]=String(val||'').toUpperCase();if(!a.actions.includes(field))a.actions.push(field);a.status='';a.t=Date.now();saveAnswers();}
