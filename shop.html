@@ -58,6 +58,7 @@ input,textarea{font-size:16px}
   </div>
  </section>
  <section id="tab-cart" class="hidden">
+  <div id="trackCard" class="hidden bg-white rounded-2xl shadow p-4 mb-3"></div>
   <div id="cartList" class="space-y-2"></div>
   <div id="cartEmpty" class="text-center py-10 text-slate-500 font-bold">🧺 Your cart is empty<br><span class="text-sm">Add items from OFFERS</span></div>
   <div id="cartForm" class="hidden">
@@ -176,7 +177,7 @@ function placeOrder(){
   total:Math.round(cartTotal()*100)/100,status:'NEW',time:Date.now()};
  const btn=document.getElementById('placeBtn');btn.disabled=true;btn.textContent='Sending...';
  const done=()=>{
-  CART={};saveCart();renderCart();refreshLists();
+  try{localStorage.setItem('wellmart_last_order',id);}catch(e){} CART={};saveCart();renderCart();refreshLists();startTracking();
   document.getElementById('orderDone').classList.remove('hidden');
   document.getElementById('orderDoneText').textContent='Thank you! Total '+money(order.total)+' ('+PAYMENT+'). We will call '+phone+' for delivery to '+building+', Flat '+flat+'.';
   btn.disabled=false;btn.textContent='✅ PLACE ORDER';window.scrollTo(0,0);
@@ -186,6 +187,30 @@ function placeOrder(){
  DB.collection('pettycash').doc('customer-orders').set(payload,{merge:true}).then(done).catch(e=>{
   console.error(e);err.textContent='Could not send order. Please call 056 239 3777';
   btn.disabled=false;btn.textContent='✅ PLACE ORDER';});
+}
+const ORDER_STEPS=['NEW','ACCEPTED','PROCESSING','SHIPPED'];
+const STEP_LABEL={NEW:'🆕 Order received',ACCEPTED:'👍 Accepted',PROCESSING:'📦 Processing',SHIPPED:'🚚 Shipped / Out for delivery',DONE:'✅ Delivered'};
+let TRACK_UNSUB=null;
+function renderTrack(o){
+ const card=document.getElementById('trackCard');
+ if(!o){card.classList.add('hidden');return;}
+ const idx=o.status==='DONE'?ORDER_STEPS.length-1:Math.max(0,ORDER_STEPS.indexOf(o.status));
+ card.classList.remove('hidden');
+ card.innerHTML='<div class="font-black text-sky-800">📦 Your Order Status</div>'
+ +'<div class="text-xs text-slate-400 font-bold mb-3">'+esc(o.id)+' • '+money(o.total)+' • '+esc(o.payment||'')+'</div>'
+ +ORDER_STEPS.map((st,i)=>{
+   const done=i<idx||o.status==='DONE',cur=i===idx&&o.status!=='DONE';
+   return '<div class="flex items-center gap-3 py-1.5"><span class="w-8 h-8 rounded-full flex items-center justify-center font-black text-sm shrink-0" style="background:'+(done?'#16a34a':cur?'#FFD400':'#e2e8f0')+';color:'+(done?'#fff':'#334155')+'">'+(done?'✓':i+1)+'</span>'
+   +'<span class="'+(cur?'font-black text-sky-800':done?'font-bold text-green-700':'font-bold text-slate-400')+'">'+STEP_LABEL[st]+(cur?' ← now':'')+'</span></div>';
+ }).join('')
+ +(o.status==='DONE'?'<div class="font-black text-green-700 mt-2">✅ Delivered. Thank you!</div>':'<div class="text-xs text-slate-500 mt-2">Status updates automatically. We will call '+esc(o.phone)+'.</div>');
+}
+function startTracking(){
+ let id='';try{id=localStorage.getItem('wellmart_last_order')||'';}catch(e){}
+ if(!id||!DB||TRACK_UNSUB)return;
+ TRACK_UNSUB=DB.collection('pettycash').doc('customer-orders').onSnapshot(doc=>{
+  const orders=(doc.exists&&doc.data().orders)||{};renderTrack(orders[id]||null);
+ },e=>console.error(e));
 }
 let ORDERS_UNSUB=null,ORDERS={};
 function loadOrders(){
@@ -204,24 +229,27 @@ function renderOrders(){
   const d=new Date(o.time);
   const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   const done=o.status==='DONE';
+  const NEXT={NEW:['ACCEPTED','👍 ACCEPT ORDER'],ACCEPTED:['PROCESSING','📦 START PROCESSING'],PROCESSING:['SHIPPED','🚚 MARK SHIPPED'],SHIPPED:['DONE','✅ MARK DELIVERED']};
+  const nxt=NEXT[o.status]||NEXT.NEW;
   return '<div class="bg-white rounded-2xl shadow p-3 '+(done?'opacity-60':'border-2 border-green-400')+'">'
-  +'<div class="flex items-center gap-2"><span class="font-black '+(done?'text-slate-500':'text-green-600')+'">'+(done?'✅ DONE':'🆕 NEW')+'</span>'
+  +'<div class="flex items-center gap-2"><span class="font-black '+(done?'text-slate-500':'text-green-600')+'">'+(STEP_LABEL[o.status]||o.status)+'</span>'
   +'<span class="text-xs text-slate-400 font-bold">'+when+'</span>'
   +'<span class="ml-auto price-tag">'+money(o.total)+'</span></div>'
   +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • <span class="price-tag text-xs">'+esc(o.payment)+'</span>':'')+'</div>'
   +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
-  +'<button class="w-full mt-3 font-black rounded-full py-2.5 '+(done?'bg-slate-200 text-slate-600':'bg-green-600 text-white')+'" onclick="toggleOrder(\''+o.id+'\')">'+(done?'↩️ MARK AS NEW':'✅ MARK DONE')+'</button></div>';
+  +(done?'<button class="w-full mt-3 font-black rounded-full py-2.5 bg-slate-200 text-slate-600" onclick="setOrderStatus(\''+o.id+'\',\'NEW\')">↩️ MARK AS NEW</button>'
+        :'<button class="w-full mt-3 font-black rounded-full py-3 bg-green-600 text-white text-base" onclick="setOrderStatus(\''+o.id+'\',\''+nxt[0]+'\')">'+nxt[1]+'</button>')+'</div>';
  }).join('');
 }
-function toggleOrder(id){
+function setOrderStatus(id,status){
  const o=ORDERS[id];if(!o||!DB)return;
- const upd={};upd['orders.'+id+'.status']=(o.status==='DONE'?'NEW':'DONE');
+ const upd={};upd['orders.'+id+'.status']=status;
  DB.collection('pettycash').doc('customer-orders').update(upd).catch(e=>{console.error(e);toast('Could not update');});
 }
 fetch('shop-data.json?v=3').then(r=>r.json()).then(d=>{
  OFFERS=d.offers;
  renderOffers();updateBadge();
 }).catch(e=>{console.error(e);document.getElementById('status').textContent='Could not load items. Please refresh.';});
-updateBadge();setPayment('CASH');
+updateBadge();setPayment('CASH');startTracking();
 </script></body></html>
