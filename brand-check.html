@@ -96,7 +96,8 @@ function normAnswer(raw){
   return null;
 }
 function getAnswer(code){ return normAnswer(loadAnswers()[code]); }
-function isDone(a){ return !!a && (a.status==='ignore' || (Array.isArray(a.actions)&&a.actions.length>0)); }
+function isDone(a){ return !!a && (a.status==='ignore' || a.status==='remove' || (Array.isArray(a.actions)&&a.actions.length>0)); }
+function isRemove(a){ return !!a && a.status==='remove'; }
 function isCheck(a){ return !!a && a.status==='check'; }
 function ensureAnswer(code){
   const all=loadAnswers(); let a=normAnswer(all[code]);
@@ -141,9 +142,10 @@ function render(){
   if(!rows.length){ list.innerHTML='<div class="text-center text-slate-400 font-bold py-8">No items</div>'; return; }
   list.innerHTML=rows.map(it=>{
     const code=it[1], a=getAnswer(code);
-    const border=isCheck(a)?'border-amber-500 bg-amber-950/40':isDone(a)?'border-emerald-500 bg-emerald-950/40':'border-slate-700 bg-slate-800';
+    const border=isRemove(a)?'border-red-600 bg-red-950/60':isCheck(a)?'border-amber-500 bg-amber-950/40':isDone(a)?'border-emerald-500 bg-emerald-950/40':'border-slate-700 bg-slate-800';
     let badge='';
     if(isCheck(a)) badge='<span class="text-[10px] font-black bg-amber-500 text-black px-2 py-0.5 rounded-full shrink-0">? NEED TO CHECK</span>';
+    else if(isRemove(a)) badge='<span class="text-[10px] font-black bg-red-600 px-2 py-0.5 rounded-full shrink-0">🗑 REMOVE ITEM</span>';
     else if(a&&a.status==='ignore') badge='<span class="text-[10px] font-black bg-slate-500 px-2 py-0.5 rounded-full shrink-0">IGNORE</span>';
     else if(isDone(a)) badge='<span class="text-[10px] font-black bg-emerald-600 px-2 py-0.5 rounded-full shrink-0">✓ DONE</span>';
     const addBtns=ADD_ACTIONS.map(([f,label])=>{
@@ -161,7 +163,8 @@ function render(){
       +'<div class="grid grid-cols-3 gap-2 mt-2.5">'+addBtns
       +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'ignore\')" class="py-2.5 px-1 rounded-xl font-black text-[11px] '+(a&&a.status==='ignore'?'bg-slate-400 text-black':'bg-slate-700 text-slate-200')+'">IGNORE</button>'
       +'</div>'
-      +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'check\')" class="w-full mt-2 py-2.5 rounded-xl font-black text-[11px] '+(isCheck(a)?'bg-amber-500 text-black':'bg-slate-700 text-amber-300')+'">? NEED TO CHECK</button>'
+      +'<div class="flex gap-2 mt-2"><button onclick="setExclusive(\''+escHtml(code)+'\',\'check\')" class="flex-1 py-2.5 rounded-xl font-black text-[11px] '+(isCheck(a)?'bg-amber-500 text-black':'bg-slate-700 text-amber-300')+'">? NEED TO CHECK</button>'
+      +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'remove\')" class="flex-1 py-2.5 rounded-xl font-black text-[11px] '+(isRemove(a)?'bg-red-600 text-white':'bg-slate-700 text-red-300')+'">🗑 REMOVE ITEM</button></div>'
       +inputs+'</div>';
   }).join('');
 }
