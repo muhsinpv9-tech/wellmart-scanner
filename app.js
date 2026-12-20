@@ -1971,9 +1971,7 @@ function renderCheckScans(){
   };
   let html='<div class="pt-2"><div class="flex items-center gap-2 mb-2"><div class="text-[11px] tracking-widest text-slate-400 font-black">SCANNED ITEMS ('+scans.length+')</div>'
     +(bad.length?'<span class="text-[10px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ '+bad.length+' MISTAKE</span>':'')
-    +'<span class="ml-auto flex gap-1.5">'
-    +'<button onclick="event.stopPropagation();copyCheckScans()" class="px-3 py-1.5 rounded-full bg-sky-700 font-black text-[11px]">COPY LIST</button>'
-    +'</span></div>';
+    +'</div>';
   if(!scans.length) html+='<div class="text-center text-slate-500 font-bold text-sm py-3">No scans stored yet</div>';
   if(bad.length) html+='<div class="text-[11px] tracking-widest text-red-400 font-black mb-1.5">⚠️ MISTAKE ITEMS</div><div class="space-y-1.5 mb-3">'+bad.map(row).join('')+'</div>';
   if(ok.length) html+='<div class="space-y-1.5">'+ok.map(row).join('')+'</div>';
@@ -1984,19 +1982,6 @@ function viewCheckScan(code){
   CHECK_UNLOCK=null;
   const inp=document.getElementById('checkInput'); inp.value=code; checkLookup(false);
 }
-function copyCheckScans(){
-  const scans=loadCheckScans().slice().sort((a,b)=>b.t-a.t);
-  const bad=scans.filter(x=>x.mistake), ok=scans.filter(x=>!x.mistake);
-  const line=r=>r.code+' - '+(r.name||'ITEM NOT FOUND')+((r.count||1)>1?' (x'+r.count+')':'');
-  let text='MISTAKE ITEMS ('+bad.length+')\n'+bad.map(line).join('\n')+'\n\nALL SCANNED ITEMS ('+scans.length+')\n'+scans.map(line).join('\n');
-  const done=()=>{ showToast('✅ List copied'); focusCheckInput(); };
-  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done).catch(()=>{ fallbackCopy(text); done(); }); }
-  else { fallbackCopy(text); done(); }
-}
-function fallbackCopy(text){
-  const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
-  document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} ta.remove();
-}
 async function openItemCheck(){
   renderCheckScans(); updateMistakeBtn(); startCheckSync();
   focusCheckInput();
@@ -2005,7 +1990,7 @@ async function openItemCheck(){
   if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
   document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
   try{
-    const res=await fetch('itemcheck.json?v=132');
+    const res=await fetch('itemcheck.json?v=133');
     CHECK_ITEMS=await res.json();
     CHECK_BY_CODE={}; CHECK_BY_ID={};
     CHECK_ITEMS.forEach(it=>{
