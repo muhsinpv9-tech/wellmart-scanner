@@ -1836,10 +1836,39 @@ let CHECK_ITEMS=null, CHECK_BY_CODE=null, CHECK_BY_ID=null, CHECK_TIMER=null, CH
 let CHECK_UNLOCK=null, CHECK_SCANS=null, CHECK_SYNC_STARTED=false, CHECK_DIRTY=false, CHECK_WRITING=false, CHECK_WRITE_TIMER=null, CHECK_LAST_WRITTEN='', CHECK_CLEARED_AT=0;
 try{ CHECK_CLEARED_AT=Number(localStorage.getItem('wellmart_check_cleared_at')||0)||0; }catch(e){}
 function focusCheckInput(){
-  const inp=document.getElementById('checkInput');
-  const scr=document.getElementById('checkScreen');
-  if(inp && scr && !scr.classList.contains('hidden')) inp.focus();
+  const doFocus=()=>{
+    const inp=document.getElementById('checkInput');
+    const scr=document.getElementById('checkScreen');
+    if(inp && scr && !scr.classList.contains('hidden') && document.activeElement!==inp){
+      try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }
+    }
+  };
+  doFocus();
+  // A tap on the MISTAKE button moves focus after the click handler runs
+  // (and disabling the button drops focus to body), so one synchronous
+  // focus() inside the handler is not enough — retry after the tap settles.
+  setTimeout(doFocus,60);
+  setTimeout(doFocus,250);
 }
+// Safety net: if focus is ever lost on the ITEM CHECK screen, scanner
+// keystrokes (digits + Enter) are captured into the barcode box anyway,
+// so a scan is never lost.
+document.addEventListener('keydown',e=>{
+  const scr=document.getElementById('checkScreen');
+  const inp=document.getElementById('checkInput');
+  if(!scr||!inp||scr.classList.contains('hidden')) return;
+  if(document.activeElement===inp) return;
+  const tag=(e.target&&e.target.tagName)||'';
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return;
+  if(e.key==='Enter'){
+    if(tag==='BUTTON') return; // let a focused button activate normally
+    e.preventDefault(); focusCheckInput(); checkLookup();
+  }else if(/^[0-9A-Za-z]$/.test(e.key)){
+    e.preventDefault();
+    inp.value=(inp.value||'')+e.key;
+    focusCheckInput();
+  }
+},true);
 
 function checkKey(code){ return String(code==null?'':code).replace(/^0+/,'')||'0'; }
 function loadCheckScans(){
@@ -1936,7 +1965,7 @@ function recordCheckScan(code,name,found){
   renderCheckScans(); updateMistakeBtn();
 }
 function mistakeBtnHtml(){
-  return '<button id="checkMistakeBtn" onclick="event.stopPropagation();toggleCheckMistake()" class="px-3 py-1 rounded-full text-[11px] font-black border border-red-500 text-red-400 bg-red-900/20 whitespace-nowrap">⚠️ MISTAKE</button>';
+  return '<button id="checkMistakeBtn" onmousedown="event.preventDefault()" onclick="event.stopPropagation();toggleCheckMistake()" class="px-3 py-1 rounded-full text-[11px] font-black border border-red-500 text-red-400 bg-red-900/20 whitespace-nowrap">⚠️ MISTAKE</button>';
 }
 function updateMistakeBtn(){
   const btn=document.getElementById('checkMistakeBtn');
@@ -1953,7 +1982,10 @@ function toggleCheckMistake(){
   const r=scans.find(x=>x.code===CHECK_CURRENT);
   if(r&&!r.mistake){ r.mistake=true; CHECK_UNLOCK=null; saveCheckScans(scans); }
   else if(r&&r.mistake&&CHECK_UNLOCK===CHECK_CURRENT){ r.mistake=false; CHECK_UNLOCK=null; saveCheckScans(scans); }
-  updateMistakeBtn(); renderCheckScans(); focusCheckInput();
+  updateMistakeBtn(); renderCheckScans();
+  const btn=document.getElementById('checkMistakeBtn');
+  if(btn) btn.blur();
+  focusCheckInput();
 }
 function renderCheckScans(){
   const box=document.getElementById('checkScans'); if(!box) return;
@@ -1986,11 +2018,11 @@ async function openItemCheck(){
   renderCheckScans(); updateMistakeBtn(); startCheckSync();
   focusCheckInput();
   if(CHECK_TIMER) clearInterval(CHECK_TIMER);
-  CHECK_TIMER=setInterval(()=>{ if(document.activeElement!==document.getElementById('checkInput')) focusCheckInput(); },800);
+  CHECK_TIMER=setInterval(()=>{ if(document.activeElement!==document.getElementById('checkInput')) focusCheckInput(); },300);
   if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
   document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
   try{
-    const res=await fetch('itemcheck.json?v=133');
+    const res=await fetch('itemcheck.json?v=134');
     CHECK_ITEMS=await res.json();
     CHECK_BY_CODE={}; CHECK_BY_ID={};
     CHECK_ITEMS.forEach(it=>{
