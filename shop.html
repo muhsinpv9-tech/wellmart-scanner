@@ -176,7 +176,7 @@ function toggleOrder(id){
  const upd={};upd['orders.'+id+'.status']=(o.status==='DONE'?'NEW':'DONE');
  DB.collection('pettycash').doc('customer-orders').update(upd).catch(e=>{console.error(e);toast('Could not update');});
 }
-fetch('shop-data.json?v=2').then(r=>r.json()).then(d=>{
+fetch('shop-data.json?v=3').then(r=>r.json()).then(d=>{
  OFFERS=d.offers;
  renderOffers();updateBadge();
 }).catch(e=>{console.error(e);document.getElementById('status').textContent='Could not load items. Please refresh.';});
