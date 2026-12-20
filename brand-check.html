@@ -49,9 +49,9 @@ function escHtml(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&am
 let ITEMS=null,ANSWERS=null,FILTER='pending',SEARCH='',CURRENT=null,EDITING=false,DIRTY=false,WRITING=false,WRITE_TIMER=null,LAST_WRITTEN='',NEED_RENDER=false;
 function canon(o){if(Array.isArray(o))return '['+o.map(canon).join(',')+']';if(o&&typeof o==='object')return '{'+Object.keys(o).sort().map(k=>JSON.stringify(k)+':'+canon(o[k])).join(',')+'}';return JSON.stringify(o);}
 function isEditingInput(){const a=document.activeElement;return !!(a&&a.tagName==='INPUT'&&((a.dataset&&a.dataset.code)||a.id==='searchBox'));}
-function loadAnswers(){ if(ANSWERS) return ANSWERS; try{ANSWERS=JSON.parse(localStorage.getItem('wellmart_brand_check')||'{}');}catch(e){ANSWERS={};} if(!ANSWERS||typeof ANSWERS!=='object'||Array.isArray(ANSWERS))ANSWERS={}; return ANSWERS; }
+function loadAnswers(){ if(ANSWERS) return ANSWERS; try{ANSWERS=JSON.parse(localStorage.getItem('wellmart_brand_check_v2')||'{}');}catch(e){ANSWERS={};} if(!ANSWERS||typeof ANSWERS!=='object'||Array.isArray(ANSWERS))ANSWERS={}; return ANSWERS; }
 function setStatus(t,c){const e=document.getElementById('syncStatus');const cls='text-center text-[11px] font-black leading-tight '+(c||'text-slate-500');if(e.textContent===t&&e.className===cls)return;e.textContent=t;e.className=cls;}
-function saveAnswers(){try{localStorage.setItem('wellmart_brand_check',JSON.stringify(loadAnswers()));}catch(e){} DIRTY=true;setStatus('Saving…','text-amber-400');if(WRITE_TIMER)clearTimeout(WRITE_TIMER);WRITE_TIMER=setTimeout(writeOnline,1500);}
+function saveAnswers(){try{localStorage.setItem('wellmart_brand_check_v2',JSON.stringify(loadAnswers()));}catch(e){} DIRTY=true;setStatus('Saving…','text-amber-400');if(WRITE_TIMER)clearTimeout(WRITE_TIMER);WRITE_TIMER=setTimeout(writeOnline,1500);}
 function writeOnline(){ if(!DB){setStatus('Offline - saved on phone','text-red-400');return;} if(WRITING){WRITE_TIMER=setTimeout(writeOnline,800);return;}
  const payload={answers:loadAnswers(),updatedAt:Date.now()};const sig=canon(payload.answers);WRITING=true;DIRTY=false;LAST_WRITTEN=sig;
  DB.collection('pettycash').doc('brand-check').set(payload,{merge:true}).then(()=>{WRITING=false;if(DIRTY)saveAnswers();else setStatus('✅ Saved online','text-emerald-400');}).catch(e=>{console.error(e);WRITING=false;DIRTY=true;LAST_WRITTEN='';setStatus('Offline - saved on phone','text-red-400');});}
@@ -62,7 +62,7 @@ function startSync(){ if(!DB){setStatus('Offline - saved on phone','text-red-400
   if(canon(remote)!==LAST_WRITTEN){
    Object.keys(remote).forEach(k=>{const r=remote[k],l=local[k];if(r&&typeof r==='object'&&(!l||(r.t||0)>(l.t||0))&&canon(l)!==canon(r)){local[k]=r;changed=true;}});
   }
-  if(changed){try{localStorage.setItem('wellmart_brand_check',JSON.stringify(local));}catch(e){}render(true);}
+  if(changed){try{localStorage.setItem('wellmart_brand_check_v2',JSON.stringify(local));}catch(e){}render(true);}
   const localNewer=Object.keys(local).some(k=>{const l=local[k],r=remote[k];return l&&typeof l==='object'&&(!r||(l.t||0)>(r.t||0));});
   if(localNewer&&!DIRTY&&!WRITING)saveAnswers();
   else if(!DIRTY)setStatus(doc.metadata.fromCache?'Offline - saved on phone':'✅ Saved online',doc.metadata.fromCache?'text-red-400':'text-emerald-400');
