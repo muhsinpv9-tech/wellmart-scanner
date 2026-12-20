@@ -12,8 +12,6 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#eef6fb}
 .tab-btn.active{color:#FFD400;border-bottom-color:#FFD400}
 .add-btn{background:#0F7AB9;color:#fff;font-weight:900;border-radius:999px;padding:7px 16px;font-size:13px}
 .qty-btn{width:32px;height:32px;border-radius:999px;background:#0F7AB9;color:#fff;font-weight:900;font-size:18px;line-height:1}
-.chip{white-space:nowrap;background:#fff;border:2px solid #bfe3f5;color:#0b5a88;font-weight:800;border-radius:999px;padding:6px 12px;font-size:12px}
-.chip.active{background:#0F7AB9;color:#fff;border-color:#0F7AB9}
 input,textarea{font-size:16px}
 </style></head>
 <body class="text-slate-800">
@@ -29,8 +27,6 @@ input,textarea{font-size:16px}
  </div>
  <nav class="max-w-3xl mx-auto flex" style="background:rgba(0,0,0,.18)">
   <button class="tab-btn active" data-tab="offers" onclick="setTab('offers')">🔥 OFFERS</button>
-  <button class="tab-btn" data-tab="cats" onclick="setTab('cats')">🛒 CATEGORIES</button>
-  <button class="tab-btn" data-tab="search" onclick="setTab('search')">🔍 SEARCH</button>
   <button class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button class="tab-btn" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
  </nav>
@@ -41,21 +37,9 @@ input,textarea{font-size:16px}
   <div class="bg-yellow-400 text-slate-900 font-black text-center rounded-xl py-2 mb-3">❄️ HELLO WINTER OFFERS ❄️</div>
   <div id="offerGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
  </section>
- <section id="tab-cats" class="hidden">
-  <input id="groupSearch" type="search" placeholder="Search category..." class="w-full bg-white border-2 border-sky-200 rounded-full px-4 py-2.5 outline-none mb-2" oninput="renderGroups()">
-  <div id="groupChips" class="flex gap-2 overflow-x-auto pb-2"></div>
-  <div id="catTitle" class="font-black text-sky-800 my-2"></div>
-  <div id="catList" class="space-y-2"></div>
-  <button id="catMore" class="add-btn w-full mt-3 hidden" onclick="moreCat()">LOAD MORE</button>
- </section>
- <section id="tab-search" class="hidden">
-  <input id="searchBox" type="search" placeholder="🔍 Search item name..." class="w-full bg-white border-2 border-sky-200 rounded-full px-4 py-3 outline-none" oninput="renderSearch()">
-  <div id="searchInfo" class="text-xs font-bold text-slate-500 my-2"></div>
-  <div id="searchList" class="space-y-2"></div>
- </section>
  <section id="tab-cart" class="hidden">
   <div id="cartList" class="space-y-2"></div>
-  <div id="cartEmpty" class="text-center py-10 text-slate-500 font-bold">🧺 Your cart is empty<br><span class="text-sm">Add items from OFFERS or CATEGORIES</span></div>
+  <div id="cartEmpty" class="text-center py-10 text-slate-500 font-bold">🧺 Your cart is empty<br><span class="text-sm">Add items from OFFERS</span></div>
   <div id="cartForm" class="hidden">
    <div class="flex justify-between font-black text-lg bg-white rounded-xl px-4 py-3 mt-3 shadow"><span>TOTAL</span><span id="cartTotal" class="text-sky-700"></span></div>
    <div class="bg-white rounded-xl p-4 mt-3 shadow space-y-2">
@@ -89,8 +73,9 @@ const firebaseConfig = {
   appId: "1:995388994039:web:8c3705dac324fe3ecc3ef2"
 };
 let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(); }catch(e){ console.error(e); }
-let OFFERS=[],ITEMS=[],GROUPS=[],TAB='offers',CURGROUP='',CATLIMIT=100;
+let OFFERS=[],TAB='offers';
 let CART={}; try{ CART=JSON.parse(localStorage.getItem('wellmart_shop_cart')||'{}'); }catch(e){ CART={}; }
+Object.keys(CART).forEach(k=>{if(!k.startsWith('offer-'))delete CART[k];});
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function money(n){return 'AED '+Number(n||0).toFixed(2);}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.remove('hidden');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.add('hidden'),1800);}
@@ -99,7 +84,7 @@ function cartCount(){return Object.values(CART).reduce((s,i)=>s+i.qty,0);}
 function cartTotal(){return Object.values(CART).reduce((s,i)=>s+i.qty*i.price,0);}
 function updateBadge(){const b=document.getElementById('cartBadge'),n=cartCount();b.textContent=n;b.classList.toggle('hidden',!n);}
 function setTab(t){TAB=t;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
- ['offers','cats','search','cart','orders'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
+ ['offers','cart','orders'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
  if(t==='cart')renderCart(); if(t==='orders')loadOrders(); window.scrollTo(0,0);}
 function qtyControl(key){
  const q=CART[key]?CART[key].qty:0;
@@ -111,7 +96,7 @@ function addItem(key){const it=CATALOG[key];if(!it)return;
  if(CART[key])CART[key].qty++;else CART[key]={name:it.name,price:it.price,qty:1};
  saveCart();toast('Added: '+it.name);refreshLists();}
 function changeQty(key,d){if(!CART[key])return;CART[key].qty+=d;if(CART[key].qty<=0)delete CART[key];saveCart();refreshLists();}
-function refreshLists(){renderOffers();if(CURGROUP)renderCatItems();renderSearch(true);if(TAB==='cart')renderCart();}
+function refreshLists(){renderOffers();if(TAB==='cart')renderCart();}
 function renderOffers(){
  document.getElementById('offerGrid').innerHTML=OFFERS.map((o,i)=>{
   const key='offer-'+i;CATALOG[key]={name:o.name,price:o.price};
@@ -121,36 +106,6 @@ function renderOffers(){
   +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight flex-1">'+esc(o.name)+'</div>'
   +'<div class="flex items-center justify-between gap-1"><span class="price-tag text-sm">'+money(o.price)+'</span>'+qtyControl(key)+'</div></div></div>';
  }).join('');
-}
-function itemRow(it){
- const key='item-'+it[0];CATALOG[key]={name:it[1],price:it[2]};
- return '<div class="bg-white rounded-xl shadow px-3 py-2.5 flex items-center gap-2">'
- +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(it[1])+'</div>'
- +'<div class="text-[11px] text-slate-400 font-bold">'+esc(it[3])+'</div></div>'
- +'<span class="price-tag text-[13px] shrink-0">'+money(it[2])+'</span><div class="shrink-0">'+qtyControl(key)+'</div></div>';
-}
-function renderGroups(){
- const q=(document.getElementById('groupSearch').value||'').trim().toUpperCase();
- const list=GROUPS.filter(g=>!q||g[0].includes(q)).slice(0,60);
- document.getElementById('groupChips').innerHTML=list.map(g=>
-  '<button class="chip'+(g[0]===CURGROUP?' active':'')+'" onclick="pickGroup(\''+esc(g[0]).replace(/'/g,"\\'")+'\')">'+esc(g[0])+' ('+g[1]+')</button>').join('')
-  ||'<div class="text-slate-500 font-bold text-sm py-2">No category found</div>';
-}
-function pickGroup(g){CURGROUP=g;CATLIMIT=100;renderGroups();renderCatItems();}
-function renderCatItems(){
- const items=ITEMS.filter(i=>i[3]===CURGROUP);
- document.getElementById('catTitle').textContent=CURGROUP+' • '+items.length+' items';
- document.getElementById('catList').innerHTML=items.slice(0,CATLIMIT).map(itemRow).join('');
- document.getElementById('catMore').classList.toggle('hidden',items.length<=CATLIMIT);
-}
-function moreCat(){CATLIMIT+=100;renderCatItems();}
-function renderSearch(keep){
- const q=(document.getElementById('searchBox').value||'').trim().toUpperCase();
- if(q.length<2){document.getElementById('searchList').innerHTML='';document.getElementById('searchInfo').textContent=q?'Type at least 2 letters':'';return;}
- const words=q.split(/\s+/);
- const res=ITEMS.filter(i=>words.every(w=>i[1].toUpperCase().includes(w)));
- document.getElementById('searchInfo').textContent=res.length+' item(s) found'+(res.length>100?' — showing first 100':'');
- document.getElementById('searchList').innerHTML=res.slice(0,100).map(itemRow).join('')||'<div class="text-center text-slate-500 font-bold py-8">No item found</div>';
 }
 function renderCart(){
  const keys=Object.keys(CART);
@@ -221,10 +176,9 @@ function toggleOrder(id){
  const upd={};upd['orders.'+id+'.status']=(o.status==='DONE'?'NEW':'DONE');
  DB.collection('pettycash').doc('customer-orders').update(upd).catch(e=>{console.error(e);toast('Could not update');});
 }
-fetch('shop-data.json?v=1').then(r=>r.json()).then(d=>{
- OFFERS=d.offers;ITEMS=d.items;GROUPS=d.groups;
- renderOffers();renderGroups();updateBadge();
- if(GROUPS.length)pickGroup(GROUPS[0][0]);
+fetch('shop-data.json?v=2').then(r=>r.json()).then(d=>{
+ OFFERS=d.offers;
+ renderOffers();updateBadge();
 }).catch(e=>{console.error(e);document.getElementById('status').textContent='Could not load items. Please refresh.';});
 updateBadge();
 </script></body></html>
