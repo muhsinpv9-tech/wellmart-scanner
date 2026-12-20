@@ -1832,7 +1832,7 @@ async function assignSelected(){
 }
 
 /* ITEM CHECK */
-let CHECK_ITEMS=null, CHECK_BY_CODE=null, CHECK_BY_ID=null, CHECK_TIMER=null, CHECK_CURRENT=null, CHECK_CLEAR_ARM=false;
+let CHECK_ITEMS=null, CHECK_BY_CODE=null, CHECK_BY_ID=null, CHECK_TIMER=null, CHECK_CURRENT=null;
 let CHECK_UNLOCK=null, CHECK_SCANS=null, CHECK_SYNC_STARTED=false, CHECK_DIRTY=false, CHECK_WRITING=false, CHECK_WRITE_TIMER=null, CHECK_LAST_WRITTEN='', CHECK_CLEARED_AT=0;
 try{ CHECK_CLEARED_AT=Number(localStorage.getItem('wellmart_check_cleared_at')||0)||0; }catch(e){}
 function focusCheckInput(){
@@ -1973,7 +1973,6 @@ function renderCheckScans(){
     +(bad.length?'<span class="text-[10px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ '+bad.length+' MISTAKE</span>':'')
     +'<span class="ml-auto flex gap-1.5">'
     +'<button onclick="event.stopPropagation();copyCheckScans()" class="px-3 py-1.5 rounded-full bg-sky-700 font-black text-[11px]">COPY LIST</button>'
-    +'<button onclick="event.stopPropagation();clearCheckScans()" class="px-3 py-1.5 rounded-full '+(CHECK_CLEAR_ARM?'bg-red-600':'bg-slate-700')+' font-black text-[11px]">'+(CHECK_CLEAR_ARM?'TAP AGAIN TO CLEAR':'CLEAR')+'</button>'
     +'</span></div>';
   if(!scans.length) html+='<div class="text-center text-slate-500 font-bold text-sm py-3">No scans stored yet</div>';
   if(bad.length) html+='<div class="text-[11px] tracking-widest text-red-400 font-black mb-1.5">⚠️ MISTAKE ITEMS</div><div class="space-y-1.5 mb-3">'+bad.map(row).join('')+'</div>';
@@ -1998,12 +1997,6 @@ function fallbackCopy(text){
   const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
   document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} ta.remove();
 }
-function clearCheckScans(){
-  if(!CHECK_CLEAR_ARM){ CHECK_CLEAR_ARM=true; renderCheckScans(); focusCheckInput();
-    setTimeout(()=>{ CHECK_CLEAR_ARM=false; renderCheckScans(); },4000); return; }
-  CHECK_CLEAR_ARM=false; CHECK_CLEARED_AT=Date.now(); saveCheckScans(loadCheckScans().filter(x=>x.mistake)); CHECK_CURRENT=null;
-  updateMistakeBtn(); renderCheckScans(); showToast('Scanned list cleared'); focusCheckInput();
-}
 async function openItemCheck(){
   renderCheckScans(); updateMistakeBtn(); startCheckSync();
   focusCheckInput();
@@ -2012,7 +2005,7 @@ async function openItemCheck(){
   if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
   document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
   try{
-    const res=await fetch('itemcheck.json?v=131');
+    const res=await fetch('itemcheck.json?v=132');
     CHECK_ITEMS=await res.json();
     CHECK_BY_CODE={}; CHECK_BY_ID={};
     CHECK_ITEMS.forEach(it=>{
