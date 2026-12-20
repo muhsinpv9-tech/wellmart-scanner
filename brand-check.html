@@ -6,6 +6,7 @@
 <title>WELLMART - Brand Check</title>
 <meta name="theme-color" content="#be185d">
 <script src="https://cdn.tailwindcss.com"></script>
+<style>@keyframes bcshake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}.bc-shake{animation:bcshake .45s;border-color:#ef4444!important}</style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
@@ -96,7 +97,7 @@ function normAnswer(raw){
   return null;
 }
 function getAnswer(code){ return normAnswer(loadAnswers()[code]); }
-function isDone(a){ return !!a && (a.status==='ignore' || a.status==='remove' || (Array.isArray(a.actions)&&a.actions.length>0)); }
+function isDone(a){ return !!a && (a.status==='done' || a.status==='ignore' || a.status==='remove'); }
 function isRemove(a){ return !!a && a.status==='remove'; }
 function isCheck(a){ return !!a && a.status==='check'; }
 function ensureAnswer(code){
@@ -108,7 +109,7 @@ function toggleAdd(code,field){
   const a=ensureAnswer(code);
   const i=a.actions.indexOf(field);
   if(i>=0) a.actions.splice(i,1); else a.actions.push(field);
-  a.status=a.actions.length?'done':'';
+  a.status=''; // editing: stays PENDING until OK is pressed
   const opened=i<0;
   a.t=Date.now(); saveAnswers(); render();
   if(opened){
@@ -120,13 +121,24 @@ function setField(code,field,val){
   const a=ensureAnswer(code);
   a[field]=String(val||'').trim().toUpperCase();
   if(!a.actions.includes(field)) a.actions.push(field);
-  a.status='done'; a.t=Date.now(); saveAnswers();
+  a.status=''; a.t=Date.now(); saveAnswers(); // typing does not mark DONE; OK does
 }
 function setExclusive(code,status){
   const a=ensureAnswer(code);
   if(a.status===status && !a.actions.length){ a.status=''; }
   else { a.status=status; a.actions=[]; }
   a.t=Date.now(); saveAnswers(); render();
+}
+function confirmAdd(code){
+  const a=ensureAnswer(code);
+  const filled=(a.actions||[]).some(f=>String(a[f]||'').trim());
+  if(!filled){
+    document.querySelectorAll('input[data-code="'+code+'"]').forEach(el=>{ el.classList.remove('bc-shake'); void el.offsetWidth; el.classList.add('bc-shake'); });
+    const el=document.querySelector('input[data-code="'+code+'"]');
+    if(el) el.focus();
+    return;
+  }
+  a.status='done'; a.t=Date.now(); saveAnswers(); render();
 }
 function render(){
   document.querySelectorAll('.filter-btn').forEach(b=>{
@@ -154,6 +166,7 @@ function render(){
     if(isCheck(a)) badge='<span class="text-[10px] font-black bg-amber-500 text-black px-2 py-0.5 rounded-full shrink-0">? NEED TO CHECK</span>';
     else if(isRemove(a)) badge='<span class="text-[10px] font-black bg-red-600 px-2 py-0.5 rounded-full shrink-0">🗑 REMOVE ITEM</span>';
     else if(a&&a.status==='ignore') badge='<span class="text-[10px] font-black bg-slate-500 px-2 py-0.5 rounded-full shrink-0">IGNORE</span>';
+    else if(a&&a.status!=='done'&&a.actions&&a.actions.length) badge='<span class="text-[10px] font-black bg-pink-600 px-2 py-0.5 rounded-full shrink-0">✏️ PRESS OK</span>';
     else if(isDone(a)) badge='<span class="text-[10px] font-black bg-emerald-600 px-2 py-0.5 rounded-full shrink-0">✓ DONE</span>';
     const addBtns=ADD_ACTIONS.map(([f,label])=>{
       const on=a&&a.actions.includes(f);
@@ -172,7 +185,9 @@ function render(){
       +'</div>'
       +'<div class="flex gap-2 mt-2"><button onclick="setExclusive(\''+escHtml(code)+'\',\'check\')" class="flex-1 py-2.5 rounded-xl font-black text-[11px] '+(isCheck(a)?'bg-amber-500 text-black':'bg-slate-700 text-amber-300')+'">? NEED TO CHECK</button>'
       +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'remove\')" class="flex-1 py-2.5 rounded-xl font-black text-[11px] '+(isRemove(a)?'bg-red-600 text-white':'bg-slate-700 text-red-300')+'">🗑 REMOVE ITEM</button></div>'
-      +inputs+'</div>';
+      +inputs
+      +((a&&a.actions&&a.actions.length&&a.status!=='done')?'<button onclick="confirmAdd(\''+escHtml(code)+'\')" class="w-full mt-2 py-3 rounded-xl bg-emerald-600 font-black text-sm">✓ OK</button>':'')
+      +'</div>';
   }).join('');
   if(keep){
     const el=document.querySelector('input[data-code="'+keep.code+'"][data-field="'+keep.field+'"]');
