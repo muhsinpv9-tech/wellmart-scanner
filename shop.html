@@ -153,7 +153,9 @@ function renderCart(){
  document.getElementById('cartEmpty').classList.toggle('hidden',!!keys.length);
  document.getElementById('cartForm').classList.toggle('hidden',!keys.length);
  document.getElementById('cartList').innerHTML=keys.map(k=>{const i=CART[k];
-  return '<div class="bg-white rounded-xl shadow px-3 py-2.5 flex items-center gap-2">'
+  const oi=OFFERS[parseInt(k.replace('offer-',''),10)];
+  const img=(oi&&oi.img)?'<img src="'+esc(oi.img)+'" alt="'+esc(i.name)+'" class="w-16 h-16 object-contain rounded-lg bg-white shrink-0 cursor-pointer" onclick="openItem('+parseInt(k.replace('offer-',''),10)+')">':'';
+  return '<div class="bg-white rounded-xl shadow px-3 py-2.5 flex items-center gap-2">'+img
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(i.name)+'</div>'
   +'<div class="text-xs text-slate-500 font-bold">'+money(i.price)+' × '+i.qty+' = <span class="text-sky-700">'+money(i.price*i.qty)+'</span></div></div>'
   +qtyControl(k)+'</div>';}).join('');
