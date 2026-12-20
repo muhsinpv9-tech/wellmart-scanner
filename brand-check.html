@@ -54,9 +54,9 @@ function setStatus(t,c){const e=document.getElementById('syncStatus');const cls=
 function saveAnswers(){try{localStorage.setItem('wellmart_brand_check_v2',JSON.stringify(loadAnswers()));}catch(e){} DIRTY=true;setStatus('Saving…','text-amber-400');if(WRITE_TIMER)clearTimeout(WRITE_TIMER);WRITE_TIMER=setTimeout(writeOnline,1500);}
 function writeOnline(){ if(!DB){setStatus('Offline - saved on phone','text-red-400');return;} if(WRITING){WRITE_TIMER=setTimeout(writeOnline,800);return;}
  const payload={answers:loadAnswers(),updatedAt:Date.now()};const sig=canon(payload.answers);WRITING=true;DIRTY=false;LAST_WRITTEN=sig;
- DB.collection('pettycash').doc('brand-check').set(payload,{merge:true}).then(()=>{WRITING=false;if(DIRTY)saveAnswers();else setStatus('✅ Saved online','text-emerald-400');}).catch(e=>{console.error(e);WRITING=false;DIRTY=true;LAST_WRITTEN='';setStatus('Offline - saved on phone','text-red-400');});}
+ DB.collection('pettycash').doc('brand-check-v2').set(payload,{merge:true}).then(()=>{WRITING=false;if(DIRTY)saveAnswers();else setStatus('✅ Saved online','text-emerald-400');}).catch(e=>{console.error(e);WRITING=false;DIRTY=true;LAST_WRITTEN='';setStatus('Offline - saved on phone','text-red-400');});}
 function startSync(){ if(!DB){setStatus('Offline - saved on phone','text-red-400');return;} setStatus('Loading…','text-amber-400');
- DB.collection('pettycash').doc('brand-check').onSnapshot(doc=>{
+ DB.collection('pettycash').doc('brand-check-v2').onSnapshot(doc=>{
   if(doc.metadata.hasPendingWrites)return; // own write echo: never merge/render/save from it
   const data=doc.exists?doc.data():{};const remote=(data.answers&&typeof data.answers==='object')?data.answers:{};const local=loadAnswers();let changed=false;
   if(canon(remote)!==LAST_WRITTEN){
