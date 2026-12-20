@@ -176,5 +176,5 @@ function render(fromSync){
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(NEED_RENDER&&!isEditingInput())render();},60);});
 document.getElementById('groupList').innerHTML=GROUPS.map(g=>'<option value="'+escHtml(g)+'"></option>').join('');
 loadAnswers();render();startSync();
-fetch('brandcheck.json?v=3').then(r=>r.json()).then(d=>{ITEMS=d;render();}).catch(e=>{document.getElementById('list').innerHTML='<div class="text-center text-red-400 font-black py-10">ITEM LIST FAILED TO LOAD</div>';});
+fetch('brandcheck.json?v=4').then(r=>r.json()).then(d=>{ITEMS=d;render();}).catch(e=>{document.getElementById('list').innerHTML='<div class="text-center text-red-400 font-black py-10">ITEM LIST FAILED TO LOAD</div>';});
 </script></body></html>
