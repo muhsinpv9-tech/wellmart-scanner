@@ -19,6 +19,7 @@
   <div class="flex gap-2">
     <button data-f="all" onclick="setFilter('all')" class="filter-btn flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">ALL</button>
     <button data-f="pending" onclick="setFilter('pending')" class="filter-btn flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">PENDING</button>
+    <button data-f="check" onclick="setFilter('check')" class="filter-btn flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">NEED TO CHECK</button>
     <button data-f="done" onclick="setFilter('done')" class="filter-btn flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">DONE</button>
   </div>
 </div>
@@ -84,49 +85,87 @@ function startSync(){
   },err=>{ console.error(err); setStatus('Offline - saved on phone','text-red-400'); });
 }
 function setFilter(f){ FILTER=f; render(); }
-function setAnswer(code,has){
-  const a=loadAnswers(); const prev=a[code]||{};
-  a[code]={has:!!has,brand:has?(prev.brand||''):'',t:Date.now()};
-  saveAnswers(); render();
+
+const ADD_ACTIONS=[['brand','ADD BRAND','Brand name'],['type','ADD TYPE','Type e.g. SHAMPOO'],['flavour','ADD FLAVOUR','Flavour'],['size','ADD SIZE','Size e.g. 200ML'],['group','CHANGE GROUP','New group']];
+function normAnswer(raw){
+  if(!raw||typeof raw!=='object') return null;
+  if(Array.isArray(raw.actions)||raw.status) return raw;
+  // old HAS BRAND / NO BRAND
+  if(raw.has===true) return {actions:['brand'],brand:raw.brand||'',type:'',flavour:'',size:'',group:'',status:'done',t:raw.t||0};
+  if(raw.has===false) return {actions:[],brand:'',type:'',flavour:'',size:'',group:'',status:'ignore',t:raw.t||0};
+  return null;
 }
-function setBrandName(code,val){
-  const a=loadAnswers();
-  if(!a[code]) a[code]={has:true,brand:'',t:Date.now()};
-  a[code].has=true; a[code].brand=String(val||'').trim().toUpperCase(); a[code].t=Date.now();
-  saveAnswers();
+function getAnswer(code){ return normAnswer(loadAnswers()[code]); }
+function isDone(a){ return !!a && (a.status==='ignore' || (Array.isArray(a.actions)&&a.actions.length>0)); }
+function isCheck(a){ return !!a && a.status==='check'; }
+function ensureAnswer(code){
+  const all=loadAnswers(); let a=normAnswer(all[code]);
+  if(!a) a={actions:[],brand:'',type:'',flavour:'',size:'',group:'',status:'',t:Date.now()};
+  all[code]=a; return a;
+}
+function toggleAdd(code,field){
+  const a=ensureAnswer(code);
+  const i=a.actions.indexOf(field);
+  if(i>=0) a.actions.splice(i,1); else a.actions.push(field);
+  a.status=a.actions.length?'done':'';
+  a.t=Date.now(); saveAnswers(); render();
+}
+function setField(code,field,val){
+  const a=ensureAnswer(code);
+  a[field]=String(val||'').trim().toUpperCase();
+  if(!a.actions.includes(field)) a.actions.push(field);
+  a.status='done'; a.t=Date.now(); saveAnswers();
+}
+function setExclusive(code,status){
+  const a=ensureAnswer(code);
+  if(a.status===status && !a.actions.length){ a.status=''; }
+  else { a.status=status; a.actions=[]; }
+  a.t=Date.now(); saveAnswers(); render();
 }
 function render(){
   document.querySelectorAll('.filter-btn').forEach(b=>{
-    b.className='filter-btn flex-1 py-2.5 rounded-full font-black text-xs '+(b.dataset.f===FILTER?'bg-pink-600 text-white':'bg-slate-700');
+    b.className='filter-btn flex-1 py-2.5 rounded-full font-black text-[11px] '+(b.dataset.f===FILTER?'bg-pink-600 text-white':'bg-slate-700');
   });
   const list=document.getElementById('list');
   if(!ITEMS){ list.innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>'; return; }
-  const answers=loadAnswers();
-  const done=ITEMS.filter(it=>answers[it[1]]).length;
-  document.getElementById('progress').textContent=done+'/'+ITEMS.length+' DONE';
+  const done=ITEMS.filter(it=>isDone(getAnswer(it[1]))).length;
+  const chk=ITEMS.filter(it=>isCheck(getAnswer(it[1]))).length;
+  document.getElementById('progress').textContent=done+'/'+ITEMS.length+' DONE'+(chk?' • '+chk+' CHECK':'');
   const rows=ITEMS.filter(it=>{
-    const a=answers[it[1]];
-    if(FILTER==='pending') return !a;
-    if(FILTER==='done') return !!a;
+    const a=getAnswer(it[1]);
+    if(FILTER==='pending') return !isDone(a)&&!isCheck(a);
+    if(FILTER==='check') return isCheck(a);
+    if(FILTER==='done') return isDone(a);
     return true;
   });
   if(!rows.length){ list.innerHTML='<div class="text-center text-slate-400 font-bold py-8">No items</div>'; return; }
   list.innerHTML=rows.map(it=>{
-    const a=answers[it[1]];
-    const border=a?(a.has?'border-emerald-500 bg-emerald-950/40':'border-red-500 bg-red-950/40'):'border-slate-700 bg-slate-800';
-    const badge=a?(a.has?'<span class="text-[10px] font-black bg-emerald-600 px-2 py-0.5 rounded-full shrink-0">✓ HAS BRAND</span>':'<span class="text-[10px] font-black bg-red-600 px-2 py-0.5 rounded-full shrink-0">✕ NO BRAND</span>'):'';
-    const brandInput=(a&&a.has)?'<input value="'+escHtml(a.brand||'')+'" placeholder="Brand name" autocomplete="off" autocapitalize="characters" class="w-full mt-2 bg-slate-700 border border-emerald-600 rounded-xl px-3 py-2.5 outline-none text-sm font-bold uppercase" onchange="setBrandName(\''+escHtml(it[1])+'\',this.value)">':'';
+    const code=it[1], a=getAnswer(code);
+    const border=isCheck(a)?'border-amber-500 bg-amber-950/40':isDone(a)?'border-emerald-500 bg-emerald-950/40':'border-slate-700 bg-slate-800';
+    let badge='';
+    if(isCheck(a)) badge='<span class="text-[10px] font-black bg-amber-500 text-black px-2 py-0.5 rounded-full shrink-0">? NEED TO CHECK</span>';
+    else if(a&&a.status==='ignore') badge='<span class="text-[10px] font-black bg-slate-500 px-2 py-0.5 rounded-full shrink-0">IGNORE</span>';
+    else if(isDone(a)) badge='<span class="text-[10px] font-black bg-emerald-600 px-2 py-0.5 rounded-full shrink-0">✓ DONE</span>';
+    const addBtns=ADD_ACTIONS.map(([f,label])=>{
+      const on=a&&a.actions.includes(f);
+      return '<button onclick="toggleAdd(\''+escHtml(code)+'\',\''+f+'\')" class="py-2.5 px-1 rounded-xl font-black text-[11px] '+(on?'bg-pink-600 text-white':'bg-slate-700 text-pink-200')+'">'+(on?'✓ ':'')+label+'</button>';
+    }).join('');
+    const inputs=a?ADD_ACTIONS.filter(([f])=>a.actions.includes(f)).map(([f,label,ph])=>
+      '<input value="'+escHtml(a[f]||'')+'" placeholder="'+ph+'" autocomplete="off" autocapitalize="characters" class="w-full mt-2 bg-slate-700 border border-pink-600 rounded-xl px-3 py-2.5 outline-none text-sm font-bold uppercase" onchange="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)">'
+    ).join(''):'';
     return '<div class="border-2 '+border+' rounded-2xl p-3">'
       +'<div class="flex items-start gap-2"><div class="flex-1 min-w-0">'
       +'<div class="font-black text-sm">'+it[0]+'. '+escHtml(it[2])+'</div>'
-      +'<div class="text-[11px] text-slate-400 font-bold mt-0.5">'+escHtml(it[1])+' • '+escHtml(it[3])+'</div>'
+      +'<div class="text-[11px] text-slate-400 font-bold mt-0.5">'+escHtml(code)+' • '+escHtml(it[3])+'</div>'
       +'</div>'+badge+'</div>'
-      +'<div class="flex gap-2 mt-2.5">'
-      +'<button onclick="setAnswer(\''+escHtml(it[1])+'\',true)" class="flex-1 py-3 rounded-xl font-black text-sm '+(a&&a.has?'bg-emerald-600 text-white':'bg-slate-700 text-emerald-300')+'">✓ HAS BRAND</button>'
-      +'<button onclick="setAnswer(\''+escHtml(it[1])+'\',false)" class="flex-1 py-3 rounded-xl font-black text-sm '+(a&&!a.has?'bg-red-600 text-white':'bg-slate-700 text-red-300')+'">✕ NO BRAND</button>'
-      +'</div>'+brandInput+'</div>';
+      +'<div class="grid grid-cols-3 gap-2 mt-2.5">'+addBtns
+      +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'ignore\')" class="py-2.5 px-1 rounded-xl font-black text-[11px] '+(a&&a.status==='ignore'?'bg-slate-400 text-black':'bg-slate-700 text-slate-200')+'">IGNORE</button>'
+      +'</div>'
+      +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'check\')" class="w-full mt-2 py-2.5 rounded-xl font-black text-[11px] '+(isCheck(a)?'bg-amber-500 text-black':'bg-slate-700 text-amber-300')+'">? NEED TO CHECK</button>'
+      +inputs+'</div>';
   }).join('');
 }
+
 loadAnswers(); render(); startSync();
 fetch('brandcheck.json?v=1').then(r=>r.json()).then(d=>{ ITEMS=d; render(); }).catch(e=>{
   document.getElementById('list').innerHTML='<div class="text-center text-red-400 font-black py-8">ITEM LIST FAILED TO LOAD</div>';
