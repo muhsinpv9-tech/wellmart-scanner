@@ -1,27 +1,28 @@
 <!DOCTYPE html>
 <html lang="en"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>WELLMART - Name Format Check</title><meta name="theme-color" content="#be185d">
 <script src="https://cdn.tailwindcss.com"></script>
-<style>@keyframes bcshake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}.bc-shake{animation:bcshake .45s;border-color:#ef4444!important}</style>
+<style>html,body{height:100dvh}body{display:flex;flex-direction:column;overflow:hidden}body.scrollable{overflow-y:auto}#listWrap{flex:1;min-height:0;display:flex;flex-direction:column}#list{flex:1;min-height:0;display:flex;flex-direction:column}body.scrollable #list{display:block}input,.selectable{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+@keyframes bcshake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}.bc-shake{animation:bcshake .45s;border-color:#ef4444!important}</style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
-<body class="bg-slate-900 min-h-screen text-white">
-<div class="sticky top-0 z-10 px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#ec4899,#be185d)">
- <div class="font-black tracking-wide">🏷️ NAME CHECK</div>
- <span id="progress" class="ml-auto text-xs font-black bg-white/20 px-3 py-1.5 rounded-full whitespace-nowrap"></span>
+<body class="bg-slate-900 text-white">
+<div class="shrink-0 px-3 py-1.5 flex items-center gap-2" style="background:linear-gradient(145deg,#ec4899,#be185d)">
+ <div class="font-black tracking-wide text-sm">🏷️ NAME CHECK</div>
+ <span id="progress" class="ml-auto text-[11px] font-black bg-white/20 px-2 py-0.5 rounded-full whitespace-nowrap"></span>
 </div>
-<div class="px-4 pt-3 max-w-3xl mx-auto w-full space-y-3">
- <div id="syncStatus" class="text-center text-xs font-black text-slate-500"></div>
- <input id="searchBox" type="text" inputmode="search" placeholder="🔍 Search name or barcode..." autocomplete="off" class="w-full bg-slate-800 border border-slate-600 rounded-full px-5 py-3.5 outline-none text-base font-bold" oninput="setSearch(this.value)">
- <div class="flex gap-2">
-  <button data-f="pending" onclick="setFilter('pending')" class="filter-btn flex-1 py-3.5 rounded-full bg-slate-700 font-black">PENDING</button>
-  <button data-f="check" onclick="setFilter('check')" class="filter-btn flex-1 py-3.5 rounded-full bg-slate-700 font-black text-sm">NEED TO CHECK</button>
-  <button data-f="done" onclick="setFilter('done')" class="filter-btn flex-1 py-3.5 rounded-full bg-slate-700 font-black">DONE</button>
+<div class="shrink-0 px-3 pt-1.5 max-w-3xl mx-auto w-full space-y-1.5">
+ <div id="syncStatus" class="text-center text-[11px] font-black text-slate-500 leading-tight"></div>
+ <div class="flex gap-1.5"><input id="searchBox" type="search" inputmode="search" enterkeyhint="search" placeholder="🔍 Search name or barcode..." autocomplete="off" autocorrect="off" class="flex-1 min-w-0 bg-slate-800 border border-slate-600 rounded-full px-3 py-1.5 outline-none text-base font-bold" oninput="setSearch(this.value)"><button type="button" onclick="clearSearch()" class="shrink-0 px-3 rounded-full bg-slate-700 font-black text-sm">✕</button></div>
+ <div class="flex gap-1.5">
+  <button data-f="pending" onclick="setFilter('pending')" class="filter-btn flex-1 py-1.5 rounded-full bg-slate-700 font-black text-xs">PENDING</button>
+  <button data-f="check" onclick="setFilter('check')" class="filter-btn flex-1 py-1.5 rounded-full bg-slate-700 font-black text-xs">NEED TO CHECK</button>
+  <button data-f="done" onclick="setFilter('done')" class="filter-btn flex-1 py-1.5 rounded-full bg-slate-700 font-black text-xs">DONE</button>
  </div>
 </div>
-<div class="px-4 py-4 max-w-3xl mx-auto w-full"><div id="list" class="pb-8"></div><datalist id="groupList"></datalist></div>
+<div id="listWrap" class="px-3 py-2 max-w-3xl mx-auto w-full"><div id="list"></div><datalist id="groupList"></datalist></div>
 <script>
 const firebaseConfig = {
   apiKey: "AIzaSyDQjoUeDuHPZ6l9zrqCqiqEySB4YEDWgMA",
@@ -33,7 +34,7 @@ const firebaseConfig = {
 };
 let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(); }catch(e){ console.error(e); }
 function escHtml(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-let ITEMS=null,ANSWERS=null,FILTER='pending',SEARCH='',CURRENT=null,DIRTY=false,WRITING=false,WRITE_TIMER=null,LAST_WRITTEN='';
+let ITEMS=null,ANSWERS=null,FILTER='pending',SEARCH='',CURRENT=null,EDITING=false,DIRTY=false,WRITING=false,WRITE_TIMER=null,LAST_WRITTEN='';
 function loadAnswers(){ if(ANSWERS) return ANSWERS; try{ANSWERS=JSON.parse(localStorage.getItem('wellmart_brand_check')||'{}');}catch(e){ANSWERS={};} if(!ANSWERS||typeof ANSWERS!=='object'||Array.isArray(ANSWERS))ANSWERS={}; return ANSWERS; }
 function setStatus(t,c){const e=document.getElementById('syncStatus');e.textContent=t;e.className='text-center text-xs font-black '+(c||'text-slate-500');}
 function saveAnswers(){try{localStorage.setItem('wellmart_brand_check',JSON.stringify(loadAnswers()));}catch(e){} DIRTY=true;setStatus('Saving…','text-amber-400');if(WRITE_TIMER)clearTimeout(WRITE_TIMER);WRITE_TIMER=setTimeout(writeOnline,600);}
@@ -60,8 +61,12 @@ function ensureAnswer(code){const all=loadAnswers();let a=normAnswer(all[code]);
 function matches(it){return !SEARCH||String(it[2]).toUpperCase().includes(SEARCH)||String(it[1]).includes(SEARCH);}
 function setFilter(f){FILTER=f;render();}
 function setSearch(v){SEARCH=String(v||'').trim().toUpperCase();
- if(FILTER==='pending'&&ITEMS){const hit=ITEMS.find(it=>isPending(it)&&matches(it));if(hit)CURRENT=hit[1];}
+ if(ITEMS&&SEARCH){const hit=ITEMS.find(it=>matches(it));if(hit){CURRENT=hit[1];EDITING=!isPending(hit);if(FILTER!=='pending')FILTER='pending';}}
+ if(!SEARCH)EDITING=false;
  render();}
+function clearSearch(){const b=document.getElementById('searchBox');if(b)b.value='';SEARCH='';EDITING=false;CURRENT=null;render();}
+function nextMatch(code){if(!ITEMS||!SEARCH)return;const i=ITEMS.findIndex(it=>it[1]===code);
+ for(let n=1;n<=ITEMS.length;n++){const it=ITEMS[(i+n)%ITEMS.length];if(matches(it)){CURRENT=it[1];EDITING=!isPending(it);render();return;}}}
 function pickCurrent(afterCode){
  if(!ITEMS)return null;
  let start=0;
@@ -69,12 +74,12 @@ function pickCurrent(afterCode){
  for(let n=0;n<ITEMS.length;n++){const it=ITEMS[(start+n)%ITEMS.length];if(isPending(it)&&matches(it))return it;}
  return null;
 }
-function advance(fromCode){const nxt=pickCurrent(fromCode);CURRENT=nxt?nxt[1]:null;window.scrollTo({top:0});render();}
+function advance(fromCode){EDITING=false;const nxt=pickCurrent(fromCode);CURRENT=nxt?nxt[1]:null;render();}
 function skipItem(code){advance(code);}
 function toggleAdd(code,field){const a=ensureAnswer(code);const i=a.actions.indexOf(field);
  if(i>=0)a.actions.splice(i,1);else{a.actions.push(field);if(field==='fullName'&&!String(a.fullName||'').trim()){const it=ITEMS.find(x=>x[1]===code);if(it)a.fullName=String(it[2]||'').toUpperCase();}}
  a.status='';a.t=Date.now();saveAnswers();render();
- if(i<0){const el=document.querySelector('input[data-code="'+code+'"][data-field="'+field+'"]');if(el){el.focus();el.scrollIntoView({block:'center',behavior:'smooth'});}}}
+ if(i<0){const el=document.querySelector('input[data-code="'+code+'"][data-field="'+field+'"]');if(el){el.focus();try{el.select();el.setSelectionRange(0,el.value.length);}catch(e){}}}}
 function setField(code,field,val){const a=ensureAnswer(code);a[field]=String(val||'').trim().toUpperCase();if(!a.actions.includes(field))a.actions.push(field);a.status='';a.t=Date.now();saveAnswers();}
 function setExclusive(code,status){const a=ensureAnswer(code);a.status=status;a.actions=[];a.t=Date.now();saveAnswers();advance(code);}
 function confirmAdd(code){const a=ensureAnswer(code);
@@ -82,10 +87,19 @@ function confirmAdd(code){const a=ensureAnswer(code);
   document.querySelectorAll('input[data-code="'+code+'"]').forEach(el=>{el.classList.remove('bc-shake');void el.offsetWidth;el.classList.add('bc-shake');});
   const el=document.querySelector('input[data-code="'+code+'"]');if(el)el.focus();return;}
  a.status='done';a.t=Date.now();saveAnswers();advance(code);}
-async function pasteField(code,field){const el=document.querySelector('input[data-code="'+code+'"][data-field="'+field+'"]');
- try{const txt=await navigator.clipboard.readText();if(txt){if(el)el.value=txt.trim().toUpperCase();setField(code,field,txt);render();const e2=document.querySelector('input[data-code="'+code+'"][data-field="'+field+'"]');if(e2)e2.focus();}else if(el)el.focus();}
- catch(e){if(el)el.focus();setStatus('Paste blocked - long-press box and tap Paste','text-amber-400');}}
-function editItem(code){CURRENT=code;FILTER='pending';window.scrollTo({top:0});render();}
+async function pasteField(code,field){const el=document.querySelector('input[data-code="'+code+'"][data-field="'+field+'"]');if(!el)return;
+ const fallback=()=>{el.focus();try{el.select();el.setSelectionRange(0,el.value.length);}catch(e){}setStatus('Long-press the box and tap Paste','text-amber-400');};
+ try{
+  if(!navigator.clipboard||!navigator.clipboard.readText)throw new Error('no clipboard');
+  const txt=await navigator.clipboard.readText();
+  if(!txt){fallback();return;}
+  const clean=txt.trim().toUpperCase();
+  const st=(el.selectionStart==null?el.value.length:el.selectionStart),en=(el.selectionEnd==null?st:el.selectionEnd);
+  el.value=(el.value.slice(0,st)+clean+el.value.slice(en)).toUpperCase();
+  setField(code,field,el.value);
+  el.focus();const pos=st+clean.length;try{el.setSelectionRange(pos,pos);}catch(e){}
+ }catch(e){fallback();}}
+function editItem(code){CURRENT=code;EDITING=true;FILTER='pending';render();}
 function badge(a){
  if(isCheck(a))return '<span class="text-xs font-black bg-amber-500 text-black px-3 py-1 rounded-full">? NEED TO CHECK</span>';
  if(a&&a.status==='remove')return '<span class="text-xs font-black bg-red-600 px-3 py-1 rounded-full">🗑 REMOVE ITEM</span>';
@@ -95,26 +109,29 @@ function badge(a){
 function bigCard(it){
  const code=it[1],a=getAnswer(code);
  const addBtns=ADD_ACTIONS.map(([f,label])=>{const on=a&&a.actions.includes(f);
-  return '<button onclick="toggleAdd(\''+escHtml(code)+'\',\''+f+'\')" class="py-4 px-1 rounded-2xl font-black text-base '+(on?'bg-pink-600 text-white':'bg-slate-700 text-pink-200')+'">'+(on?'✓ ':'')+label+'</button>';}).join('');
+  return '<button onclick="toggleAdd(\''+escHtml(code)+'\',\''+f+'\')" class="py-1.5 px-0.5 rounded-xl font-black text-[11px] leading-tight '+(on?'bg-pink-600 text-white':'bg-slate-700 text-pink-200')+'">'+(on?'✓ ':'')+label+'</button>';}).join('');
  const inputs=a?ADD_ACTIONS.filter(([f])=>a.actions.includes(f)).map(([f,label,ph])=>
-  '<div class="flex gap-2"><input type="text" inputmode="text" enterkeyhint="done" data-code="'+escHtml(code)+'" data-field="'+f+'" value="'+escHtml(a[f]||'')+'" placeholder="'+ph+'" '+(f==='group'?'list="groupList"':'')+' autocomplete="off" autocorrect="off" autocapitalize="characters" class="flex-1 min-w-0 bg-slate-700 border-2 border-pink-600 rounded-2xl px-4 py-4 outline-none text-lg font-bold uppercase" oninput="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)" onchange="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)"><button type="button" onclick="pasteField(\''+escHtml(code)+'\',\''+f+'\')" class="shrink-0 px-4 rounded-2xl bg-slate-600 font-black">📋 PASTE</button></div>').join(''):'';
- return '<div class="border-2 border-slate-600 bg-slate-800 rounded-3xl p-5 space-y-4">'
- +'<div class="flex items-start gap-3"><div class="flex-1 min-w-0"><div class="text-pink-300 font-black">'+it[0]+' / '+ITEMS.length+'</div>'
- +'<div class="font-black text-3xl leading-tight mt-1">'+escHtml(it[2])+'</div>'
- +'<div class="text-lg text-slate-300 font-bold mt-3">'+escHtml(code)+'</div>'
- +'<div class="text-base text-slate-400 font-bold mt-1">GROUP: '+escHtml(it[3])+'</div>'
- +'<div class="mt-3"><span class="inline-block bg-amber-500 text-black font-black px-3 py-1.5 rounded-full">'+escHtml(it[4])+'</span></div></div>'
- +'<a href="https://www.google.com/search?q='+encodeURIComponent(code)+'" target="_blank" rel="noopener" title="Search barcode on Google" class="shrink-0 w-14 h-14 flex items-center justify-center rounded-full bg-slate-700 text-2xl">🔍</a></div>'
- +'<div class="grid grid-cols-3 gap-2">'
- +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'ignore\')" class="py-4 px-1 rounded-2xl font-black text-base bg-slate-700 text-slate-100">IGNORE</button>'+addBtns
- +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'check\')" class="py-4 px-1 rounded-2xl font-black text-base bg-slate-700 text-amber-300">CHECK</button>'
- +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'remove\')" class="py-4 px-1 rounded-2xl font-black text-base bg-slate-700 text-red-300">REMOVE</button></div>'
- +(inputs?'<div class="space-y-3">'+inputs+'</div>':'')
- +((a&&a.actions&&a.actions.length)?'<button onclick="confirmAdd(\''+escHtml(code)+'\')" class="w-full py-5 rounded-2xl bg-emerald-600 font-black text-2xl">✓ OK</button>':'')
- +'<button onclick="skipItem(\''+escHtml(code)+'\')" class="w-full py-3 rounded-2xl bg-slate-700 font-black text-slate-300">SKIP →</button>'
+  '<div class="flex gap-1.5"><input type="text" inputmode="text" enterkeyhint="done" data-code="'+escHtml(code)+'" data-field="'+f+'" value="'+escHtml(a[f]||'')+'" placeholder="'+ph+'" '+(f==='group'?'list="groupList"':'')+' autocomplete="off" autocorrect="off" autocapitalize="characters" class="flex-1 min-w-0 bg-slate-700 border-2 border-pink-600 rounded-xl px-3 py-2 outline-none text-base font-bold uppercase" oninput="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)" onchange="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)"><button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="pasteField(\''+escHtml(code)+'\',\''+f+'\')" class="shrink-0 px-3 rounded-xl bg-slate-600 font-black text-sm">📋 PASTE</button></div>').join(''):'';
+ const matchCount=SEARCH?ITEMS.filter(x=>matches(x)).length:0;
+ return '<div class="flex-1 min-h-0 flex flex-col border-2 border-slate-600 bg-slate-800 rounded-3xl p-3 gap-2">'
+ +'<div class="flex items-start gap-2 shrink-0"><div class="flex-1 min-w-0"><div class="text-pink-300 font-black text-xs">'+it[0]+' / '+ITEMS.length+(badge(a)?' &nbsp;'+badge(a):'')+'</div>'
+ +'<div class="selectable font-black text-2xl leading-tight mt-0.5">'+escHtml(it[2])+'</div>'
+ +'<div class="selectable text-sm text-slate-300 font-bold mt-1">'+escHtml(code)+' &nbsp;•&nbsp; '+escHtml(it[3])+'</div>'
+ +'<div class="mt-1.5"><span class="inline-block bg-amber-500 text-black font-black text-xs px-2 py-0.5 rounded-full">'+escHtml(it[4])+'</span>'
+ +(SEARCH?' <span class="text-xs font-black text-slate-400">'+matchCount+' match</span> <button onclick="nextMatch(\''+escHtml(code)+'\')" class="text-xs font-black bg-slate-700 px-2 py-0.5 rounded-full">NEXT ›</button>':'')+'</div></div>'
+ +'<a href="https://www.google.com/search?q='+encodeURIComponent(code)+'" target="_blank" rel="noopener" title="Search barcode on Google" class="shrink-0 w-11 h-11 flex items-center justify-center rounded-full bg-slate-700 text-xl">🔍</a></div>'
+ +'<div class="grid grid-cols-3 gap-1.5 shrink-0">'
+ +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'ignore\')" class="py-3.5 px-1 rounded-2xl font-black text-base bg-slate-700 text-slate-100">IGNORE</button>'
+ +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'check\')" class="py-3.5 px-1 rounded-2xl font-black text-base bg-slate-700 text-amber-300">CHECK</button>'
+ +'<button onclick="setExclusive(\''+escHtml(code)+'\',\'remove\')" class="py-3.5 px-1 rounded-2xl font-black text-base bg-slate-700 text-red-300">REMOVE</button></div>'
+ +'<div class="grid grid-cols-3 gap-1.5 shrink-0">'+addBtns+'</div>'
+ +(inputs?'<div class="space-y-1.5 overflow-y-auto min-h-0">'+inputs+'</div>':'<div class="flex-1"></div>')
+ +'<div class="flex gap-1.5 shrink-0 mt-auto">'
+ +((a&&a.actions&&a.actions.length)?'<button onclick="confirmAdd(\''+escHtml(code)+'\')" class="flex-1 py-3.5 rounded-2xl bg-emerald-600 font-black text-xl">✓ OK</button>':'')
+ +'<button onclick="skipItem(\''+escHtml(code)+'\')" class="px-5 py-3.5 rounded-2xl bg-slate-700 font-black text-slate-300">SKIP →</button></div>'
  +'</div>';}
 function render(){
- document.querySelectorAll('.filter-btn').forEach(b=>{b.className='filter-btn flex-1 py-3.5 rounded-full font-black '+(b.dataset.f===FILTER?'bg-pink-600 text-white':'bg-slate-700');});
+ document.querySelectorAll('.filter-btn').forEach(b=>{b.className='filter-btn flex-1 py-1.5 rounded-full font-black text-xs '+(b.dataset.f===FILTER?'bg-pink-600 text-white':'bg-slate-700');});
  const list=document.getElementById('list');
  if(!ITEMS){list.innerHTML='<div class="text-center text-slate-400 font-bold py-10 text-lg">Loading items...</div>';return;}
  const done=ITEMS.filter(it=>isDone(getAnswer(it[1]))).length;
@@ -122,16 +139,20 @@ function render(){
  document.getElementById('progress').textContent=done+'/'+ITEMS.length+' DONE'+(chk?' • '+chk+' CHECK':'');
  const act=document.activeElement;
  const keep=(act&&act.tagName==='INPUT'&&act.dataset&&act.dataset.code)?{code:act.dataset.code,field:act.dataset.field,value:act.value,start:act.selectionStart,end:act.selectionEnd}:null;
+ document.body.classList.toggle('scrollable',FILTER!=='pending');
  if(FILTER==='pending'){
   let it=CURRENT?ITEMS.find(x=>x[1]===CURRENT):null;
-  if(!it||(!isPending(it)&&!keep)){it=pickCurrent(null);CURRENT=it?it[1]:null;}
-  if(!it){list.innerHTML='<div class="text-center py-16"><div class="text-6xl">🎉</div><div class="font-black text-2xl mt-4">ALL PENDING DONE</div><div class="text-slate-400 font-bold mt-2">'+done+' done • '+chk+' need to check</div></div>';return;}
+  if(SEARCH&&(!it||!matches(it)))it=ITEMS.find(x=>matches(x))||null;
+  if(it)CURRENT=it[1];
+  if(!it&&!SEARCH&&!EDITING){it=pickCurrent(null);CURRENT=it?it[1]:null;}
+  if(!it&&EDITING&&CURRENT)it=ITEMS.find(x=>x[1]===CURRENT)||null;
+  if(!it){list.innerHTML=SEARCH?'<div class="text-center py-10"><div class="font-black text-xl">No item found</div><div class="text-slate-400 font-bold mt-2">“'+escHtml(SEARCH)+'”</div></div>':'<div class="text-center py-10"><div class="text-5xl">🎉</div><div class="font-black text-2xl mt-3">ALL PENDING DONE</div><div class="text-slate-400 font-bold mt-2">'+done+' done • '+chk+' need to check</div></div>';return;}
   const pend=ITEMS.filter(x=>isPending(x)).length;
-  list.innerHTML='<div class="text-center text-slate-400 font-black mb-3">'+pend+' PENDING</div>'+bigCard(it);
+  list.innerHTML='<div class="text-center text-slate-400 font-black text-xs mb-1.5 shrink-0">'+pend+' PENDING</div>'+bigCard(it);
  }else{
   const rows=ITEMS.filter(it=>matches(it)&&(FILTER==='check'?isCheck(getAnswer(it[1])):isDone(getAnswer(it[1]))));
   if(!rows.length){list.innerHTML='<div class="text-center text-slate-400 font-bold py-10 text-lg">No items</div>';return;}
-  list.innerHTML='<div class="space-y-2">'+rows.map(it=>{const a=getAnswer(it[1]);
+  list.innerHTML='<div class="space-y-2 pb-6">'+rows.map(it=>{const a=getAnswer(it[1]);
    const detail=a?[a.brand&&'BRAND: '+a.brand,a.type&&'TYPE: '+a.type,a.flavour&&'FLAVOUR: '+a.flavour,a.size&&'SIZE: '+a.size,a.group&&'GROUP: '+a.group,a.fullName&&'FULL NAME: '+a.fullName].filter(Boolean).join(' • '):'';
    return '<div class="border-2 '+(a&&a.status==='remove'?'border-red-600 bg-red-950/60':isCheck(a)?'border-amber-500 bg-amber-950/40':'border-emerald-600 bg-emerald-950/40')+' rounded-2xl p-4">'
    +'<div class="flex items-start gap-2"><div class="flex-1 min-w-0"><div class="font-black">'+it[0]+'. '+escHtml(it[2])+'</div>'
