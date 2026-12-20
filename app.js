@@ -1861,7 +1861,7 @@ function mergeCheckScans(a,b){
   const map={};
   (a||[]).concat(b||[]).forEach(r=>{
     if(!r||r.code==null) return;
-    if(CHECK_CLEARED_AT && (r.t||0)<=CHECK_CLEARED_AT) return;
+    if(CHECK_CLEARED_AT && !r.mistake && (r.t||0)<=CHECK_CLEARED_AT) return;
     const k=checkKey(r.code), cur=map[k];
     if(!cur){ map[k]={code:String(r.code),name:r.name||'',t:r.t||0,count:r.count||1,mistake:!!r.mistake,found:!!r.found}; return; }
     if(String(r.code).length>cur.code.length) cur.code=String(r.code);
@@ -1940,14 +1940,14 @@ function updateMistakeBtn(){
   if(!CHECK_CURRENT){ wrap.classList.add('hidden'); return; }
   wrap.classList.remove('hidden');
   const r=loadCheckScans().find(x=>x.code===CHECK_CURRENT);
-  if(r&&r.mistake){ btn.textContent='⚠️ MISTAKE MARKED'; btn.className='w-full py-4 rounded-2xl font-black tracking-widest border-2 border-red-500 text-white bg-red-600 active:scale-[0.98] transition-transform'; }
-  else { btn.textContent='⚠️ MISTAKE'; btn.className='w-full py-4 rounded-2xl font-black tracking-widest border-2 border-red-500 text-red-400 bg-red-900/20 active:scale-[0.98] transition-transform'; }
+  if(r&&r.mistake){ btn.textContent='⚠️ MISTAKE MARKED'; btn.disabled=true; btn.className='w-full py-4 rounded-2xl font-black tracking-widest border-2 border-red-500 text-white bg-red-600 opacity-90'; }
+  else { btn.textContent='⚠️ MISTAKE'; btn.disabled=false; btn.className='w-full py-4 rounded-2xl font-black tracking-widest border-2 border-red-500 text-red-400 bg-red-900/20 active:scale-[0.98] transition-transform'; }
 }
 function toggleCheckMistake(){
   if(!CHECK_CURRENT){ focusCheckInput(); return; }
   const scans=loadCheckScans();
   const r=scans.find(x=>x.code===CHECK_CURRENT);
-  if(r){ r.mistake=!r.mistake; saveCheckScans(scans); }
+  if(r&&!r.mistake){ r.mistake=true; saveCheckScans(scans); }
   updateMistakeBtn(); renderCheckScans(); focusCheckInput();
 }
 function renderCheckScans(){
@@ -1995,7 +1995,7 @@ function fallbackCopy(text){
 function clearCheckScans(){
   if(!CHECK_CLEAR_ARM){ CHECK_CLEAR_ARM=true; renderCheckScans(); focusCheckInput();
     setTimeout(()=>{ CHECK_CLEAR_ARM=false; renderCheckScans(); },4000); return; }
-  CHECK_CLEAR_ARM=false; CHECK_CLEARED_AT=Date.now(); saveCheckScans([]); CHECK_CURRENT=null;
+  CHECK_CLEAR_ARM=false; CHECK_CLEARED_AT=Date.now(); saveCheckScans(loadCheckScans().filter(x=>x.mistake)); CHECK_CURRENT=null;
   updateMistakeBtn(); renderCheckScans(); showToast('Scanned list cleared'); focusCheckInput();
 }
 async function openItemCheck(){
@@ -2006,7 +2006,7 @@ async function openItemCheck(){
   if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
   document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
   try{
-    const res=await fetch('itemcheck.json?v=128');
+    const res=await fetch('itemcheck.json?v=129');
     CHECK_ITEMS=await res.json();
     CHECK_BY_CODE={}; CHECK_BY_ID={};
     CHECK_ITEMS.forEach(it=>{
