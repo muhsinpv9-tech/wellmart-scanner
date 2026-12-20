@@ -7,10 +7,15 @@
 body{height:var(--vvh,100dvh)}
 body.kb-open #topControls{display:none}
 body.kb-open #headerBar{padding-top:2px;padding-bottom:2px}
-body.kb-open .item-name{font-size:20px!important;line-height:1.15}
-body.kb-open .excl-btn{padding-top:8px!important;padding-bottom:8px!important}
-body.kb-open #okBtn,body.kb-open #skipBtn{padding-top:10px!important;padding-bottom:10px!important}
-body.kb-open #inputsWrap{overflow-y:auto;max-height:38dvh}
+body.kb-open .item-name{font-size:18px!important;line-height:1.15}
+body.kb-open .excl-btn{padding-top:6px!important;padding-bottom:6px!important}
+body.kb-open #okBtn,body.kb-open #skipBtn{padding-top:8px!important;padding-bottom:8px!important}
+body.kb-open #inputsWrap{overflow-y:auto;max-height:38dvh;flex:none;min-height:50px}
+body.kb-open .big-card{gap:6px;padding:10px}
+body.kb-open .card-spacer{display:none}
+body.kb-open .add-btn{padding-top:4px!important;padding-bottom:4px!important}
+#inputsWrap{flex:none;overflow-y:auto;max-height:42dvh;min-height:50px}
+#inputsWrap input{min-height:46px}
 @keyframes bcshake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}.bc-shake{animation:bcshake .45s;border-color:#ef4444!important}</style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -123,11 +128,11 @@ function badge(a){
 function bigCard(it){
  const code=it[1],a=getAnswer(code);
  const addBtns=ADD_ACTIONS.map(([f,label])=>{const on=a&&a.actions.includes(f);
-  return '<button onclick="toggleAdd(\''+escHtml(code)+'\',\''+f+'\')" class="py-1.5 px-0.5 rounded-xl font-black text-[11px] leading-tight '+(on?'bg-pink-600 text-white':'bg-slate-700 text-pink-200')+'">'+(on?'✓ ':'')+label+'</button>';}).join('');
+  return '<button onclick="toggleAdd(\''+escHtml(code)+'\',\''+f+'\')" class="add-btn py-1.5 px-0.5 rounded-xl font-black text-[11px] leading-tight '+(on?'bg-pink-600 text-white':'bg-slate-700 text-pink-200')+'">'+(on?'✓ ':'')+label+'</button>';}).join('');
  const inputs=a?ADD_ACTIONS.filter(([f])=>a.actions.includes(f)).map(([f,label,ph])=>
   '<div class="flex gap-1.5"><input type="text" inputmode="text" enterkeyhint="done" data-code="'+escHtml(code)+'" data-field="'+f+'" value="'+escHtml(a[f]||'')+'" placeholder="'+ph+'" '+(f==='group'?'list="groupList"':'')+' autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" class="flex-1 min-w-0 bg-slate-700 border-2 border-pink-600 rounded-xl px-3 py-2 outline-none text-base font-bold uppercase" oninput="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)" onchange="setField(\''+escHtml(code)+'\',\''+f+'\',this.value)"><button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="pasteField(\''+escHtml(code)+'\',\''+f+'\')" class="shrink-0 px-3 rounded-xl bg-slate-600 font-black text-sm">📋 PASTE</button></div>').join(''):'';
  const matchCount=SEARCH?ITEMS.filter(x=>matches(x)).length:0;
- return '<div class="flex-1 min-h-0 flex flex-col border-2 border-slate-600 bg-slate-800 rounded-3xl p-3 gap-2">'
+ return '<div class="big-card flex-1 min-h-0 flex flex-col border-2 border-slate-600 bg-slate-800 rounded-3xl p-3 gap-2">'
  +'<div class="flex items-start gap-2 shrink-0"><div class="flex-1 min-w-0"><div class="text-pink-300 font-black text-xs">'+it[0]+' / '+ITEMS.length+(badge(a)?' &nbsp;'+badge(a):'')+'</div>'
  +'<div class="selectable item-name font-black text-2xl leading-tight mt-0.5">'+escHtml(it[2])+'</div>'
  +'<div class="selectable text-sm text-slate-300 font-bold mt-1">'+escHtml(code)+' &nbsp;•&nbsp; '+escHtml(it[3])+'</div>'
@@ -144,7 +149,7 @@ function bigCard(it){
 
  +((a&&a.actions&&a.actions.length)?'<button id="okBtn" onclick="confirmAdd(\''+escHtml(code)+'\')" class="flex-1 py-3.5 rounded-2xl bg-emerald-600 font-black text-xl">✓ OK</button>':'')
  +'<button id="skipBtn" onclick="skipItem(\''+escHtml(code)+'\')" class="px-5 py-3.5 rounded-2xl bg-slate-700 font-black text-slate-300">SKIP →</button></div>'
- +'<div class="flex-1"></div>'
+ +'<div class="card-spacer flex-1"></div>'
  +'</div>';}
 function render(fromSync){
  document.querySelectorAll('.filter-btn').forEach(b=>{b.className='filter-btn flex-1 py-1.5 rounded-full font-black text-xs '+(b.dataset.f===FILTER?'bg-pink-600 text-white':'bg-slate-700');});
@@ -199,7 +204,16 @@ function applyViewport(){
 function ensureVisible(){
  const ok=document.getElementById('okBtn');
  const act=document.activeElement;
- if(act&&act.dataset&&act.dataset.code){try{act.scrollIntoView({block:'nearest'});}catch(e){}}
+ const wrap=document.getElementById('inputsWrap');
+ if(act&&act.dataset&&act.dataset.code&&wrap){
+  // Scroll the focused row fully inside inputsWrap (never half-clipped)
+  const row=act.parentElement;
+  if(row){
+   const top=row.offsetTop-wrap.offsetTop;
+   if(top<wrap.scrollTop)wrap.scrollTop=top;
+   else if(top+row.offsetHeight>wrap.scrollTop+wrap.clientHeight)wrap.scrollTop=top+row.offsetHeight-wrap.clientHeight;
+  }
+ }
  if(ok){try{ok.scrollIntoView({block:'nearest'});}catch(e){}}
 }
 if(window.visualViewport){
