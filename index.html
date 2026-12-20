@@ -27,6 +27,23 @@
     <button onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 MANAGE STATUS ORDER</button>
     <button onclick="openSection('petty')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-amber-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">💵 PETTY CASH</button>
     <button onclick="openSection('admin')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">🛡️ ADMIN</button>
+    <button onclick="openSection('check')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">🔎 ITEM CHECK</button>
+  </div>
+</div>
+
+<!-- ITEM CHECK -->
+<div id="checkScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" onclick="focusCheckInput()">
+  <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">
+    <button onclick="event.stopPropagation();backHome()" class="px-3 h-9 rounded-full bg-sky-900 font-bold text-xs whitespace-nowrap shrink-0">🏠 Home</button>
+    <div class="font-black tracking-wide text-sm whitespace-nowrap">ITEM CHECK</div>
+    <span id="checkCount" class="ml-auto text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0"></span>
+  </div>
+  <div class="flex-1 overflow-y-auto px-4 py-4">
+    <div class="max-w-3xl mx-auto space-y-3">
+      <input id="checkInput" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Scan or type barcode" class="w-full bg-slate-800 border-2 border-sky-500 rounded-2xl px-4 py-4 text-xl font-black tracking-widest outline-none text-center" onkeydown="if(event.key==='Enter'){event.preventDefault();checkLookup();}">
+      <div id="checkLast" class="text-center text-xs text-slate-400 font-bold"></div>
+      <div id="checkResult" class="pb-6"></div>
+    </div>
   </div>
 </div>
 
@@ -482,7 +499,7 @@
   </div>
 </div>
 
-<script src="app.js?v=118"></script>
+<script src="app.js?v=119"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

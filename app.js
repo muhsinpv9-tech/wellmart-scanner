@@ -936,7 +936,7 @@ const STAFF_PASS_HASHES = {
   '0a860283bd5a052289ec9bfe066a793ba6dcfc00f44f4d4a13232685c05c6f27':'Ribu'
 };
 function showScreen(id){
-  ['homeScreen','manageScreen','pettyScreen','adminScreen'].forEach(x=>{
+  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
     if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
@@ -953,6 +953,7 @@ function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; resetOrderFilters();
 function openSection(name){
   if(name === 'items'){ showScreen(null); focusSearch(); }
   else if(name === 'petty'){ showScreen('pettyScreen'); loadCash(); }
+  else if(name === 'check'){ showScreen('checkScreen'); openItemCheck(); }
   else if(name === 'manage' || name === 'admin'){
     CURRENT_ROLE = null; CURRENT_STAFF=''; PASSWORD_TARGET=name;
     openPassword();
@@ -1828,4 +1829,79 @@ async function assignSelected(){
   });
   await batch.commit();
   showToast('✅ '+inCount+' placed, '+noCount+' waiting (1 hour)');
+}
+
+/* ITEM CHECK */
+let CHECK_ITEMS=null, CHECK_BY_CODE=null, CHECK_BY_ID=null, CHECK_TIMER=null;
+function focusCheckInput(){
+  const inp=document.getElementById('checkInput');
+  const scr=document.getElementById('checkScreen');
+  if(inp && scr && !scr.classList.contains('hidden')) inp.focus();
+}
+async function openItemCheck(){
+  focusCheckInput();
+  if(CHECK_TIMER) clearInterval(CHECK_TIMER);
+  CHECK_TIMER=setInterval(()=>{ if(document.activeElement!==document.getElementById('checkInput')) focusCheckInput(); },800);
+  if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
+  document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
+  try{
+    const res=await fetch('itemcheck.json?v=119');
+    CHECK_ITEMS=await res.json();
+    CHECK_BY_CODE={}; CHECK_BY_ID={};
+    CHECK_ITEMS.forEach(it=>{
+      CHECK_BY_CODE[String(it[0]).replace(/^0+/,'')||'0']=it;
+      (CHECK_BY_ID[it[7]]=CHECK_BY_ID[it[7]]||[]).push(it);
+    });
+    document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS';
+    document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Scan a barcode</div>';
+  }catch(e){
+    document.getElementById('checkResult').innerHTML='<div class="text-center text-red-400 font-black py-8">ITEM LIST FAILED TO LOAD</div>';
+  }
+  focusCheckInput();
+}
+function checkLookup(){
+  const inp=document.getElementById('checkInput');
+  const code=(inp.value||'').trim();
+  inp.value='';
+  if(!code){ focusCheckInput(); return; }
+  document.getElementById('checkLast').textContent='Last scanned: '+code;
+  if(!CHECK_ITEMS){
+    document.getElementById('checkResult').innerHTML='<div class="text-center text-amber-400 font-black py-8">LOADING... SCAN AGAIN</div>';
+    focusCheckInput(); return;
+  }
+  const it=CHECK_BY_CODE[code.replace(/^0+/,'')||'0'];
+  const box=document.getElementById('checkResult');
+  if(!it){
+    box.innerHTML='<div class="bg-red-900/40 border-2 border-red-500 rounded-3xl p-6 text-center"><div class="text-red-400 font-black text-2xl tracking-widest">ITEM NOT FOUND</div><div class="text-slate-300 font-bold mt-2">'+escHtml(code)+'</div></div>';
+    focusCheckInput(); return;
+  }
+  const money=v=>(v===null||v===undefined||v==='')?'—':Number(v).toFixed(2);
+  const group=(CHECK_BY_ID[it[7]]||[]).slice().sort((a,b)=>a[5]-b[5]);
+  const badge=it[8]?'<span class="bg-emerald-600 text-white text-[11px] font-black px-3 py-1 rounded-full">MAIN ITEM</span>':'<span class="bg-amber-500 text-slate-900 text-[11px] font-black px-3 py-1 rounded-full">ALTERNATIVE BARCODE</span>';
+  let html='<div class="bg-slate-800 border border-slate-700 rounded-3xl p-5 space-y-3">'
+    +'<div class="flex items-start justify-between gap-2"><div class="font-black text-2xl leading-tight">'+escHtml(it[1])+'</div>'+badge+'</div>'
+    +'<div class="text-slate-400 font-bold text-sm">Barcode: '+escHtml(it[0])+' &nbsp;•&nbsp; '+escHtml(it[9])+'</div>'
+    +'<div class="grid grid-cols-3 gap-1.5 text-center">'
+    +'<div class="bg-slate-900 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">COST</div><div class="font-black text-lg">'+money(it[2])+'</div></div>'
+    +'<div class="bg-slate-900 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">SELLING</div><div class="font-black text-lg">'+money(it[3])+'</div></div>'
+    +'<div class="bg-slate-900 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">SELLING INC TAX</div><div class="font-black text-lg text-emerald-400">'+money(it[4])+'</div></div>'
+    +'</div>'
+    +'<div class="flex gap-1.5 text-center">'
+    +'<div class="flex-1 bg-slate-900 rounded-2xl py-2"><span class="text-[10px] tracking-widest text-slate-400">CF </span><span class="font-black">'+escHtml(it[5])+'</span></div>'
+    +'<div class="flex-1 bg-slate-900 rounded-2xl py-2"><span class="text-[10px] tracking-widest text-slate-400">UNIT </span><span class="font-black">'+escHtml(it[6]||'')+'</span></div>'
+    +'</div>';
+  if(group.length>1){
+    html+='<div class="pt-1"><div class="text-[11px] tracking-widest text-slate-400 font-black mb-1.5">ALL BARCODES FOR THIS ITEM</div><div class="space-y-1.5">'
+      +group.map(g=>{
+        const cur=g[0]===it[0];
+        return '<div class="flex items-center gap-2 rounded-xl px-3 py-2 '+(cur?'bg-emerald-600/30 border border-emerald-500':'bg-slate-900 border border-slate-700')+'">'
+          +'<span class="font-black text-xs shrink-0 '+(g[8]?'text-emerald-400':'text-amber-400')+'">'+(g[8]?'MAIN':'CF '+escHtml(g[5]))+'</span>'
+          +'<span class="font-bold text-sm truncate">'+escHtml(g[1])+'</span>'
+          +'<span class="ml-auto text-xs text-slate-400 font-bold shrink-0">'+escHtml(g[0])+'</span></div>';
+      }).join('')
+      +'</div></div>';
+  }
+  html+='</div>';
+  box.innerHTML=html;
+  focusCheckInput();
 }
