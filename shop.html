@@ -23,12 +23,12 @@ input,textarea{font-size:16px}
    <div class="font-black text-yellow-300 text-sm">🚚 FREE HOME DELIVERY</div>
    <div class="text-[11px] text-sky-100">📍 Opposite Nibras School, RDK 7 Building, Dubai Investment Park 1</div>
   </div>
-  <a href="tel:+971562393777" class="ml-auto shrink-0 bg-yellow-400 text-slate-900 font-black rounded-full px-3 py-2 text-sm">📞 056 239 3777</a>
+  <a href="tel:0562393777" class="ml-auto shrink-0 bg-yellow-400 text-slate-900 font-black rounded-full px-3 py-2 text-sm">📞 056 239 3777</a>
  </div>
  <nav class="max-w-3xl mx-auto flex" style="background:rgba(0,0,0,.18)">
   <button class="tab-btn active" data-tab="offers" onclick="setTab('offers')">🔥 OFFERS</button>
   <button class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
-  <button class="tab-btn" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
+  <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
  </nav>
 </header>
 <main class="max-w-3xl mx-auto px-3 py-3 pb-24">
@@ -37,6 +37,26 @@ input,textarea{font-size:16px}
   <div class="bg-yellow-400 text-slate-900 font-black text-center rounded-xl py-2 mb-3">❄️ HELLO WINTER OFFERS ❄️</div>
   <div id="offerGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
  </section>
+ <section id="tab-item" class="hidden">
+  <button class="font-black text-sky-800 bg-white rounded-full px-4 py-2 shadow mb-3" onclick="setTab('offers')">← BACK</button>
+  <div class="bg-white rounded-3xl shadow overflow-hidden">
+   <div class="relative bg-white"><img id="itemImg" class="w-full h-80 object-contain p-4" alt="">
+   <span class="absolute top-3 left-3 bg-red-600 text-white text-xs font-black px-3 py-1 rounded-full">OFFER</span></div>
+   <div class="p-4">
+    <div id="itemName" class="font-black text-2xl leading-tight"></div>
+    <div class="mt-3"><span id="itemPrice" class="price-tag text-xl"></span></div>
+    <div class="flex items-center justify-between mt-5">
+     <span class="font-black text-slate-600">Quantity</span>
+     <div class="flex items-center gap-3">
+      <button class="qty-btn" style="width:44px;height:44px;font-size:24px" onclick="itemQtyChange(-1)">−</button>
+      <span id="itemQty" class="font-black text-2xl min-w-[32px] text-center">1</span>
+      <button class="qty-btn" style="width:44px;height:44px;font-size:24px" onclick="itemQtyChange(1)">+</button>
+     </div>
+    </div>
+    <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-4 mt-5" onclick="addFromItem()">🧺 ADD TO CART</button>
+   </div>
+  </div>
+ </section>
  <section id="tab-cart" class="hidden">
   <div id="cartList" class="space-y-2"></div>
   <div id="cartEmpty" class="text-center py-10 text-slate-500 font-bold">🧺 Your cart is empty<br><span class="text-sm">Add items from OFFERS</span></div>
@@ -44,12 +64,17 @@ input,textarea{font-size:16px}
    <div class="flex justify-between font-black text-lg bg-white rounded-xl px-4 py-3 mt-3 shadow"><span>TOTAL</span><span id="cartTotal" class="text-sky-700"></span></div>
    <div class="bg-white rounded-xl p-4 mt-3 shadow space-y-2">
     <div class="font-black text-sky-800">Delivery Details</div>
-    <input id="custName" placeholder="Your name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
-    <input id="custPhone" type="tel" placeholder="Phone / WhatsApp number *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
-    <textarea id="custAddr" rows="2" placeholder="Delivery address *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none"></textarea>
+    <input id="custPhone" type="tel" inputmode="tel" placeholder="Mobile number *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
+    <input id="custBuilding" placeholder="Building name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
+    <input id="custFlat" placeholder="Flat number *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
+    <div class="font-black text-sky-800 pt-1">Payment</div>
+    <div class="flex gap-2">
+     <button type="button" id="payCash" class="flex-1 font-black rounded-full py-3 border-2" onclick="setPayment('CASH')">💵 CASH</button>
+     <button type="button" id="payCard" class="flex-1 font-black rounded-full py-3 border-2" onclick="setPayment('CARD')">💳 CARD</button>
+    </div>
     <div id="formErr" class="text-red-600 text-sm font-bold"></div>
     <button id="placeBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5" onclick="placeOrder()">✅ PLACE ORDER</button>
-    <div class="text-center text-xs text-slate-500">Free home delivery • Pay on delivery • <a class="text-sky-700 font-bold" href="tel:+971562393777">056 239 3777</a></div>
+    <div class="text-center text-xs text-slate-500">Free home delivery • Pay on delivery • <a class="text-sky-700 font-bold" href="tel:0562393777">056 239 3777</a></div>
    </div>
   </div>
   <div id="orderDone" class="hidden text-center bg-green-50 border-2 border-green-300 rounded-2xl p-6 mt-4">
@@ -73,7 +98,9 @@ const firebaseConfig = {
   appId: "1:995388994039:web:8c3705dac324fe3ecc3ef2"
 };
 let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(); }catch(e){ console.error(e); }
-let OFFERS=[],TAB='offers';
+let OFFERS=[],TAB='offers',ITEM_IDX=-1,ITEM_QTY=1,PAYMENT='CASH';
+const ADMIN=new URLSearchParams(location.search).get('admin')==='1';
+if(ADMIN)document.getElementById('ordersTab').classList.remove('hidden');
 let CART={}; try{ CART=JSON.parse(localStorage.getItem('wellmart_shop_cart')||'{}'); }catch(e){ CART={}; }
 Object.keys(CART).forEach(k=>{if(!k.startsWith('offer-'))delete CART[k];});
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -83,24 +110,38 @@ function saveCart(){try{localStorage.setItem('wellmart_shop_cart',JSON.stringify
 function cartCount(){return Object.values(CART).reduce((s,i)=>s+i.qty,0);}
 function cartTotal(){return Object.values(CART).reduce((s,i)=>s+i.qty*i.price,0);}
 function updateBadge(){const b=document.getElementById('cartBadge'),n=cartCount();b.textContent=n;b.classList.toggle('hidden',!n);}
-function setTab(t){TAB=t;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
- ['offers','cart','orders'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
+function setTab(t){if(t==='orders'&&!ADMIN)t='offers';TAB=t;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===(t==='item'?'offers':t)));
+ ['offers','item','cart','orders'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
  if(t==='cart')renderCart(); if(t==='orders')loadOrders(); window.scrollTo(0,0);}
 function qtyControl(key){
  const q=CART[key]?CART[key].qty:0;
- if(!q) return '<button class="add-btn" onclick="addItem(\''+key+'\')">+ ADD</button>';
- return '<div class="flex items-center gap-2"><button class="qty-btn" onclick="changeQty(\''+key+'\',-1)">−</button><span class="font-black text-lg min-w-[24px] text-center">'+q+'</span><button class="qty-btn" onclick="changeQty(\''+key+'\',1)">+</button></div>';
+ if(!q) return '<button class="add-btn" onclick="event.stopPropagation();addItem(\''+key+'\')">+ ADD</button>';
+ return '<div class="flex items-center gap-2"><button class="qty-btn" onclick="event.stopPropagation();changeQty(\''+key+'\',-1)">−</button><span class="font-black text-lg min-w-[24px] text-center">'+q+'</span><button class="qty-btn" onclick="event.stopPropagation();changeQty(\''+key+'\',1)">+</button></div>';
 }
 const CATALOG={};
 function addItem(key){const it=CATALOG[key];if(!it)return;
  if(CART[key])CART[key].qty++;else CART[key]={name:it.name,price:it.price,qty:1};
  saveCart();toast('Added: '+it.name);refreshLists();}
 function changeQty(key,d){if(!CART[key])return;CART[key].qty+=d;if(CART[key].qty<=0)delete CART[key];saveCart();refreshLists();}
+function openItem(i){const o=OFFERS[i];if(!o)return;ITEM_IDX=i;ITEM_QTY=1;
+ document.getElementById('itemImg').src=o.img;document.getElementById('itemImg').alt=o.name;
+ document.getElementById('itemName').textContent=o.name;
+ document.getElementById('itemPrice').textContent=money(o.price);
+ document.getElementById('itemQty').textContent=ITEM_QTY;setTab('item');}
+function itemQtyChange(d){ITEM_QTY=Math.max(1,ITEM_QTY+d);document.getElementById('itemQty').textContent=ITEM_QTY;}
+function addFromItem(){const o=OFFERS[ITEM_IDX];if(!o)return;const key='offer-'+ITEM_IDX;
+ CATALOG[key]={name:o.name,price:o.price};
+ if(CART[key])CART[key].qty+=ITEM_QTY;else CART[key]={name:o.name,price:o.price,qty:ITEM_QTY};
+ saveCart();toast('Added to cart: '+o.name);setTab('offers');}
+function setPayment(p){PAYMENT=p;
+ const c=document.getElementById('payCash'),d=document.getElementById('payCard');
+ c.style.background=p==='CASH'?'#0F7AB9':'#fff';c.style.color=p==='CASH'?'#fff':'#0F7AB9';c.style.borderColor='#0F7AB9';
+ d.style.background=p==='CARD'?'#0F7AB9':'#fff';d.style.color=p==='CARD'?'#fff':'#0F7AB9';d.style.borderColor='#0F7AB9';}
 function refreshLists(){renderOffers();if(TAB==='cart')renderCart();}
 function renderOffers(){
  document.getElementById('offerGrid').innerHTML=OFFERS.map((o,i)=>{
   const key='offer-'+i;CATALOG[key]={name:o.name,price:o.price};
-  return '<div class="bg-white rounded-2xl shadow overflow-hidden flex flex-col">'
+  return '<div class="bg-white rounded-2xl shadow overflow-hidden flex flex-col cursor-pointer" onclick="openItem('+i+')">'
   +'<div class="relative bg-white"><img src="'+esc(o.img)+'" alt="'+esc(o.name)+'" loading="lazy" class="w-full h-36 object-contain p-2">'
   +'<span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">OFFER</span></div>'
   +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight flex-1">'+esc(o.name)+'</div>'
@@ -119,23 +160,23 @@ function renderCart(){
  document.getElementById('cartTotal').textContent=money(cartTotal());
 }
 function placeOrder(){
- const name=document.getElementById('custName').value.trim();
  const phone=document.getElementById('custPhone').value.trim();
- const addr=document.getElementById('custAddr').value.trim();
+ const building=document.getElementById('custBuilding').value.trim();
+ const flat=document.getElementById('custFlat').value.trim();
  const err=document.getElementById('formErr');
  if(!Object.keys(CART).length){err.textContent='Cart is empty';return;}
- if(!name||!phone||!addr){err.textContent='Please fill name, phone and address';return;}
+ if(!phone||!building||!flat){err.textContent='Please fill mobile number, building name and flat number';return;}
  if(phone.replace(/\D/g,'').length<7){err.textContent='Please enter a valid phone number';return;}
  err.textContent='';
  const id='ord-'+Date.now();
- const order={id:id,name:name,phone:phone,address:addr,
+ const order={id:id,phone:phone,mobile:phone,building:building,flat:flat,payment:PAYMENT,address:building+', Flat '+flat,
   items:Object.values(CART).map(i=>({name:i.name,price:i.price,qty:i.qty})),
   total:Math.round(cartTotal()*100)/100,status:'NEW',time:Date.now()};
  const btn=document.getElementById('placeBtn');btn.disabled=true;btn.textContent='Sending...';
  const done=()=>{
   CART={};saveCart();renderCart();refreshLists();
   document.getElementById('orderDone').classList.remove('hidden');
-  document.getElementById('orderDoneText').textContent='Thank you '+name+'! Total '+money(order.total)+'. We will call '+phone+' for delivery.';
+  document.getElementById('orderDoneText').textContent='Thank you! Total '+money(order.total)+' ('+PAYMENT+'). We will call '+phone+' for delivery to '+building+', Flat '+flat+'.';
   btn.disabled=false;btn.textContent='✅ PLACE ORDER';window.scrollTo(0,0);
  };
  if(!DB){err.textContent='No connection. Please call 056 239 3777';btn.disabled=false;btn.textContent='✅ PLACE ORDER';return;}
@@ -165,8 +206,8 @@ function renderOrders(){
   +'<div class="flex items-center gap-2"><span class="font-black '+(done?'text-slate-500':'text-green-600')+'">'+(done?'✅ DONE':'🆕 NEW')+'</span>'
   +'<span class="text-xs text-slate-400 font-bold">'+when+'</span>'
   +'<span class="ml-auto price-tag">'+money(o.total)+'</span></div>'
-  +'<div class="font-black mt-1">'+esc(o.name)+' • <a class="text-sky-700" href="tel:'+esc(o.phone)+'">'+esc(o.phone)+'</a></div>'
-  +'<div class="text-sm text-slate-600">📍 '+esc(o.address)+'</div>'
+  +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • <span class="price-tag text-xs">'+esc(o.payment)+'</span>':'')+'</div>'
+  +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
   +'<button class="w-full mt-3 font-black rounded-full py-2.5 '+(done?'bg-slate-200 text-slate-600':'bg-green-600 text-white')+'" onclick="toggleOrder(\''+o.id+'\')">'+(done?'↩️ MARK AS NEW':'✅ MARK DONE')+'</button></div>';
  }).join('');
@@ -180,5 +221,5 @@ fetch('shop-data.json?v=3').then(r=>r.json()).then(d=>{
  OFFERS=d.offers;
  renderOffers();updateBadge();
 }).catch(e=>{console.error(e);document.getElementById('status').textContent='Could not load items. Please refresh.';});
-updateBadge();
+updateBadge();setPayment('CASH');
 </script></body></html>
