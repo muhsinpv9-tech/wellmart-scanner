@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z6';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z7';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -124,7 +124,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z6"></script>
+  <script async src="winter-banner.js?v=20261221z7"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -210,7 +210,7 @@ button:active{transform:scale(.94)}
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div class="font-black text-sky-800 text-lg">📦 ITEMS</div>
-   <div class="text-xs font-bold text-slate-500 mt-0.5">Item master — main and alternate/CF items. Search, set the price, add to app. Picture is optional, can add later.</div>
+   <div class="text-xs font-bold text-slate-500 mt-0.5">Item master — main and alternate/CF items. Search name / barcode / group. 📷 ADD PHOTO saves the picture only — item is not added to the app.</div>
    <div class="relative mt-2">
     <input id="itemsFilter" placeholder="🔍 Search item name / barcode / group..." autocomplete="off" class="w-full border-2 border-sky-100 rounded-full pl-4 pr-12 py-3 outline-none font-bold" oninput="renderItems()">
     <button id="itemsFilterClear" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-black" onclick="clearItemsFilter()">✕</button>
@@ -348,6 +348,19 @@ button:active{transform:scale(.94)}
   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeOfferItem()">Cancel</button>
  </div>
 </div>
+<div id="photoModal" class="hidden fixed inset-0 z-[90] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closePhotoUtility()">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim max-h-[92vh] overflow-y-auto text-center">
+  <div class="font-black text-xl text-sky-800">📷 Add Photo</div>
+  <div id="photoItemName" class="font-black text-slate-700 mt-2"></div>
+  <div id="photoItemMeta" class="text-xs font-bold text-slate-400"></div>
+  <img id="photoPreview" class="w-full max-h-72 object-contain rounded-2xl bg-white border-2 border-sky-100 mt-3" alt="">
+  <div class="text-sm font-bold text-slate-500 mt-2">This saves the picture only.<br>Item will <b>not</b> be added to the app.</div>
+  <div id="photoErr" class="text-red-600 text-sm font-bold mt-1"></div>
+  <button id="photoSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="savePhotoUtility()">✅ SAVE PHOTO</button>
+  <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closePhotoUtility()">Cancel</button>
+ </div>
+</div>
+<input id="photoFile" type="file" accept="image/*" class="hidden" onchange="onPhotoFile(this)">
 <div id="maintenanceOverlay" class="hidden fixed inset-0 z-[80] flex items-center justify-center p-4" style="background:linear-gradient(160deg,#0F7AB9,#0a4d73)" role="alert" aria-live="polite">
  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-7 text-center page-anim">
   <div class="font-black text-sky-800 tracking-wide">WELL MART <span class="text-amber-500">SUPERMARKET</span></div>
@@ -1055,11 +1068,70 @@ function renderManage(){
 }
 /* ---------- ITEMS: item-master main-item selection (admin) ---------- */
 let LIBRARY={},ITEMS_LOADED=false,SHOP_LOADED=false,LEGACY_CLEANED=false;
+let ITEMS_LIMIT=30,ITEMS_FILTER_SEEN=null,PHOTO_TARGET=null,PHOTO_PIC='';
 function resolveLibImg(lib){return (lib&&lib.img)||'';}
 function saveLibrary(msg){
  if(!DB){toast('No connection');return;}
  DB.collection('pettycash').doc('shop-items').set({version:2,items:LIBRARY,updated:Date.now()})
   .then(()=>{if(msg)toast(msg);}).catch(e=>{console.error(e);toast('Could not save items online');});
+}
+
+function saveLibraryItem(m,pic,appName){
+ /* Transaction merge: never overwrite other items' pictures with a stale copy. */
+ const entry={id:m.id,name:appName||m.appName||m.name,appName:appName||m.appName||m.name,masterName:m.name,barcode:m.barcode,img:pic,t:Date.now()};
+ LIBRARY[m.id]=entry;
+ if(!DB)return Promise.reject(new Error('No connection'));
+ const ref=DB.collection('pettycash').doc('shop-items');
+ return DB.runTransaction(tx=>tx.get(ref).then(doc=>{
+  const d=(doc.exists&&doc.data())||{};
+  const items=(d.version===2&&d.items)?Object.assign({},d.items):{};
+  items[m.id]=entry;
+  tx.set(ref,{version:2,items:items,updated:Date.now()});
+ })).then(()=>{LIBRARY[m.id]=entry;});
+}
+function showMoreItems(){ITEMS_LIMIT+=100;renderItems(true);}
+function showAllItems(){ITEMS_LIMIT=100000;renderItems(true);}
+function openPhotoUtility(barcode){
+ const m=MASTER_BY_KEY['master-'+barcode];
+ if(!m){toast('Item not found');return;}
+ PHOTO_TARGET=m;PHOTO_PIC='';
+ const inp=document.getElementById('photoFile');inp.value='';inp.click();
+}
+function onPhotoFile(input){
+ const f=input.files&&input.files[0];if(!f||!PHOTO_TARGET)return;
+ compressImageFile(f,out=>{
+  PHOTO_PIC=out;
+  document.getElementById('photoItemName').textContent=(PHOTO_TARGET.appName&&PHOTO_TARGET.appName!==PHOTO_TARGET.name)?(PHOTO_TARGET.appName+' ('+PHOTO_TARGET.name+')'):PHOTO_TARGET.name;
+  document.getElementById('photoItemMeta').textContent=PHOTO_TARGET.barcode+(PHOTO_TARGET.group?' • '+displayGroup(PHOTO_TARGET.group):'');
+  document.getElementById('photoPreview').src=out;
+  document.getElementById('photoErr').textContent='';
+  const btn=document.getElementById('photoSaveBtn');btn.disabled=false;btn.textContent='✅ SAVE PHOTO';
+  document.getElementById('photoModal').classList.remove('hidden');
+ });
+}
+function closePhotoUtility(){
+ PHOTO_TARGET=null;PHOTO_PIC='';
+ document.getElementById('photoModal').classList.add('hidden');
+}
+function savePhotoUtility(){
+ const m=PHOTO_TARGET,pic=PHOTO_PIC;
+ if(!m||!pic)return;
+ const btn=document.getElementById('photoSaveBtn');
+ btn.disabled=true;btn.textContent='⏳ SAVING PHOTO...';
+ saveLibraryItem(m,pic).then(()=>{
+  const existing=offerForMaster(m);
+  if(existing){
+   const added=(SHOP.added||[]).find(o=>o.id===existing.id);
+   if(added){added.img=pic;saveShop();}
+  }
+  closePhotoUtility();
+  toast('✅ Photo saved — '+(m.appName||m.name));
+  renderItems(true);
+ }).catch(e=>{
+  console.error(e);
+  btn.disabled=false;btn.textContent='✅ SAVE PHOTO';
+  document.getElementById('photoErr').textContent='Photo could not be saved online. Check connection and tap SAVE PHOTO again.';
+ });
 }
 function startItemsSync(){
  if(!DB)return;
@@ -1118,7 +1190,12 @@ function onOfferItemPic(input){
   MODAL_PIC=out;
   const prev=document.getElementById('offerItemImgPreview');
   prev.src=out;prev.classList.remove('hidden');
-  document.getElementById('offerItemImgLabel').textContent='✅ Picture ready — tap to change';
+  document.getElementById('offerItemImgLabel').textContent='⏳ Saving picture...';
+  /* Save the picture to the library straight away, so it is never lost
+     if the item itself is not added (e.g. no price yet / Cancel). */
+  if(SELECTED_MASTER)saveLibraryItem(SELECTED_MASTER,out,document.getElementById('offerItemAppName').value.trim().toUpperCase()||undefined)
+   .then(()=>{document.getElementById('offerItemImgLabel').textContent='✅ Picture saved — tap to change';renderItems(true);})
+   .catch(e=>{console.error(e);document.getElementById('offerItemImgLabel').textContent='⚠️ Picture not saved online — tap to try again';});
  });
 }
 function saveOfferItem(){
@@ -1146,8 +1223,7 @@ function saveOfferItem(){
  }
  const pic=MODAL_PIC;
  if(pic){
-  LIBRARY[m.id]={id:m.id,name:appName,appName:appName,masterName:name,barcode:m.barcode,img:pic,t:Date.now()};
-  saveLibrary();
+  saveLibraryItem(m,pic,appName).catch(e=>console.error(e));
  }
  const existing=offerForMaster(m);
  if(existing){
@@ -1186,6 +1262,7 @@ function renderItems(force){
   }
   return;
  }
+ if(filter!==ITEMS_FILTER_SEEN){ITEMS_FILTER_SEEN=filter;ITEMS_LIMIT=30;}
  const mains=MASTER;
  if(!filter){
   countEl.textContent=MASTER.length.toLocaleString()+' items (main + alternate/CF) — search name / barcode / group to select';
@@ -1218,7 +1295,7 @@ function renderItems(force){
   for(let i=0;i<Math.max(ra.length,rb.length);i++){const d=(ra[i]||0)-(rb[i]||0);if(d)return d;}
   return a.name.localeCompare(b.name);
  });
- const list=matched.slice(0,30);
+ const list=matched.slice(0,ITEMS_LIMIT);
  countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length.toLocaleString()+' matching item'+(matched.length===1?'':'s')):'No matching item';
  listEl.innerHTML=list.map(m=>{
   const inOffer=offerForMaster(m);
@@ -1231,9 +1308,11 @@ function renderItems(force){
   +'<div class="text-[11px] font-bold text-slate-400">'+esc(m.barcode)+(m.group?' • '+esc(displayGroup(m.group)):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
   +(m.price>0?'<div class="text-xs font-black text-sky-800 mt-0.5">'+money(m.price)+'</div>':'')
   +'</div>'
-  +'<button class="add-btn shrink-0" style="padding:8px 14px" onclick="event.stopPropagation();openOfferItem(\''+esc(m.barcode)+'\')">'+(inOffer?'✏️ EDIT':'➕ SELECT')+'</button>'
+  +'<div class="flex flex-col gap-1.5 shrink-0"><button class="add-btn" style="padding:8px 14px" onclick="event.stopPropagation();openOfferItem(\''+esc(m.barcode)+'\')">'+(inOffer?'✏️ EDIT':'➕ SELECT')+'</button>'
+  +'<button class="shrink-0 bg-green-600 text-white font-black text-xs rounded-full" style="padding:8px 14px" onclick="event.stopPropagation();openPhotoUtility(\''+esc(m.barcode)+'\')">'+(img?'📷 CHANGE PHOTO':'📷 ADD PHOTO')+'</button></div>'
   +'</div>';
- }).join('');
+ }).join('')
+ +(matched.length>list.length?'<div class="flex gap-2 pt-1"><button class="flex-1 bg-sky-700 text-white font-black rounded-full py-3" onclick="showMoreItems()">⬇ SHOW MORE ('+Math.min(100,matched.length-list.length)+' more)</button><button class="flex-1 bg-green-600 text-white font-black rounded-full py-3" onclick="showAllItems()">SHOW ALL '+matched.length.toLocaleString()+'</button></div>':'');
 }
 function startShopSync(){
  if(!DB)return;
