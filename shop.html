@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z13';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z14';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -126,7 +126,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z13"></script>
+  <script async src="winter-banner.js?v=20261221z14"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -1134,19 +1134,24 @@ function removeFromApp(existing){
 function toggleInApp(barcode){
  const m=MASTER_BY_KEY['master-'+barcode];if(!m)return;
  const existing=offerForMaster(m);
+ if(existing&&SHOP.pausedItems&&SHOP.pausedItems[existing.id]){
+  delete SHOP.pausedItems[existing.id];
+  saveShop('🟢 LIVE: ENABLE — '+(m.appName||m.name));
+  renderItems(true);return;
+ }
  if(existing){
   removeFromApp(existing);
-  saveShop('🚫 OUT OF APP — '+(m.appName||m.name));
+  saveShop('⚪ LIVE: DISABLE — '+(m.appName||m.name));
   renderItems(true);return;
  }
  const lib=LIBRARY[m.id]||{};
  const selling=(lib.sellingPrice>0)?lib.sellingPrice:m.price;
- if(!(selling>0)){openOfferItem(barcode);document.getElementById('offerItemErr').textContent='Enter selling price to put this item IN APP';return;}
+ if(!(selling>0)){openOfferItem(barcode);document.getElementById('offerItemErr').textContent='Enter selling price to make this item LIVE: ENABLE';return;}
  const offer=(lib.offerPrice>0&&lib.offerPrice<selling)?lib.offerPrice:0;
  const appName=lib.appName||m.appName||m.name;
  const item={id:'added-'+Date.now(),masterId:m.id,libraryId:m.id,name:appName,appName:appName,masterName:m.name,barcode:m.barcode,group:m.group,category:itemCategory({name:m.name,group:m.group}),unit:m.unit,price:offer||selling,sellingPrice:selling,offerPrice:offer,tag:offer?'OFFER':'',img:'',t:Date.now(),endsAt:0};
  SHOP.added=(SHOP.added||[]).concat([item]);
- saveShop('✅ IN APP — '+appName);
+ saveShop('🟢 LIVE: ENABLE — '+appName);
  renderItems(true);
 }
 function deactivateItem(barcode){
@@ -1468,6 +1473,7 @@ function renderItems(force){
  countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length.toLocaleString()+' matching item'+(matched.length===1?'':'s')):'No matching item';
  listEl.innerHTML=list.map(m=>{
   const inOffer=offerForMaster(m);
+  const livePaused=!!(inOffer&&SHOP.pausedItems&&SHOP.pausedItems[inOffer.id]);
   const lib=LIBRARY[m.id]||{};
   const dispApp=lib.appName||m.appName;
   const dispPrice=(inOffer&&inOffer.sellingPrice>0)?inOffer.sellingPrice:((lib.sellingPrice>0)?lib.sellingPrice:m.price);
@@ -1479,15 +1485,17 @@ function renderItems(force){
   +'<div class="flex items-center gap-2.5">'
   +(img?'<img src="'+esc(img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">📦</div>')
   +'<div class="flex-1 min-w-0"><div class="font-bold text-[15px] leading-tight break-words">'+esc(m.name)
-  +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle whitespace-nowrap">IN APP</span>':'')+(m.isMain?'':' <span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">CF</span>')+'</div>'
+  +(inOffer?' <span class="'+(livePaused?'bg-amber-500':'bg-green-600')+' text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle whitespace-nowrap">'+(livePaused?'⏸️ LIVE: PAUSE':'🟢 LIVE: ENABLE')+'</span>':'')+(m.isMain?'':' <span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">CF</span>')+'</div>'
   +'<div class="flex items-center gap-1.5 mt-1" onclick="event.stopPropagation()"><span class="text-[11px] font-black text-green-700 shrink-0">App Name:</span><input data-appname-for="'+esc(m.barcode)+'" value="'+esc(dispApp||m.name)+'" placeholder="App Name *" autocomplete="off" aria-label="App Name" class="appname-input flex-1 min-w-0 border-2 border-green-200 bg-white rounded-full px-3 py-1.5 outline-none font-black uppercase text-[12px]" oninput="this.nextElementSibling.disabled=false;this.nextElementSibling.classList.remove(\'opacity-40\')" onkeydown="if(event.key===\'Enter\')saveAppName(\''+esc(m.barcode)+'\')"><button class="bg-green-600 text-white font-black text-[11px] rounded-full px-3 py-2 shrink-0 opacity-40" disabled onclick="event.stopPropagation();saveAppName(\''+esc(m.barcode)+'\')">💾 SAVE</button></div>'
   +'<div class="text-[11px] font-bold text-slate-400 break-words">'+esc(m.barcode)+(m.group?' • '+esc(displayGroup(m.group)):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
   +(dispPrice>0?'<div class="text-xs font-black text-sky-800 mt-0.5">Selling price: '+money(dispPrice)+(dispOffer>0?' <span class="text-red-600">• Offer: '+money(dispOffer)+'</span>':'')+'</div>':'<div class="text-xs font-black text-slate-400 mt-0.5">Selling price: not set</div>')
   +'</div></div>'
   +'<div class="grid grid-cols-4 gap-1.5 mt-2">'
-  +(inOffer
-   ?'<button class="'+btnCls+' bg-green-600 text-white" style="'+btnStyle+'" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">✅ IN APP</button>'
-   :'<button class="'+btnCls+' bg-white text-slate-500 border-2 border-slate-300" style="'+btnStyle+'" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">OUT OF APP</button>')
+  +(livePaused
+   ?'<button class="'+btnCls+' bg-amber-500 text-white" style="'+btnStyle+'" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">⏸️ LIVE: PAUSE</button>'
+   :(inOffer
+   ?'<button class="'+btnCls+' bg-green-600 text-white" style="'+btnStyle+'" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">🟢 LIVE: ENABLE</button>'
+   :'<button class="'+btnCls+' bg-white text-slate-500 border-2 border-slate-300" style="'+btnStyle+'" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">⚪ LIVE: DISABLE</button>'))
   +'<button class="'+btnCls+' bg-[#0F7AB9] text-white" style="'+btnStyle+'" onclick="event.stopPropagation();openOfferItem(\''+esc(m.barcode)+'\')">'+(inOffer?'✏️ EDIT':'➕ SELECT')+'</button>'
   +'<button '+(ITEM_MODAL_OPEN?'disabled ':'')+'class="add-photo-btn '+btnCls+' '+(ITEM_MODAL_OPEN?'bg-slate-300 text-slate-500':'bg-green-600 text-white')+'" style="'+btnStyle+(ITEM_MODAL_OPEN?';opacity:.35;filter:grayscale(1);pointer-events:none':'')+'" onclick="event.stopPropagation();openPhotoUtility(\''+esc(m.barcode)+'\')">'+((img||lib.hasImg)?'📷 CHANGE PHOTO':'📷 ADD PHOTO')+'</button>'
   +'<button class="'+btnCls+' bg-white text-red-600 border-2 border-red-200" style="'+btnStyle+'" onclick="event.stopPropagation();deactivateItem(\''+esc(m.barcode)+'\')">🚫 DEACTIVATE</button></div>'
