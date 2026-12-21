@@ -5,7 +5,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221j';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221k';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -75,7 +75,6 @@ button:active{transform:scale(.94)}
  <nav id="mainNav" class="max-w-3xl mx-auto flex" style="background:rgba(0,0,0,.18)">
   <button class="tab-btn active" data-tab="offers" onclick="setTab('offers')">🔥 OFFERS</button>
   <button id="cartTab" class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
-  <button id="itemsTab" class="tab-btn hidden" data-tab="items" onclick="setTab('items')">📦 ITEMS</button>
   <button id="manageTab" class="tab-btn hidden" data-tab="manage" onclick="setTab('manage')">🛠️ MANAGE</button>
   <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
   <button id="deliveredTab" class="tab-btn hidden" data-tab="delivered" onclick="setTab('delivered')" style="font-size:9px">✅ DELIVERED ORDERS <span id="deliveredBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
@@ -156,31 +155,34 @@ button:active{transform:scale(.94)}
    <div id="orderDoneText" class="text-sm text-slate-600 mt-1"></div>
   </div>
  </section>
- <section id="tab-items" class="hidden">
-  <div class="bg-white rounded-2xl shadow p-4 mb-3">
-   <div class="font-black text-sky-800 text-lg">📦 Add Item to Library</div>
-   <div class="text-xs font-bold text-slate-500 mt-0.5">Items added here stay in ITEMS always — even if removed or cleared from offers.</div>
-   <input id="libName" placeholder="Item name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2 uppercase">
-   <input id="libBarcode" placeholder="Barcode" inputmode="numeric" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2">
-   <label class="flex items-center gap-3 border-2 border-dashed border-sky-200 rounded-xl px-3 py-3 mt-2 cursor-pointer">
-    <img id="libImgPreview" class="hidden w-14 h-14 object-contain rounded-lg" alt="">
-    <span id="libImgLabel" class="font-black text-sky-800">📷 Add picture</span>
-    <input id="libImg" type="file" accept="image/*" class="hidden" onchange="onLibImg(this)">
-   </label>
-   <div id="libErr" class="text-red-600 text-sm font-bold mt-1"></div>
-   <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-2" onclick="addLibraryItem()">➕ ADD TO ITEMS</button>
-  </div>
-  <div class="flex items-center gap-2 mb-2">
-   <div class="font-black text-sky-800">📦 Items Library</div>
-   <span id="itemsCount" class="text-slate-500 text-sm font-bold"></span>
-   <input id="itemsFilter" placeholder="Search name / barcode..." class="ml-auto w-44 border-2 border-sky-100 rounded-full px-3 py-1.5 outline-none bg-white" oninput="renderItems()">
-  </div>
-  <div id="itemsList" class="space-y-2"></div>
- </section>
  <section id="tab-manage" class="hidden">
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div id="promoState" class="font-black text-lg"></div>
    <button id="pauseBtn" class="w-full text-white font-black text-lg rounded-full py-3.5 mt-3" style="background:#dc2626" onclick="togglePause()">⏸️ PAUSE PROMOTION</button>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-4 mb-3">
+   <div class="font-black text-sky-800 text-lg">📦 ITEMS</div>
+   <div class="flex items-center gap-2 mt-2">
+    <div class="relative flex-1">
+     <input id="itemsFilter" placeholder="Search item name / barcode..." class="w-full border-2 border-sky-100 rounded-full pl-4 pr-12 py-3 outline-none" oninput="renderItems()">
+     <button type="button" aria-label="Add item" title="Add item" class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-green-600 text-white font-black text-2xl leading-none" onclick="toggleAddItem()">+</button>
+    </div>
+   </div>
+   <div id="itemsCount" class="text-slate-500 text-xs font-bold mt-1.5"></div>
+   <div id="addItemForm" class="hidden border-t-2 border-sky-50 mt-3 pt-3">
+    <div class="font-black text-sky-800">➕ Add Item</div>
+    <div class="text-xs font-bold text-slate-500 mt-0.5">Items added here stay in ITEMS always — even if removed or cleared from offers.</div>
+    <input id="libName" placeholder="Item name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2 uppercase">
+    <input id="libBarcode" placeholder="Barcode" inputmode="numeric" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2">
+    <label class="flex items-center gap-3 border-2 border-dashed border-sky-200 rounded-xl px-3 py-3 mt-2 cursor-pointer">
+     <img id="libImgPreview" class="hidden w-14 h-14 object-contain rounded-lg" alt="">
+     <span id="libImgLabel" class="font-black text-sky-800">📷 Add picture</span>
+     <input id="libImg" type="file" accept="image/*" class="hidden" onchange="onLibImg(this)">
+    </label>
+    <div id="libErr" class="text-red-600 text-sm font-bold mt-1"></div>
+    <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-2" onclick="addLibraryItem()">➕ ADD TO ITEMS</button>
+   </div>
+   <div id="itemsList" class="space-y-2 mt-2"></div>
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div class="font-black text-sky-800 text-lg">➕ Add New Offer Item</div>
@@ -297,7 +299,6 @@ if(ADMIN){
  document.getElementById('ordersTab').classList.remove('hidden');
  document.getElementById('deliveredTab').classList.remove('hidden');
  document.getElementById('manageTab').classList.remove('hidden');
- document.getElementById('itemsTab').classList.remove('hidden');
  document.getElementById('cartTab').classList.add('hidden');
 }
 let CUSTOMER=null; try{ CUSTOMER=JSON.parse(localStorage.getItem('wellmart_customer')||'null'); }catch(e){ CUSTOMER=null; }
@@ -399,17 +400,17 @@ function setTab(t){
  if(t==='orders'&&!ADMIN)t='offers';
  if(t==='delivered'&&!ADMIN)t='offers';
  if(t==='manage'&&!ADMIN)t='offers';
- if(t==='items'&&!ADMIN)t='offers';
+ if(t==='items')t='manage';
  if(t==='cart'&&ADMIN)t='offers';
  TAB=t;
  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===(t==='item'?'offers':t)));
- ['login','offers','item','cart','orders','manage','items','history','delivered'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
+ ['login','offers','item','cart','orders','manage','history','delivered'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
  /* Customer item page: no Wellmart heading/header at all */
  document.getElementById('appHeader').classList.toggle('hidden',t==='item');
  const sec=document.getElementById('tab-'+t);
  sec.classList.remove('page-anim','page-slide');void sec.offsetWidth;
  sec.classList.add(t==='item'?'page-slide':'page-anim');
- if(t==='cart')renderCart(); if(t==='orders')loadOrders(); if(t==='manage')renderManage(); if(t==='items')renderItems();
+ if(t==='cart')renderCart(); if(t==='orders')loadOrders(); if(t==='manage'){renderManage();renderItems();}
  if(t==='history'){if(ADMIN)loadOrders();renderHistory();}
  if(t==='delivered'){loadOrders();renderDelivered();}
  updateFloatOrder();
@@ -480,7 +481,7 @@ function applyShop(){
  renderOffers();updateFloatOrder();
  if(TAB==='cart')renderCart();
  if(TAB==='manage')renderManage();
- if(TAB==='items')renderItems();
+ if(TAB==='manage')renderItems();
  if(TAB==='item'&&ITEM_ID&&!findOffer(ITEM_ID))setTab('offers');
 }
 function renderOffers(){
@@ -829,8 +830,13 @@ function startItemsSync(){
   ITEMS_LOADED=true;
   maybeSeedLibrary();
   applyShop(); /* offer images may resolve from library */
-  if(TAB==='items')renderItems();
+  if(TAB==='manage')renderItems();
  },e=>console.error(e));
+}
+function toggleAddItem(){
+ const f=document.getElementById('addItemForm');if(!f)return;
+ f.classList.toggle('hidden');
+ if(!f.classList.contains('hidden'))setTimeout(()=>document.getElementById('libName').focus(),60);
 }
 function addLibraryItem(){
  const name=document.getElementById('libName').value.trim().toUpperCase();
@@ -848,6 +854,8 @@ function addLibraryItem(){
  document.getElementById('libImgPreview').classList.add('hidden');
  document.getElementById('libImgLabel').textContent='📷 Add picture';
  saveLibrary('Item saved in ITEMS');
+ document.getElementById('addItemForm').classList.add('hidden');
+ document.getElementById('itemsFilter').value=name;
  renderItems();
 }
 function saveLibraryBarcode(id,value){
@@ -900,28 +908,39 @@ function addLibraryToOffers(id){
 }
 function renderItems(){
  if(!ADMIN)return;
+ const listEl=document.getElementById('itemsList');if(!listEl)return;
  const ae=document.activeElement;
  if(ae&&ae.closest&&ae.closest('#itemsList'))return; /* don't wipe typing on sync echo */
  const filter=(document.getElementById('itemsFilter').value||'').trim().toUpperCase();
- const all=Object.values(LIBRARY).sort((a,b)=>a.name.localeCompare(b.name));
- const list=all.filter(i=>!filter||i.name.toUpperCase().indexOf(filter)>=0||(i.barcode&&i.barcode.indexOf(filter)>=0));
- document.getElementById('itemsCount').textContent=list.length+' / '+all.length+' items';
- document.getElementById('itemsList').innerHTML=list.length?list.map(lib=>{
+ const all=Object.values(LIBRARY);
+ const countEl=document.getElementById('itemsCount');
+ if(!filter){
+  countEl.textContent=all.length+' items saved — search to find one, or tap + to add';
+  listEl.innerHTML='';
+  return;
+ }
+ const words=filter.split(/\s+/);
+ const matched=all.filter(i=>{
+  const hay=(i.name+' '+(i.barcode||'')).toUpperCase();
+  return words.every(w=>hay.indexOf(w)>=0);
+ }).sort((a,b)=>a.name.localeCompare(b.name));
+ const list=matched.slice(0,30);
+ countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length+' matching item'+(matched.length===1?'':'s')):'No matching item — tap + to add it';
+ listEl.innerHTML=list.map(lib=>{
   const img=resolveLibImg(lib);
   const inOffer=offerForLibrary(lib);
   const priceVal=inOffer?Number(inOffer.price).toFixed(2):(lib.lastPrice?Number(lib.lastPrice).toFixed(2):'');
-  return '<div class="bg-white rounded-xl shadow px-3 py-2.5 flex items-center gap-2">'
+  return '<div class="bg-sky-50 border-2 border-sky-100 rounded-xl px-3 py-2.5 flex items-center gap-2">'
   +(img?'<img src="'+esc(img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">📦</div>')
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(lib.name)
   +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">IN OFFERS</span>':'')+'</div>'
   +'<div class="flex items-center gap-1.5 mt-1"><span class="text-[11px] font-black text-slate-500">BARCODE</span>'
-  +'<input value="'+esc(lib.barcode||'')+'" placeholder="Add barcode" inputmode="numeric" onchange="saveLibraryBarcode(\''+lib.id+'\',this.value)" class="w-36 border-2 border-sky-100 rounded-lg px-2 py-1 text-sm font-bold outline-none"></div>'
+  +'<input value="'+esc(lib.barcode||'')+'" placeholder="Add barcode" inputmode="numeric" onchange="saveLibraryBarcode(\''+lib.id+'\',this.value)" class="w-36 border-2 border-sky-100 rounded-lg px-2 py-1 text-sm font-bold outline-none bg-white"></div>'
   +'<div class="flex items-center gap-1.5 mt-1.5"><span class="text-xs font-black text-slate-500">AED</span>'
-  +'<input id="lib-price-'+lib.id+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+priceVal+'" placeholder="Price" class="w-24 border-2 border-sky-100 rounded-lg px-2 py-1 font-black outline-none">'
+  +'<input id="lib-price-'+lib.id+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+priceVal+'" placeholder="Price" class="w-24 border-2 border-sky-100 rounded-lg px-2 py-1 font-black outline-none bg-white">'
   +'<button class="add-btn" style="padding:6px 12px" onclick="addLibraryToOffers(\''+lib.id+'\')">'+(inOffer?'UPDATE PRICE':'➕ ADD TO OFFERS')+'</button></div>'
   +'</div></div>';
- }).join('')
- :'<div class="text-center py-8 text-slate-500 font-bold">No items in library yet</div>';
+ }).join('');
 }
 function startShopSync(){
  if(!DB)return;
