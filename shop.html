@@ -5,7 +5,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221i';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221j';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -195,12 +195,7 @@ button:active{transform:scale(.94)}
    <div id="manageErr" class="text-red-600 text-sm font-bold mt-1"></div>
    <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-2" onclick="addOfferItem()">➕ ADD ITEM</button>
   </div>
-  <div class="flex items-center gap-2 mb-2">
-   <div class="font-black text-sky-800">Offer Items</div>
-   <span id="manageCount" class="text-slate-500 text-sm font-bold"></span>
-   <input id="manageFilter" placeholder="Search..." class="ml-auto w-36 border-2 border-sky-100 rounded-full px-3 py-1.5 outline-none bg-white" oninput="renderManage()">
-  </div>
-  <div id="manageList" class="space-y-2"></div>
+  <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3 text-sm font-bold text-sky-800">✏️ Price, tag, pause and remove are edited on the OFFERS page cards.</div>
   <div class="bg-white rounded-2xl shadow p-4 mt-4">
    <button id="clearAllBtn" class="w-full bg-red-600 text-white font-black rounded-full py-3.5" onclick="clearAllOffers()">🗑️ CLEAR ALL OFFERS</button>
    <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="restoreOffers()">↩️ RESTORE DEFAULT OFFERS</button>
@@ -787,8 +782,6 @@ function addOfferItem(){
 }
 function renderManage(){
  if(!ADMIN)return;
- const ae=document.activeElement;
- if(ae&&ae.closest&&ae.closest('#manageList'))return; /* don't wipe price typing on sync echo */
  const st=document.getElementById('promoState');
  st.innerHTML=SHOP.paused
   ?'<span class="text-red-600">⏸️ PROMOTION PAUSED</span><div class="text-xs text-slate-500 font-bold mt-1">Customers see paused message and cannot order.</div>'
@@ -796,21 +789,6 @@ function renderManage(){
  const pb=document.getElementById('pauseBtn');
  pb.textContent=SHOP.paused?'▶️ RESUME PROMOTION':'⏸️ PAUSE PROMOTION';
  pb.style.background=SHOP.paused?'#16a34a':'#dc2626';
- const filter=(document.getElementById('manageFilter').value||'').trim().toUpperCase();
- const list=OFFERS.filter(o=>!filter||o.name.toUpperCase().indexOf(filter)>=0);
- document.getElementById('manageCount').textContent=list.length+' / '+OFFERS.length+' items';
- document.getElementById('manageList').innerHTML=list.length?list.map(o=>
-  '<div class="bg-white rounded-xl shadow px-3 py-2.5 flex items-center gap-2">'
-  +(o.img?'<img src="'+esc(o.img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">🛒</div>')
-  +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(o.name)+'</div>'
-  +'<div class="flex items-center gap-1.5 mt-1.5"><span class="text-xs font-black text-slate-500">AED</span>'
-  +'<input id="price-'+o.id+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+Number(o.price).toFixed(2)+'" class="w-24 border-2 border-sky-100 rounded-lg px-2 py-1 font-black outline-none">'
-  +'<button class="add-btn" style="padding:6px 12px" onclick="savePrice(\''+o.id+'\')">SAVE</button></div>'
-  +(o.paused?'<div class="text-[11px] font-black text-slate-500 mt-1">⏸️ PAUSED — hidden from customers</div>':'')+'</div>'
-  +'<div class="shrink-0 flex flex-col gap-1.5"><button class="font-black rounded-full px-3 py-2 text-sm '+(o.paused?'bg-green-600 text-white':'bg-amber-100 text-amber-800')+'" onclick="toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶️ RESUME':'⏸️ PAUSE')+'</button>'
-  +'<button class="font-black text-red-600 bg-red-50 rounded-full px-3 py-2 text-sm" onclick="removeOffer(\''+o.id+'\')">REMOVE</button></div>'
-  +'</div>').join('')
- :'<div class="text-center py-8 text-slate-500 font-bold">No offer items</div>';
 }
 /* ---------- ITEMS library (admin, permanent) ---------- */
 let LIBRARY={},ITEMS_LOADED=false,BASE_LOADED=false,SHOP_LOADED=false;
