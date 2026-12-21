@@ -470,7 +470,7 @@ function placeOrder(){
    .filter(o=>((o.mobileKey&&o.mobileKey===key)||mobileKey(o.mobile||o.phone)===key))
    .sort((a,b)=>b.time-a.time);
   MY_ORDERS=mine;
-  const prev=mine.find(o=>{const st=effectiveStatus(o);return st!=='SHIPPED'&&st!=='DONE'&&st!=='MERGED';});
+  const prev=mine.find(o=>{const st=effectiveStatus(o);return st!=='SHIPPED'&&st!=='DONE'&&st!=='MERGED'&&st!=='NOT_DELIVERED';});
   btn.disabled=false;btn.textContent='✅ PLACE ORDER';
   if(prev&&prev.mergeRequest&&prev.mergeRequest.status==='pending'){
    err.textContent='Your add-items request is waiting for shop confirmation. Please wait.';
@@ -663,7 +663,7 @@ function startShopSync(){
 }
 /* ---------- Orders / tracking ---------- */
 const ORDER_STEPS=['PLACED','WAITING','ACCEPTED','PROCESSING','SHIPPED','DELIVERED'];
-const STEP_LABEL={NEW:'⏳ Waiting for confirmation',ACCEPTED:'👍 Accepted',PROCESSING:'📦 Processing',SHIPPED:'🚚 Shipped / Out for delivery',DONE:'✅ Delivered'};
+const STEP_LABEL={NEW:'⏳ Waiting for confirmation',ACCEPTED:'👍 Accepted',PROCESSING:'📦 Processing',SHIPPED:'🚚 Shipped / Out for delivery',DONE:'✅ Delivered',NOT_DELIVERED:'⚠️ NOT DELIVERED — customer says not received'};
 const STEP_TEXT={PLACED:'🧾 Order placed',WAITING:'⏳ Waiting for confirmation',ACCEPTED:'👍 Accepted',PROCESSING:'📦 Processing',SHIPPED:'🚚 Shipped',DELIVERED:'✅ Delivered'};
 let TRACK_TIMER=null,TRACK_UNSUB=null,MY_ORDERS=[];const LAST_STATUS={};
 function effectiveStatus(o){
@@ -694,7 +694,8 @@ function renderTrackOrders(allList){
  card.innerHTML='<div class="font-black text-sky-800 mb-2">📦 My Order</div>'
  +list.map(o=>{
   const st=effectiveStatus(o);
-  const idx=st==='NEW'?1:st==='ACCEPTED'?2:st==='PROCESSING'?3:st==='SHIPPED'?4:5;
+  const idx=st==='NEW'?1:st==='ACCEPTED'?2:st==='PROCESSING'?3:(st==='SHIPPED'||st==='NOT_DELIVERED')?4:5;
+  const statusText=st==='NOT_DELIVERED'?'⚠️ Not delivered':STEP_TEXT[ORDER_STEPS[idx]];
   const pct=[6,14,34,54,78,94][idx];
   const d=new Date(o.time);
   const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
@@ -703,15 +704,16 @@ function renderTrackOrders(allList){
   +'<span class="absolute right-2 bottom-6 text-2xl">🏠</span>'
   +'<div class="delivery-road"></div>'
   +'<div class="delivery-bike'+(st==='DONE'?' done':'')+'" style="left:'+pct+'%"><span class="bike-inner">🛵</span></div></div>'
-  +'<div class="text-center mt-3 mb-1"><div class="'+(LAST_STATUS[o.id]!==idx?'status-swap ':'')+'inline-block font-black text-2xl sm:text-3xl text-sky-800 bg-yellow-300 rounded-full px-5 py-2 shadow">'+STEP_TEXT[ORDER_STEPS[idx]]+'</div></div>'
+  +'<div class="text-center mt-3 mb-1"><div class="'+(LAST_STATUS[o.id]!==idx?'status-swap ':'')+'inline-block font-black text-2xl sm:text-3xl '+(st==='NOT_DELIVERED'?'text-white bg-red-600':'text-sky-800 bg-yellow-300')+' rounded-full px-5 py-2 shadow">'+statusText+'</div></div>'
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
   +'<div class="flex justify-between font-black border-t border-sky-200 mt-2 pt-2"><span>TOTAL</span><span class="text-sky-700">'+money(o.total)+'</span></div>'
   +'<div class="text-xs text-slate-500 font-bold mt-1">'+when+(o.payment?' • '+esc(o.payment):'')+(o.building?' • 📍 '+esc(o.building)+', Flat '+esc(o.flat):'')+'</div>'
   +mergeBannerHtml(o)
   +(st==='DONE'?'<div class="font-bold text-green-700 mt-2 text-center text-sm">Thank you for ordering!</div>':'')
+  +(st==='NOT_DELIVERED'?'<div class="font-bold text-red-600 mt-2 text-center text-sm">Shop has been informed. We will deliver again.</div>':'')
   +'</div>';
  }).join('');
- list.forEach(o=>{const st2=effectiveStatus(o);LAST_STATUS[o.id]=st2==='NEW'?1:st2==='ACCEPTED'?2:st2==='PROCESSING'?3:st2==='SHIPPED'?4:5;});
+ list.forEach(o=>{const st2=effectiveStatus(o);LAST_STATUS[o.id]=st2==='NEW'?1:st2==='ACCEPTED'?2:st2==='PROCESSING'?3:(st2==='SHIPPED'||st2==='NOT_DELIVERED')?4:5;});
 }
 function startTracking(restart){
  if(restart&&TRACK_UNSUB){TRACK_UNSUB();TRACK_UNSUB=null;}
@@ -750,7 +752,7 @@ function toggleMergeSelect(id){
 function renderMergeBar(){
  const info=document.getElementById('mergeSelInfo'),btn=document.getElementById('mergeOrdersBtn');
  if(!info||!btn)return;
- MERGE_SEL=MERGE_SEL.filter(id=>ORDERS[id]&&ORDERS[id].status!=='DONE'&&ORDERS[id].status!=='MERGED');
+ MERGE_SEL=MERGE_SEL.filter(id=>ORDERS[id]&&ORDERS[id].status!=='DONE'&&ORDERS[id].status!=='MERGED'&&ORDERS[id].status!=='NOT_DELIVERED');
  info.textContent=MERGE_SEL.length?MERGE_SEL.length+' order(s) selected'+(MERGE_SEL.length===1?' — select one more from same customer':' — ready to merge'):'No orders selected';
  btn.classList.toggle('hidden',MERGE_SEL.length!==2);
 }
@@ -760,14 +762,14 @@ function mergeSelectedOrders(){
  const target=pair[0],other=pair[1];
  if(!target||!other)return;
  if(orderCustomerKey(target)!==orderCustomerKey(other)){toast('Orders are from different customers');return;}
- if([target,other].some(o=>o.status==='SHIPPED'||o.status==='DONE'||o.status==='MERGED')){toast('Shipped/delivered orders cannot be merged');return;}
+ if([target,other].some(o=>o.status==='SHIPPED'||o.status==='DONE'||o.status==='MERGED'||o.status==='NOT_DELIVERED')){toast('Shipped/delivered orders cannot be merged');return;}
  if([target,other].some(o=>o.mergeRequest&&o.mergeRequest.status==='pending')){toast('Decide the pending add-items request first');return;}
  const items=(target.items||[]).map(i=>({name:i.name,price:i.price,qty:i.qty}));
  (other.items||[]).forEach(mi=>{
   const ex=items.find(i=>i.name===mi.name&&Number(i.price)===Number(mi.price));
   if(ex)ex.qty+=mi.qty;else items.push({name:mi.name,price:mi.price,qty:mi.qty});
  });
- const rank={NEW:0,ACCEPTED:1,PROCESSING:2,SHIPPED:3,DONE:4};
+ const rank={NEW:0,ACCEPTED:1,PROCESSING:2,NOT_DELIVERED:2.5,SHIPPED:3,DONE:4};
  const status=(rank[other.status]||0)>(rank[target.status]||0)?other.status:target.status;
  const upd={};
  upd['orders.'+target.id+'.items']=items;
@@ -800,9 +802,33 @@ function renderHistory(){
   +(ADMIN&&o.name?'<div class="font-black mt-1">'+esc(o.name)+' • <a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a></div>':'')
   +(o.building?'<div class="text-sm text-slate-600">📍 '+esc(o.building)+', Flat '+esc(o.flat)+(o.payment?' • '+esc(o.payment):'')+'</div>':'')
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
-  +(!ADMIN&&!merged?'<a href="tel:0562393777" class="block text-center mt-3 bg-yellow-400 text-slate-900 font-black rounded-full px-5 py-3">📞 Order not received? Call us<br><span class="text-sm">056 239 3777</span></a>':'')
+  +(!ADMIN&&!merged?'<div class="flex gap-2 mt-3"><a href="tel:0562393777" class="flex-1 text-center bg-yellow-400 text-slate-900 font-black rounded-full px-3 py-3">📞 Call us<br><span class="text-sm">056 239 3777</span></a>'
+  +'<button class="flex-1 font-black rounded-full px-3 py-3 text-white '+(NOT_RECEIVED_CONFIRM===o.id?'bg-red-700':'bg-red-600')+'" onclick="markNotReceived(\''+o.id+'\')">'+(NOT_RECEIVED_CONFIRM===o.id?'⚠️ Tap again to confirm':'⚠️ NOT RECEIVED')+'</button></div>':'')
   +'</div>';
  }).join('');
+}
+let NOT_RECEIVED_CONFIRM=null;
+function markNotReceived(id){
+ if(ADMIN)return;
+ if(!DB){toast('No connection. Please call 056 239 3777');return;}
+ const o=(MY_ORDERS||[]).find(x=>x.id===id);
+ if(!o||o.status!=='DONE')return;
+ if(NOT_RECEIVED_CONFIRM!==id){
+  NOT_RECEIVED_CONFIRM=id;renderHistory();toast('Tap NOT RECEIVED again to confirm');
+  setTimeout(()=>{if(NOT_RECEIVED_CONFIRM===id){NOT_RECEIVED_CONFIRM=null;renderHistory();}},4000);
+  return;
+ }
+ NOT_RECEIVED_CONFIRM=null;
+ const upd={};
+ upd['orders.'+id+'.status']='NOT_DELIVERED';
+ upd['orders.'+id+'.notDeliveredAt']=Date.now();
+ upd['orders.'+id+'.notReceivedCount']=Number(o.notReceivedCount||0)+1;
+ DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
+  o.status='NOT_DELIVERED';o.notDeliveredAt=upd['orders.'+id+'.notDeliveredAt'];
+  renderTrackOrders(MY_ORDERS);renderHistory();
+  toast('Shop informed — order marked NOT DELIVERED');
+  setTab('cart');
+ }).catch(e=>{console.error(e);toast('Could not send. Please call 056 239 3777');});
 }
 function renderOrders(){
  const list=Object.values(ORDERS).filter(o=>o.status!=='DONE'&&o.status!=='MERGED').sort((a,b)=>b.time-a.time);
@@ -813,19 +839,20 @@ function renderOrders(){
   const d=new Date(o.time);
   const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   const done=o.status==='DONE';
-  const NEXT={NEW:['ACCEPTED','👍 ACCEPT ORDER'],ACCEPTED:['SHIPPED','🚚 MARK SHIPPED'],PROCESSING:['SHIPPED','🚚 MARK SHIPPED'],SHIPPED:['DONE','✅ MARK DELIVERED']};
+  const NEXT={NEW:['ACCEPTED','👍 ACCEPT ORDER'],ACCEPTED:['SHIPPED','🚚 MARK SHIPPED'],PROCESSING:['SHIPPED','🚚 MARK SHIPPED'],SHIPPED:['DONE','✅ MARK DELIVERED'],NOT_DELIVERED:['SHIPPED','🚚 MARK SHIPPED AGAIN']};
   const nxt=NEXT[o.status]||NEXT.NEW;
   const sel=MERGE_SEL.indexOf(o.id)>=0;
-  return '<div class="bg-white rounded-2xl shadow p-3 '+(sel?'border-4 border-amber-400':'border-2 border-green-400')+'">'
+  return '<div class="bg-white rounded-2xl shadow p-3 '+(sel?'border-4 border-amber-400':o.status==='NOT_DELIVERED'?'border-4 border-red-500':'border-2 border-green-400')+'">'
   +'<div class="flex items-center gap-2"><span class="font-black '+(done?'text-slate-500':'text-green-600')+'">'+(STEP_LABEL[o.status]||o.status)+'</span>'
   +'<span class="text-xs text-slate-400 font-bold">'+when+'</span>'
   +'<span class="ml-auto price-tag">'+money(o.total)+'</span></div>'
+  +(o.status==='NOT_DELIVERED'?'<div class="bg-red-50 border-2 border-red-400 rounded-2xl p-3 mt-2 font-black text-red-700 text-center">⚠️ CUSTOMER SAYS ORDER NOT RECEIVED'+(o.notDeliveredAt?' • '+new Date(o.notDeliveredAt).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')+'</div>':'')
   +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • <span class="price-tag text-xs">'+esc(o.payment)+'</span>':'')+'</div>'
   +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
   +adminMergeHtml(o)
   +'<button class="w-full mt-3 font-black rounded-full py-3 bg-green-600 text-white text-base" onclick="setOrderStatus(\''+o.id+'\',\''+nxt[0]+'\')">'+nxt[1]+'</button>'
-  +'<button class="w-full mt-2 font-black rounded-full py-2.5 '+(sel?'bg-amber-500 text-white':'bg-amber-100 text-amber-800')+'" onclick="toggleMergeSelect(\''+o.id+'\')">'+(sel?'✅ SELECTED FOR MERGE':'🔗 SELECT TO MERGE')+'</button>'
+  +(o.status==='NOT_DELIVERED'?'':'<button class="w-full mt-2 font-black rounded-full py-2.5 '+(sel?'bg-amber-500 text-white':'bg-amber-100 text-amber-800')+'" onclick="toggleMergeSelect(\''+o.id+'\')">'+(sel?'✅ SELECTED FOR MERGE':'🔗 SELECT TO MERGE')+'</button>')
   +'</div>';
  }).join('');
 }
@@ -834,7 +861,7 @@ function adminMergeHtml(o){
  if(m.status==='accepted')return '<div class="bg-green-50 border-2 border-green-300 rounded-2xl p-3 mt-3 font-black text-green-700 text-center">✅ Extra items merged into this order</div>';
  if(m.status==='rejected')return '<div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 mt-3 font-black text-sky-700 text-center">ℹ️ Extra items sent as separate new order</div>';
  if(m.status!=='pending')return '';
- const shipped=(o.status==='SHIPPED'||o.status==='DONE');
+ const shipped=(o.status==='SHIPPED'||o.status==='DONE'||o.status==='NOT_DELIVERED');
  return '<div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 mt-3">'
  +'<div class="font-black text-amber-700">➕ CUSTOMER WANTS TO ADD ITEMS</div>'
  +'<div class="mt-1 space-y-0.5">'+orderItemsHtml(m.items)+'</div>'
@@ -847,7 +874,7 @@ function adminMergeHtml(o){
 }
 function acceptMerge(id){
  const o=ORDERS[id];if(!o||!DB||!o.mergeRequest||o.mergeRequest.status!=='pending')return;
- if(o.status==='SHIPPED'||o.status==='DONE'){toast('Already shipped — use NEW ORDER');return;}
+ if(o.status==='SHIPPED'||o.status==='DONE'||o.status==='NOT_DELIVERED'){toast('Already shipped — use NEW ORDER');return;}
  const items=(o.items||[]).map(i=>({name:i.name,price:i.price,qty:i.qty}));
  (o.mergeRequest.items||[]).forEach(mi=>{
   const ex=items.find(i=>i.name===mi.name&&Number(i.price)===Number(mi.price));
@@ -884,10 +911,11 @@ function rejectMerge(id){
 }
 function setOrderStatus(id,status){
  const o=ORDERS[id];if(!o||!DB)return;
- const rank={NEW:0,ACCEPTED:1,PROCESSING:2,SHIPPED:3,DONE:4,MERGED:5};
+ const rank={NEW:0,ACCEPTED:1,PROCESSING:2,NOT_DELIVERED:2.5,SHIPPED:3,DONE:4,MERGED:5};
  if((rank[status]==null)||(rank[status]<=(rank[o.status]||0))){toast('Order status cannot go backwards');return;}
  const upd={};upd['orders.'+id+'.status']=status;
  if(status==='ACCEPTED')upd['orders.'+id+'.acceptedAt']=Date.now();
+ if(status==='SHIPPED')upd['orders.'+id+'.shippedAt']=Date.now();
  if(status==='DONE')upd['orders.'+id+'.deliveredAt']=Date.now();
  DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
   if(status==='ACCEPTED')setTimeout(()=>{if(ORDERS[id]&&ORDERS[id].status==='ACCEPTED')setOrderStatus(id,'PROCESSING');},6000);
