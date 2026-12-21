@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z10';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z11';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -124,7 +124,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z10"></script>
+  <script async src="winter-banner.js?v=20261221z11"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -1479,7 +1479,7 @@ function renderItems(force){
   +(img?'<img src="'+esc(img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">📦</div>')
   +'<div class="flex-1 min-w-0"><div class="font-bold text-[15px] leading-tight break-words">'+esc(m.name)
   +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle whitespace-nowrap">IN APP</span>':'')+(m.isMain?'':' <span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">CF</span>')+'</div>'
-  +((dispApp&&dispApp!==m.name)?'<div class="text-[11px] font-black text-green-700 break-words">App Name: '+esc(dispApp)+'</div>':'')
+  +'<div class="flex items-center gap-1.5 mt-1" onclick="event.stopPropagation()"><span class="text-[11px] font-black text-green-700 shrink-0">App Name:</span><input data-appname-for="'+esc(m.barcode)+'" value="'+esc(dispApp||m.name)+'" placeholder="App Name *" autocomplete="off" aria-label="App Name" class="appname-input flex-1 min-w-0 border-2 border-green-200 bg-white rounded-full px-3 py-1.5 outline-none font-black uppercase text-[12px]" oninput="this.nextElementSibling.disabled=false;this.nextElementSibling.classList.remove(\'opacity-40\')" onkeydown="if(event.key===\'Enter\')saveAppName(\''+esc(m.barcode)+'\')"><button class="bg-green-600 text-white font-black text-[11px] rounded-full px-3 py-2 shrink-0 opacity-40" disabled onclick="event.stopPropagation();saveAppName(\''+esc(m.barcode)+'\')">💾 SAVE</button></div>'
   +'<div class="text-[11px] font-bold text-slate-400 break-words">'+esc(m.barcode)+(m.group?' • '+esc(displayGroup(m.group)):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
   +(dispPrice>0?'<div class="text-xs font-black text-sky-800 mt-0.5">Selling price: '+money(dispPrice)+(dispOffer>0?' <span class="text-red-600">• Offer: '+money(dispOffer)+'</span>':'')+'</div>':'<div class="text-xs font-black text-slate-400 mt-0.5">Selling price: not set</div>')
   +'</div></div>'
@@ -1495,6 +1495,31 @@ function renderItems(force){
  ensureLibImages(list.map(m=>m.id));
  listEl.innerHTML+=(matched.length>list.length?'<div class="flex gap-2 pt-1"><button class="flex-1 bg-sky-700 text-white font-black rounded-full py-3" onclick="showMoreItems()">⬇ SHOW MORE ('+Math.min(100,matched.length-list.length)+' more)</button><button class="flex-1 bg-green-600 text-white font-black rounded-full py-3" onclick="showAllItems()">SHOW ALL '+matched.length.toLocaleString()+'</button></div>':'');
 }
+function saveAppName(barcode){
+ const m=MASTER_BY_KEY['master-'+barcode];if(!m){toast('Item not found');return;}
+ const inp=document.querySelector('[data-appname-for="'+barcode+'"]');
+ if(!inp)return;
+ const appName=inp.value.trim().toUpperCase().replace(/\s+/g,' ');
+ if(!appName){toast('Enter App Name');inp.focus();return;}
+ const btn=inp.nextElementSibling;
+ btn.disabled=true;btn.textContent='⏳ SAVING...';
+ saveLibraryItem(m,'',appName).then(()=>{
+  let liveChanged=false;
+  (SHOP.added||[]).forEach(o=>{
+   if(o.masterId===m.id||o.libraryId===m.id||(o.barcode&&o.barcode===m.barcode)){
+    o.name=appName;o.appName=appName;o.masterName=m.name;liveChanged=true;
+   }
+  });
+  if(liveChanged)saveShop('✅ App Name saved — '+appName);
+  else{applyShop();toast('✅ App Name saved — '+appName);}
+  renderItems(true);
+ }).catch(e=>{
+  console.error(e);
+  btn.disabled=false;btn.textContent='💾 SAVE';
+  toast('Could not save App Name online');
+ });
+}
+
 function startShopSync(){
  if(!DB)return;
  DB.collection('pettycash').doc('shop-offers').onSnapshot(doc=>{
