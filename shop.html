@@ -5,7 +5,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221c';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221d';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -809,6 +809,43 @@ function mergeSelectedOrders(){
   MERGE_SEL=[];toast('Orders merged into one');
  }).catch(e=>{console.error(e);toast('Could not merge orders');});
 }
+function reopenedByOf(o){
+ if(o.reopenedBy==='shop'||o.reopenedBy==='customer')return o.reopenedBy;
+ if(o.feedback&&o.feedback.by==='shop')return 'shop';
+ if(o.feedback&&o.feedback.by==='customer')return 'customer';
+ if(o.status==='NOT_DELIVERED'||(o.feedback&&o.feedback.status!=='resolved'))return 'customer'; /* legacy: only customer could reopen */
+ return '';
+}
+function reopenLabelHtml(o){
+ const by=reopenedByOf(o);if(!by)return '';
+ const when=o.reopenedAt?' • '+new Date(o.reopenedAt).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+ return by==='shop'
+  ?'<div class="mt-2"><span class="inline-block bg-purple-600 text-white font-black text-xs rounded-full px-3 py-1.5">🏪 REOPENED BY SHOP'+when+'</span></div>'
+  :'<div class="mt-2"><span class="inline-block bg-sky-600 text-white font-black text-xs rounded-full px-3 py-1.5">👤 REOPENED BY CUSTOMER'+when+'</span></div>';
+}
+let REOPEN_CONFIRM=null;
+function reopenDeliveredOrder(id){
+ if(!ADMIN)return;
+ const o=ORDERS[id];if(!o||o.status!=='DONE')return;
+ if(o.feedback&&o.feedback.status!=='resolved'){setTab('delivered');return;}
+ if(REOPEN_CONFIRM!==id){REOPEN_CONFIRM=id;renderHistory();setTimeout(()=>{if(REOPEN_CONFIRM===id){REOPEN_CONFIRM=null;renderHistory();}},4000);return;}
+ REOPEN_CONFIRM=null;
+ if(!DB){toast('No connection');return;}
+ const now=Date.now();
+ const feedback={type:'Reopened by shop',text:'Shop reopened this delivered order for checking.',items:[],time:now,status:'open',by:'shop'};
+ const upd={};
+ upd['orders.'+id+'.feedback']=feedback;
+ upd['orders.'+id+'.reopenedBy']='customer';
+ upd['orders.'+id+'.reopenedAt']=feedback.time;
+ upd['orders.'+id+'.reopenedBy']='shop';
+ upd['orders.'+id+'.reopenedAt']=now;
+ DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
+  o.feedback=feedback;o.reopenedBy='customer';o.reopenedAt=feedback.time;o.reopenedBy='shop';o.reopenedAt=now;
+  renderHistory();renderDelivered();
+  toast('Order reopened — see DELIVERED ORDERS');
+  setTab('delivered');
+ }).catch(e=>{console.error(e);toast('Could not reopen order');});
+}
 function renderHistory(){
  const el=document.getElementById('historyList');if(!el)return;
  const ae=document.activeElement;
@@ -830,7 +867,11 @@ function renderHistory(){
   +(o.building?'<div class="text-sm text-slate-600">📍 '+esc(o.building)+', Flat '+esc(o.flat)+(o.payment?' • '+esc(o.payment):'')+'</div>':'')
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="ord-item text-sm"><span class="ord-name">'+esc(i.name)+' × '+i.qty+'</span><span class="ord-amt font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
   +(!ADMIN&&!merged?feedbackHtml(o):'')
-  +(ADMIN&&o.feedback&&o.feedback.status!=='resolved'?'<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3"><div class="font-black text-amber-700">💬 Customer feedback: '+esc(o.feedback.type||'Issue')+'</div>'+(o.feedback.text?'<div class="text-sm font-bold text-slate-700 mt-1">'+esc(o.feedback.text)+'</div>':'')+feedbackItemsHtml(o.feedback)+'</div>':'')
+  +(ADMIN&&o.feedback&&o.feedback.status!=='resolved'?'<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3"><div class="font-black text-amber-700">💬 '+(reopenedByOf(o)==='shop'?'Shop reopened':'Customer feedback')+': '+esc(o.feedback.type||'Issue')+'</div>'+(o.feedback.text?'<div class="text-sm font-bold text-slate-700 mt-1">'+esc(o.feedback.text)+'</div>':'')+feedbackItemsHtml(o.feedback)+'</div>':'')
+  +reopenLabelHtml(o)
+  +(ADMIN&&!merged?(o.feedback&&o.feedback.status!=='resolved'
+    ?'<button class="w-full mt-3 font-black rounded-full py-3 bg-purple-600 text-white" onclick="setTab(\'delivered\')">↩️ OPEN IN DELIVERED ORDERS</button>'
+    :'<button class="w-full mt-3 font-black rounded-full py-3 '+(REOPEN_CONFIRM===o.id?'bg-red-600':'bg-purple-600')+' text-white" onclick="reopenDeliveredOrder(\''+o.id+'\')">'+(REOPEN_CONFIRM===o.id?'⚠️ TAP AGAIN TO REOPEN':'↩️ REOPEN ORDER')+'</button>'):'')
   +'</div>';
  }).join('');
 }
@@ -895,7 +936,7 @@ function sendFeedback(id){
  const draft=FEEDBACK_DRAFT[id]||{type:'Item missing',text:'',items:[]};
  const selItems=(draft.items||[]).map(idx=>(o.items||[])[idx]).filter(Boolean).map(i=>({name:i.name,price:i.price,qty:i.qty}));
  if((draft.type==='Item missing'||draft.type==='Wrong item'||draft.type==='Damaged / quality issue')&&!selItems.length){toast('Please select the item(s)');return;}
- const feedback={type:draft.type,text:String(draft.text||'').trim(),items:selItems,time:Date.now(),status:'open'};
+ const feedback={type:draft.type,text:String(draft.text||'').trim(),items:selItems,time:Date.now(),status:'open',by:'customer'};
  const upd={};
  upd['orders.'+id+'.feedback']=feedback;
  if(draft.type==='Order not received'){
@@ -938,6 +979,7 @@ function renderDelivered(){
   +'<div class="order-head"><span class="ord-status font-black '+(o.status==='NOT_DELIVERED'?'text-red-600':'text-amber-600')+'">'+(o.status==='NOT_DELIVERED'?'⚠️ NOT DELIVERED':'✅ Delivered — feedback')+'</span>'
   +'<span class="ord-when text-xs text-slate-400 font-bold">'+when+'</span>'
   +'<span class="ml-auto price-tag">'+money(o.total)+'</span></div>'
+  +reopenLabelHtml(o)
   +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • <span class="price-tag text-xs">'+esc(o.payment)+'</span>':'')+'</div>'
   +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="ord-item text-sm"><span class="ord-name">'+esc(i.name)+' × '+i.qty+'</span><span class="ord-amt font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
@@ -1043,8 +1085,9 @@ function rejectMerge(id){
 }
 function setOrderStatus(id,status){
  const o=ORDERS[id];if(!o||!DB)return;
- /* Delivered orders can never be reopened/reset from the shop side.
-    They only reopen via customer feedback / NOT RECEIVED (DELIVERED ORDERS tab). */
+ /* Delivered order status itself never resets/goes backwards.
+    Reopening (shop REOPEN in HISTORY, or customer feedback) only moves it
+    to the DELIVERED ORDERS feedback/issue page, status stays DONE. */
  if(o.status==='DONE'||o.status==='MERGED'){toast('Delivered order cannot be changed');return;}
  const ALLOWED={NEW:['ACCEPTED'],ACCEPTED:['PROCESSING','SHIPPED'],PROCESSING:['SHIPPED'],NOT_DELIVERED:['SHIPPED'],SHIPPED:['DONE']};
  if(!ALLOWED[o.status]||ALLOWED[o.status].indexOf(status)<0){toast('Order status cannot go backwards');return;}
