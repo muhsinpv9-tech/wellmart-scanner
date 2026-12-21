@@ -7,7 +7,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221r';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221s';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -287,22 +287,33 @@ button:active{transform:scale(.94)}
 </div>
 <div id="offerItemModal" class="hidden fixed inset-0 z-[70] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closeOfferItem()">
  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim max-h-[92vh] overflow-y-auto">
-  <div id="offerItemTitle" class="font-black text-xl text-sky-800">➕ Add New Offer Item</div>
+  <div id="offerItemTitle" class="font-black text-xl text-sky-800">➕ Add Item to App</div>
   <div class="font-black text-sky-800 text-sm mt-4">Item name</div>
   <input id="offerItemName" placeholder="Item name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-1 uppercase font-bold">
   <div class="font-black text-sky-800 text-sm mt-3">Barcode</div>
   <input id="offerItemBarcode" readonly class="w-full border-2 border-slate-100 bg-slate-50 text-slate-500 rounded-xl px-3 py-2.5 outline-none mt-1 font-bold">
-  <div class="font-black text-sky-800 text-sm mt-3">Offer price (AED)</div>
-  <input id="offerItemPrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Price AED *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-1 font-black">
-  <div class="font-black text-sky-800 text-sm mt-3">⏰ Offer ends <span class="text-slate-400 text-xs">(optional — countdown for this item)</span></div>
-  <input id="offerItemEnds" type="datetime-local" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-1 font-bold">
+  <div class="grid grid-cols-2 gap-2 mt-3">
+   <div><div class="font-black text-sky-800 text-sm">Selling price (AED)</div>
+   <input id="offerItemSelling" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Selling price *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-1 font-black"></div>
+   <div><div class="font-black text-red-600 text-sm">Offer price (AED)</div>
+   <input id="offerItemOffer" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Optional" oninput="toggleOfferDuration()" class="w-full border-2 border-red-200 rounded-xl px-3 py-2.5 outline-none mt-1 font-black"></div>
+  </div>
+  <div id="offerDurationWrap" class="hidden mt-3">
+   <div class="font-black text-sky-800 text-sm">⏰ Offer duration</div>
+   <div class="grid grid-cols-4 gap-1.5 mt-1.5">
+    <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="1">1 hr</label>
+    <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="24">1 day</label>
+    <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="48">2 days</label>
+    <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="72">3 days</label>
+   </div>
+  </div>
   <label class="flex items-center gap-3 border-2 border-dashed border-sky-200 rounded-xl px-3 py-3 mt-3 cursor-pointer">
    <img id="offerItemImgPreview" class="hidden w-14 h-14 object-contain rounded-lg" alt="">
    <span id="offerItemImgLabel" class="font-black text-sky-800">📷 Add picture (optional)</span>
    <input id="offerItemImg" type="file" accept="image/*" class="hidden" onchange="onOfferItemPic(this)">
   </label>
   <div id="offerItemErr" class="text-red-600 text-sm font-bold mt-1"></div>
-  <button id="offerItemSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveOfferItem()">➕ ADD TO OFFERS</button>
+  <button id="offerItemSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveOfferItem()">➕ ADD ITEM TO APP</button>
   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeOfferItem()">Cancel</button>
  </div>
 </div>
@@ -420,18 +431,13 @@ function updateCountdowns(){
  document.querySelectorAll('[data-countdown-end]').forEach(el=>{
   const end=Number(el.getAttribute('data-countdown-end'));
   el.textContent=countdownText(end);
-  if(end&&Date.now()>end&&el.id!=='promoCountdown'){
-   if(el.id==='itemCountdown'){
-    document.getElementById('itemAddBtn').classList.add('hidden');
-    document.getElementById('itemQtyRow').classList.add('hidden');
-   }else itemExpired=true;
-  }
+  if(end&&Date.now()>end&&el.id!=='promoCountdown')itemExpired=true;
  });
  const ended=promoEnded();
  if(ended!==LAST_PROMO_ENDED){LAST_PROMO_ENDED=ended;renderOffers();if(TAB==='cart')renderCart();}
  else if(itemExpired){
   const ae=document.activeElement;
-  if(!(ADMIN&&ae&&ae.tagName==='INPUT'&&ae.closest&&ae.closest('#offerGrid')))applyShop();
+  if(!(ADMIN&&ae&&ae.tagName==='INPUT'&&ae.closest&&ae.closest('#offerGrid'))){applyShop();if(TAB==='item'&&ITEM_ID&&findOffer(ITEM_ID))openItem(ITEM_ID);}
  }
 }
 setInterval(updateCountdowns,1000);
@@ -519,10 +525,10 @@ function openItem(id){
  img.src=o.img||'';img.alt=o.name;img.classList.toggle('hidden',!o.img);
  const noImg=document.getElementById('itemNoImg');noImg.classList.toggle('hidden',!!o.img);noImg.classList.toggle('flex',!o.img);
  document.getElementById('itemName').textContent=o.name;
- document.getElementById('itemPrice').textContent=money(o.price);
- document.getElementById('itemTag').textContent=o.tag||(o.group||'ITEM');
+ document.getElementById('itemPrice').innerHTML=(o.offerPrice&&o.sellingPrice>o.price?'<span style="text-decoration:line-through;opacity:.55;font-size:.65em;margin-right:6px">'+money(o.sellingPrice)+'</span>':'')+money(o.price);
+ const tg=document.getElementById('itemTag');tg.textContent=o.tag||'';tg.classList.toggle('hidden',!o.tag);
  const q=document.getElementById('itemQty');q.textContent=ITEM_QTY;
- const blocked=ADMIN||!(o.price>0)||(id.indexOf('master-')!==0&&(SHOP.paused||promoEnded()||o.expired));
+ const blocked=ADMIN||!(o.price>0)||(id.indexOf('master-')!==0&&(SHOP.paused||promoEnded()));
  document.getElementById('itemAddBtn').classList.toggle('hidden',blocked);
  document.getElementById('itemQtyRow').classList.toggle('hidden',blocked);
  const cd=document.getElementById('itemCountdown');
@@ -549,8 +555,14 @@ function computeOffers(){
   if(SHOP.hidden[o.id])return;
   const itemPaused=!!(SHOP.pausedItems&&SHOP.pausedItems[o.id]);
   const endsAt=(SHOP.ends&&SHOP.ends[o.id])||o.endsAt||0,expired=!!(endsAt&&Date.now()>endsAt);
-  if((itemPaused||expired)&&!ADMIN)return;
-  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:o.price),img:o.img||resolveLibImg(LIBRARY[o.libraryId]),paused:itemPaused,endsAt:endsAt,expired:expired,libraryId:o.libraryId||'',masterId:o.masterId||'',barcode:o.barcode||'',group:o.group||'',tag:(SHOP.tags&&SHOP.tags[o.id])||o.tag||'OFFER'});});
+  const sellingPrice=(o.sellingPrice>0?o.sellingPrice:0);
+  let offerPrice=(o.offerPrice>0?o.offerPrice:0);
+  if(!sellingPrice&&!offerPrice)offerPrice=o.price||0; /* legacy added item: its price was the offer price */
+  const offerActive=!!(offerPrice>0&&!expired);
+  if(itemPaused&&!ADMIN)return;
+  if(expired&&!sellingPrice&&!ADMIN)return;
+  const effPrice=offerActive?offerPrice:(sellingPrice||o.price);
+  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:effPrice),sellingPrice:sellingPrice,offerPrice:offerActive?offerPrice:0,img:o.img||resolveLibImg(LIBRARY[o.libraryId]),paused:itemPaused,endsAt:offerActive?endsAt:0,rawEndsAt:endsAt,expired:expired,libraryId:o.libraryId||'',masterId:o.masterId||'',barcode:o.barcode||'',group:o.group||'',tag:offerActive?((SHOP.tags&&SHOP.tags[o.id])||o.tag||'OFFER'):''});});
  return out;
 }
 function applyShop(){
@@ -601,23 +613,22 @@ function renderOffers(){
     +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 '+(o.paused?'bg-green-600 text-white':'bg-amber-100 text-amber-800')+'" onclick="event.stopPropagation();toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶️ RESUME':'⏸️ PAUSE')+'</button>'
     +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 bg-red-50 text-red-600" onclick="event.stopPropagation();removeOffer(\''+o.id+'\')">REMOVE</button>'
     +'</div>'
-    +'<button class="w-full mt-1.5 font-black text-[11px] rounded-full px-2 py-1.5 '+(o.expired?'bg-red-600 text-white':'bg-sky-50 text-sky-800')+'" onclick="event.stopPropagation();openEndEdit(\''+o.id+'\')">⏰ '+(o.endsAt?('ENDS '+esc(endLabel(o.endsAt))+(o.expired?' — ENDED':'')):'SET OFFER END')+' ✏️</button>'
+    +'<button class="w-full mt-1.5 font-black text-[11px] rounded-full px-2 py-1.5 bg-sky-50 text-sky-800" onclick="event.stopPropagation();openOfferItem(\''+o.barcode+'\')">✏️ EDIT ITEM'+(o.endsAt?(' • ⏰ ENDS '+esc(endLabel(o.endsAt))):'')+'</button>'
     +'</div>'
    :'';
   return '<div class="offer-card bg-white rounded-2xl shadow overflow-hidden flex flex-col cursor-pointer'+(o.paused?' opacity-75':'')+'" style="animation-delay:'+Math.min(i*35,350)+'ms" onclick="openItem(\''+o.id+'\')">'
   +'<div class="relative bg-white">'+(o.img?'<img src="'+esc(o.img)+'" alt="'+esc(o.name)+'" loading="lazy" class="w-full h-36 object-contain p-2'+(o.paused?' grayscale':'')+'">':'<div class="w-full h-36 flex items-center justify-center text-5xl">🛒</div>')
-  +(ADMIN
-     ?'<button class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full" title="Tap to edit tag" onclick="event.stopPropagation();openTagEdit(\''+o.id+'\')">'+esc(o.tag||'OFFER')+' ✏️</button>'
-       +(o.paused?'<span class="absolute top-8 left-2 bg-slate-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">⏸️ PAUSED</span>':'')
-       +(o.expired?'<span class="absolute '+(o.paused?'top-14':'top-8')+' left-2 bg-red-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">⏰ ENDED</span>':'')
-     :'<span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">'+esc(o.tag||'OFFER')+'</span>')
+  +(o.tag?(ADMIN
+     ?'<button class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full" title="Tap to edit tag" onclick="event.stopPropagation();openTagEdit(\''+o.id+'\')">'+esc(o.tag)+' ✏️</button>'
+     :'<span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">'+esc(o.tag)+'</span>'):'')
+  +(ADMIN&&o.paused?'<span class="absolute '+(o.tag?'top-8':'top-2')+' left-2 bg-slate-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">⏸️ PAUSED</span>':'')
   +'</div>'
   +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight flex-1">'+esc(o.name)+'</div>'
   +(o.endsAt&&!o.expired?'<div class="bg-red-50 border border-red-200 text-red-700 font-black text-[11px] rounded-full px-2 py-1 text-center" data-countdown-end="'+o.endsAt+'">'+countdownText(o.endsAt)+'</div>':'')
   +(ADMIN
-     ?'<div class="flex items-center gap-1.5"><span class="font-black text-base text-sky-800">'+money(o.price)+'</span>'
+     ?'<div class="flex items-center gap-1.5">'+(o.offerPrice&&o.sellingPrice>o.price?'<span class="text-slate-400 line-through font-bold text-xs">'+money(o.sellingPrice)+'</span>':'')+'<span class="font-black text-base text-sky-800">'+money(o.price)+'</span>'
        +'<button class="w-8 h-8 rounded-full bg-sky-100 text-base leading-none" title="Edit price" aria-label="Edit price" onclick="event.stopPropagation();openPriceEdit(\''+o.id+'\')">✏️</button></div>'
-     :'<div class="flex items-center justify-between gap-1"><span class="price-tag text-sm">'+money(o.price)+'</span>'+qtyControl(o.id)+'</div>')
+     :'<div class="flex items-center justify-between gap-1"><span>'+(o.offerPrice&&o.sellingPrice>o.price?'<span class="text-slate-400 line-through font-bold text-xs mr-1">'+money(o.sellingPrice)+'</span>':'')+'<span class="price-tag text-sm">'+money(o.price)+'</span></span>'+qtyControl(o.id)+'</div>')
   +adminControls+'</div></div>';
  }).join('');
 }
@@ -935,21 +946,26 @@ function openOfferItem(barcode){
  if(!m||!m.isMain){toast('Main item not found');return;}
  SELECTED_MASTER=m;MODAL_PIC='';
  const existing=offerForMaster(m);
- document.getElementById('offerItemTitle').textContent=existing?'✏️ Edit Offer Item':'➕ Add New Offer Item';
+ document.getElementById('offerItemTitle').textContent=existing?'✏️ Edit Item':'➕ Add Item to App';
  document.getElementById('offerItemName').value=existing?existing.name:m.name;
  document.getElementById('offerItemBarcode').value=m.barcode;
- const price=existing?existing.price:m.price;
- document.getElementById('offerItemPrice').value=price>0?Number(price).toFixed(2):'';
- const endsAt=existing?((SHOP.ends&&SHOP.ends[existing.id])||existing.endsAt||0):0;
- document.getElementById('offerItemEnds').value=endsAt?toLocalInput(endsAt):'';
+ const selling=(existing&&existing.sellingPrice>0)?existing.sellingPrice:m.price;
+ document.getElementById('offerItemSelling').value=selling>0?Number(selling).toFixed(2):'';
+ document.getElementById('offerItemOffer').value=(existing&&existing.offerPrice>0)?Number(existing.offerPrice).toFixed(2):'';
+ document.querySelectorAll('input[name="offerDuration"]').forEach(r=>r.checked=false);
+ toggleOfferDuration();
  const img=(existing&&existing.img)||resolveLibImg(LIBRARY[m.id])||'';
  const prev=document.getElementById('offerItemImgPreview');
  if(img){prev.src=img;prev.classList.remove('hidden');}else{prev.removeAttribute('src');prev.classList.add('hidden');}
  document.getElementById('offerItemImgLabel').textContent=img?'✅ Picture added — tap to change':'📷 Add picture (optional)';
  document.getElementById('offerItemImg').value='';
  document.getElementById('offerItemErr').textContent='';
- document.getElementById('offerItemSaveBtn').textContent=existing?'✅ UPDATE OFFER':'➕ ADD TO OFFERS';
+ document.getElementById('offerItemSaveBtn').textContent=existing?'✅ UPDATE ITEM':'➕ ADD ITEM TO APP';
  document.getElementById('offerItemModal').classList.remove('hidden');
+}
+function toggleOfferDuration(){
+ const v=parseFloat(document.getElementById('offerItemOffer').value);
+ document.getElementById('offerDurationWrap').classList.toggle('hidden',!(v>0));
 }
 function closeOfferItem(){
  SELECTED_MASTER=null;MODAL_PIC='';
@@ -967,15 +983,25 @@ function onOfferItemPic(input){
 function saveOfferItem(){
  const m=SELECTED_MASTER;if(!m)return;
  const name=document.getElementById('offerItemName').value.trim().toUpperCase();
- const price=parseFloat(document.getElementById('offerItemPrice').value);
- const endsVal=document.getElementById('offerItemEnds').value;
- const endsAt=endsVal?new Date(endsVal).getTime():0;
+ const selling=parseFloat(document.getElementById('offerItemSelling').value);
+ const offerVal=document.getElementById('offerItemOffer').value.trim();
+ const offer=offerVal?parseFloat(offerVal):0;
  const err=document.getElementById('offerItemErr');
  if(!name){err.textContent='Enter item name';return;}
- if(!(price>0)){err.textContent='Enter a valid price';return;}
- if(endsVal&&(!endsAt||endsAt<=Date.now())){err.textContent='Offer end time must be in the future';return;}
+ if(!(selling>0)){err.textContent='Enter selling price';return;}
+ if(offerVal&&!(offer>0)){err.textContent='Enter a valid offer price, or leave it empty';return;}
+ if(offer>0&&offer>=selling){err.textContent='Offer price must be less than selling price';return;}
  err.textContent='';
- const rounded=Math.round(price*100)/100;
+ const roundedSelling=Math.round(selling*100)/100;
+ const roundedOffer=offer>0?Math.round(offer*100)/100:0;
+ const rounded=roundedOffer||roundedSelling;
+ const durEl=document.querySelector('input[name="offerDuration"]:checked');
+ const existing0=offerForMaster(m);
+ let endsAt=0;
+ if(roundedOffer>0){
+  if(durEl)endsAt=Date.now()+Number(durEl.value)*3600000;
+  else if(existing0&&existing0.rawEndsAt>Date.now())endsAt=existing0.rawEndsAt;
+ }
  const pic=MODAL_PIC;
  if(pic){
   LIBRARY[m.id]={id:m.id,name:name,barcode:m.barcode,img:pic,t:Date.now()};
@@ -984,17 +1010,17 @@ function saveOfferItem(){
  const existing=offerForMaster(m);
  if(existing){
   const added=(SHOP.added||[]).find(o=>o.id===existing.id);
-  if(added){added.name=name;added.price=rounded;added.endsAt=endsAt||0;if(pic)added.img=pic;}
+  if(added){added.name=name;added.price=rounded;added.sellingPrice=roundedSelling;added.offerPrice=roundedOffer;added.tag=roundedOffer?'OFFER':'';added.endsAt=endsAt||0;if(pic)added.img=pic;}
   delete SHOP.prices[existing.id];
   if(SHOP.pausedItems)delete SHOP.pausedItems[existing.id];
   if(!SHOP.ends)SHOP.ends={};
   if(endsAt)SHOP.ends[existing.id]=endsAt;else delete SHOP.ends[existing.id];
-  saveShop('Offer updated');
+  saveShop('Item updated');
  }else{
-  const item={id:'added-'+Date.now(),masterId:m.id,libraryId:m.id,name:name,barcode:m.barcode,group:m.group,unit:m.unit,price:rounded,img:pic,t:Date.now(),endsAt:endsAt||0};
+  const item={id:'added-'+Date.now(),masterId:m.id,libraryId:m.id,name:name,barcode:m.barcode,group:m.group,unit:m.unit,price:rounded,sellingPrice:roundedSelling,offerPrice:roundedOffer,tag:roundedOffer?'OFFER':'',img:pic,t:Date.now(),endsAt:endsAt||0};
   if(endsAt){if(!SHOP.ends)SHOP.ends={};SHOP.ends[item.id]=endsAt;}
   SHOP.added=(SHOP.added||[]).concat([item]);
-  saveShop('Added to offers');
+  saveShop('Added to app');
  }
  closeOfferItem();
  renderItems(true);
@@ -1037,7 +1063,7 @@ function renderItems(force){
   return '<div class="bg-sky-50 border-2 border-sky-100 rounded-xl px-3 py-2.5 flex items-center gap-2 cursor-pointer" onclick="openOfferItem(\''+esc(m.barcode)+'\')">'
   +(img?'<img src="'+esc(img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">📦</div>')
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(m.name)
-  +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">IN OFFERS</span>':'')+'</div>'
+  +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">IN APP</span>':'')+'</div>'
   +'<div class="text-[11px] font-bold text-slate-400">'+esc(m.barcode)+(m.group?' • '+esc(m.group):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
   +(m.price>0?'<div class="text-xs font-black text-sky-800 mt-0.5">'+money(m.price)+'</div>':'')
   +'</div>'
