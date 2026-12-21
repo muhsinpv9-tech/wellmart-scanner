@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z14';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z15';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -124,7 +124,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z14"></script>
+  <script async src="winter-banner.js?v=20261221z15"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -220,7 +220,7 @@ button:active{transform:scale(.94)}
    <button id="deactivatedToggle" class="w-full mt-3 bg-slate-100 text-slate-600 font-black text-sm rounded-full py-2.5" onclick="toggleDeactivated()">🚫 DEACTIVATED ITEMS (0)</button>
    <div id="deactivatedList" class="hidden space-y-2 mt-2"></div>
   </div>
-  <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3 text-sm font-bold text-sky-800">✏️ Price, offer duration, pause and remove are edited on the OFFERS page cards.</div>
+  <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3 text-sm font-bold text-sky-800">✏️ Price, offer duration, LIVE ENABLE / PAUSE / DISABLE are edited on the OFFERS page cards.</div>
   <div class="bg-white rounded-2xl shadow p-4 mt-4">
    <button id="clearAllBtn" class="w-full bg-red-600 text-white font-black rounded-full py-3.5" onclick="clearAllOffers()">🧹 CLEAR ALL OFFERS</button>
    <div class="text-xs font-bold text-slate-500 mt-1.5 text-center">Ends every offer price, tag and countdown now — items stay in the app at normal selling price.</div>
@@ -766,8 +766,8 @@ function renderOffers(){
   const adminControls=ADMIN
    ?'<div class="border-t border-slate-100 pt-2 mt-1" onclick="event.stopPropagation()">'
     +'<div class="flex gap-1.5">'
-    +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 '+(o.paused?'bg-green-600 text-white':'bg-amber-100 text-amber-800')+'" onclick="event.stopPropagation();toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶️ RESUME':'⏸️ PAUSE')+'</button>'
-    +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 bg-red-50 text-red-600" onclick="event.stopPropagation();removeOffer(\''+o.id+'\')">REMOVE</button>'
+    +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 '+(o.paused?'bg-amber-500 text-white':'bg-green-600 text-white')+'" onclick="event.stopPropagation();toggleItemPause(\''+o.id+'\')">'+(o.paused?'⏸️ LIVE: PAUSE':'🟢 LIVE: ENABLE')+'</button>'
+    +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 bg-white text-slate-500 border-2 border-slate-300" onclick="event.stopPropagation();removeOffer(\''+o.id+'\')">⚪ LIVE: DISABLE</button>'
     +'</div>'
     +'<button class="w-full mt-1.5 font-black text-[11px] rounded-full px-2 py-1.5 bg-sky-50 text-sky-800" onclick="event.stopPropagation();openOfferItem(\''+o.barcode+'\')">✏️ EDIT ITEM'+(o.endsAt?(' • ⏰ ENDS '+esc(endLabel(o.endsAt))):'')+'</button>'
     +'</div>'
@@ -777,7 +777,7 @@ function renderOffers(){
   +(o.tag?(ADMIN
      ?'<button class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full" title="Tap to edit tag" onclick="event.stopPropagation();openTagEdit(\''+o.id+'\')">'+esc(o.tag)+' ✏️</button>'
      :'<span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">'+esc(o.tag)+'</span>'):'')
-  +(ADMIN&&o.paused?'<span class="absolute '+(o.tag?'top-8':'top-2')+' left-2 bg-slate-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">⏸️ PAUSED</span>':'')
+  +(ADMIN&&o.paused?'<span class="absolute '+(o.tag?'top-8':'top-2')+' left-2 bg-slate-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">⏸️ LIVE: PAUSE</span>':'')
   +'</div>'
   +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight">'+esc(o.name)+'</div>'+(o.unit?'<div class="text-[11px] font-bold text-slate-400">'+esc(o.unit)+'</div>':'')+'<div class="flex-1"></div>'
   +(o.endsAt&&!o.expired?'<div class="bg-red-50 border border-red-200 text-red-700 font-black text-[11px] rounded-full px-2 py-1 text-center" data-countdown-end="'+o.endsAt+'">'+countdownText(o.endsAt)+'</div>':'')
@@ -1036,12 +1036,12 @@ function removeOffer(id){
  if(SHOP.pausedItems)delete SHOP.pausedItems[id];
  if(SHOP.ends)delete SHOP.ends[id];
  if(SHOP.tags)delete SHOP.tags[id];
- saveShop('Item removed');
+ saveShop('⚪ LIVE: DISABLE');
 }
 function toggleItemPause(id){
  if(!SHOP.pausedItems)SHOP.pausedItems={};
- if(SHOP.pausedItems[id]){delete SHOP.pausedItems[id];saveShop('Item resumed');}
- else{SHOP.pausedItems[id]=true;saveShop('Item paused');}
+ if(SHOP.pausedItems[id]){delete SHOP.pausedItems[id];saveShop('🟢 LIVE: ENABLE');}
+ else{SHOP.pausedItems[id]=true;saveShop('⏸️ LIVE: PAUSE');}
 }
 function compressImageFile(file,cb){
  const reader=new FileReader();
