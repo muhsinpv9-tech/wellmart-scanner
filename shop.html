@@ -6,7 +6,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221p';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221q';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -296,6 +296,27 @@ button:active{transform:scale(.94)}
   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeEndEdit()">Cancel</button>
  </div>
 </div>
+<div id="offerItemModal" class="hidden fixed inset-0 z-[70] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closeOfferItem()">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim max-h-[92vh] overflow-y-auto">
+  <div id="offerItemTitle" class="font-black text-xl text-sky-800">➕ Add New Offer Item</div>
+  <div class="font-black text-sky-800 text-sm mt-4">Item name</div>
+  <input id="offerItemName" placeholder="Item name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-1 uppercase font-bold">
+  <div class="font-black text-sky-800 text-sm mt-3">Barcode</div>
+  <input id="offerItemBarcode" readonly class="w-full border-2 border-slate-100 bg-slate-50 text-slate-500 rounded-xl px-3 py-2.5 outline-none mt-1 font-bold">
+  <div class="font-black text-sky-800 text-sm mt-3">Offer price (AED)</div>
+  <input id="offerItemPrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Price AED *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-1 font-black">
+  <div class="font-black text-sky-800 text-sm mt-3">⏰ Offer ends <span class="text-slate-400 text-xs">(optional — countdown for this item)</span></div>
+  <input id="offerItemEnds" type="datetime-local" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-1 font-bold">
+  <label class="flex items-center gap-3 border-2 border-dashed border-sky-200 rounded-xl px-3 py-3 mt-3 cursor-pointer">
+   <img id="offerItemImgPreview" class="hidden w-14 h-14 object-contain rounded-lg" alt="">
+   <span id="offerItemImgLabel" class="font-black text-sky-800">📷 Add picture (optional)</span>
+   <input id="offerItemImg" type="file" accept="image/*" class="hidden" onchange="onOfferItemPic(this)">
+  </label>
+  <div id="offerItemErr" class="text-red-600 text-sm font-bold mt-1"></div>
+  <button id="offerItemSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveOfferItem()">➕ ADD TO OFFERS</button>
+  <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeOfferItem()">Cancel</button>
+ </div>
+</div>
 <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 bg-slate-900 text-white font-bold px-4 py-2.5 rounded-full shadow-lg hidden z-50 text-sm"></div>
 <script>
 const firebaseConfig = {
@@ -310,7 +331,7 @@ let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(
 let OFFERS=[],TAB='offers',ITEM_ID=null,ITEM_QTY=1,PAYMENT='CASH',LAST_QTY_KEY=null;
 let SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{}};
 let OFFER_SEARCH='';
-let MASTER=[],MASTER_BY_KEY={},MASTER_LOADED=false,MASTER_LOADING=false,MASTER_ERROR=false,PENDING_PICS={},SHOP_SEARCH='',SHOP_GROUP='',SHOP_LIMIT=60,ITEM_BACK='offers';
+let MASTER=[],MASTER_BY_KEY={},MASTER_LOADED=false,MASTER_LOADING=false,MASTER_ERROR=false,SELECTED_MASTER=null,MODAL_PIC='',SHOP_SEARCH='',SHOP_GROUP='',SHOP_LIMIT=60,ITEM_BACK='offers';
 const ADMIN=new URLSearchParams(location.search).get('admin')==='1';
 if(ADMIN){
  document.getElementById('ordersTab').classList.remove('hidden');
@@ -918,39 +939,73 @@ function clearItemsFilter(){const i=document.getElementById('itemsFilter');i.val
 function offerForMaster(m){
  return OFFERS.find(o=>o.masterId===m.id||(o.barcode&&o.barcode===m.barcode));
 }
-function onMasterPic(input,barcode){
- const f=input.files&&input.files[0];if(!f)return;
- compressImageFile(f,out=>{
-  PENDING_PICS[barcode]=out;
-  const lbl=document.getElementById('pic-label-'+barcode);
-  if(lbl)lbl.textContent='✅ Picture ready';
-  toast('Picture ready — tap ADD TO OFFERS');
- });
-}
-function addMasterToOffers(barcode){
+function openOfferItem(barcode){
  const m=MASTER_BY_KEY['master-'+barcode];
  if(!m||!m.isMain){toast('Main item not found');return;}
- const inp=document.getElementById('lib-price-'+barcode);
- const price=parseFloat(inp?inp.value:'');
- if(!(price>0)){toast('Enter a price');if(inp)inp.focus();return;}
+ SELECTED_MASTER=m;MODAL_PIC='';
+ const existing=offerForMaster(m);
+ document.getElementById('offerItemTitle').textContent=existing?'✏️ Edit Offer Item':'➕ Add New Offer Item';
+ document.getElementById('offerItemName').value=existing?existing.name:m.name;
+ document.getElementById('offerItemBarcode').value=m.barcode;
+ const price=existing?existing.price:m.price;
+ document.getElementById('offerItemPrice').value=price>0?Number(price).toFixed(2):'';
+ const endsAt=existing?((SHOP.ends&&SHOP.ends[existing.id])||existing.endsAt||0):0;
+ document.getElementById('offerItemEnds').value=endsAt?toLocalInput(endsAt):'';
+ const img=(existing&&existing.img)||resolveLibImg(LIBRARY[m.id])||'';
+ const prev=document.getElementById('offerItemImgPreview');
+ if(img){prev.src=img;prev.classList.remove('hidden');}else{prev.removeAttribute('src');prev.classList.add('hidden');}
+ document.getElementById('offerItemImgLabel').textContent=img?'✅ Picture added — tap to change':'📷 Add picture (optional)';
+ document.getElementById('offerItemImg').value='';
+ document.getElementById('offerItemErr').textContent='';
+ document.getElementById('offerItemSaveBtn').textContent=existing?'✅ UPDATE OFFER':'➕ ADD TO OFFERS';
+ document.getElementById('offerItemModal').classList.remove('hidden');
+}
+function closeOfferItem(){
+ SELECTED_MASTER=null;MODAL_PIC='';
+ document.getElementById('offerItemModal').classList.add('hidden');
+}
+function onOfferItemPic(input){
+ const f=input.files&&input.files[0];if(!f)return;
+ compressImageFile(f,out=>{
+  MODAL_PIC=out;
+  const prev=document.getElementById('offerItemImgPreview');
+  prev.src=out;prev.classList.remove('hidden');
+  document.getElementById('offerItemImgLabel').textContent='✅ Picture ready — tap to change';
+ });
+}
+function saveOfferItem(){
+ const m=SELECTED_MASTER;if(!m)return;
+ const name=document.getElementById('offerItemName').value.trim().toUpperCase();
+ const price=parseFloat(document.getElementById('offerItemPrice').value);
+ const endsVal=document.getElementById('offerItemEnds').value;
+ const endsAt=endsVal?new Date(endsVal).getTime():0;
+ const err=document.getElementById('offerItemErr');
+ if(!name){err.textContent='Enter item name';return;}
+ if(!(price>0)){err.textContent='Enter a valid price';return;}
+ if(endsVal&&(!endsAt||endsAt<=Date.now())){err.textContent='Offer end time must be in the future';return;}
+ err.textContent='';
  const rounded=Math.round(price*100)/100;
- const pic=PENDING_PICS[barcode]||'';
+ const pic=MODAL_PIC;
  if(pic){
-  LIBRARY[m.id]={id:m.id,name:m.name,barcode:m.barcode,img:pic,t:Date.now()};
-  saveLibrary();delete PENDING_PICS[barcode];
+  LIBRARY[m.id]={id:m.id,name:name,barcode:m.barcode,img:pic,t:Date.now()};
+  saveLibrary();
  }
  const existing=offerForMaster(m);
  if(existing){
   const added=(SHOP.added||[]).find(o=>o.id===existing.id);
-  if(added){added.price=rounded;if(pic)added.img=pic;}
+  if(added){added.name=name;added.price=rounded;added.endsAt=endsAt||0;if(pic)added.img=pic;}
   delete SHOP.prices[existing.id];
   if(SHOP.pausedItems)delete SHOP.pausedItems[existing.id];
-  saveShop('Offer price updated');
+  if(!SHOP.ends)SHOP.ends={};
+  if(endsAt)SHOP.ends[existing.id]=endsAt;else delete SHOP.ends[existing.id];
+  saveShop('Offer updated');
  }else{
-  const item={id:'added-'+Date.now(),masterId:m.id,libraryId:m.id,name:m.name,barcode:m.barcode,group:m.group,unit:m.unit,price:rounded,img:pic,t:Date.now()};
+  const item={id:'added-'+Date.now(),masterId:m.id,libraryId:m.id,name:name,barcode:m.barcode,group:m.group,unit:m.unit,price:rounded,img:pic,t:Date.now(),endsAt:endsAt||0};
+  if(endsAt){if(!SHOP.ends)SHOP.ends={};SHOP.ends[item.id]=endsAt;}
   SHOP.added=(SHOP.added||[]).concat([item]);
   saveShop('Added to offers');
  }
+ closeOfferItem();
  renderItems(true);
 }
 function renderItems(force){
@@ -987,19 +1042,16 @@ function renderItems(force){
  countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length.toLocaleString()+' matching main item'+(matched.length===1?'':'s')):'No matching main item';
  listEl.innerHTML=list.map(m=>{
   const inOffer=offerForMaster(m);
-  const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||PENDING_PICS[m.barcode]||'';
-  const priceVal=inOffer?Number(inOffer.price).toFixed(2):(m.price>0?Number(m.price).toFixed(2):'');
-  return '<div class="bg-sky-50 border-2 border-sky-100 rounded-xl px-3 py-2.5 flex items-center gap-2">'
+  const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||'';
+  return '<div class="bg-sky-50 border-2 border-sky-100 rounded-xl px-3 py-2.5 flex items-center gap-2 cursor-pointer" onclick="openOfferItem(\''+esc(m.barcode)+'\')">'
   +(img?'<img src="'+esc(img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">📦</div>')
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(m.name)
   +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">IN OFFERS</span>':'')+'</div>'
   +'<div class="text-[11px] font-bold text-slate-400">'+esc(m.barcode)+(m.group?' • '+esc(m.group):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
-  +'<div class="flex items-center gap-1.5 mt-1.5 flex-wrap"><span class="text-xs font-black text-slate-500">AED</span>'
-  +'<input id="lib-price-'+esc(m.barcode)+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+priceVal+'" placeholder="Price" class="w-24 border-2 border-sky-100 rounded-lg px-2 py-1 font-black outline-none bg-white">'
-  +'<label class="font-black text-xs text-sky-800 bg-white border-2 border-sky-100 rounded-full px-2.5 py-1.5 cursor-pointer"><span id="pic-label-'+esc(m.barcode)+'">📷 Picture (optional)</span>'
-  +'<input type="file" accept="image/*" class="hidden" onchange="onMasterPic(this,\''+esc(m.barcode)+'\')"></label>'
-  +'<button class="add-btn" style="padding:6px 12px" onclick="addMasterToOffers(\''+esc(m.barcode)+'\')">'+(inOffer?'UPDATE PRICE':'➕ ADD TO OFFERS')+'</button></div>'
-  +'</div></div>';
+  +(m.price>0?'<div class="text-xs font-black text-sky-800 mt-0.5">'+money(m.price)+'</div>':'')
+  +'</div>'
+  +'<button class="add-btn shrink-0" style="padding:8px 14px" onclick="event.stopPropagation();openOfferItem(\''+esc(m.barcode)+'\')">'+(inOffer?'✏️ EDIT':'➕ SELECT')+'</button>'
+  +'</div>';
  }).join('');
 }
 function startShopSync(){
