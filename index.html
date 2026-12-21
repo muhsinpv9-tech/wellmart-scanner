@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261222z3';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261222z4';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -126,7 +126,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261222z3"></script>
+  <script async src="winter-banner.js?v=20261222z4"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -2115,7 +2115,7 @@ function loadMaster(force){
  if(!ADMIN)return; /* item master is shop-side only — customers never load it */
  if(MASTER_LOADING||(MASTER_LOADED&&!force))return;
  MASTER_LOADING=true;MASTER_ERROR=false;
- fetch('item-master.json?v=145').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(rows=>{
+ fetch('item-master.json?v=146').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(rows=>{
   MASTER=rows.map(r=>({id:'master-'+r[0],barcode:String(r[0]),name:r[1],appName:r[11]||r[1],price:Number(r[4])||0,group:r[9]||'',unit:r[6]||'',cf:r[5],isMain:!!r[8],img:''}));
   MASTER_BY_KEY={};MASTER.forEach(o=>{MASTER_BY_KEY[o.id]=o;});
   refreshMasterPhotos();

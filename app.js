@@ -1,7 +1,7 @@
 // WELLMART - Item Master | v19 - SAFE Dropdown Focus + CAPITAL + Barcode in List + Paste + Barcode Dropdown
 /* Main item master: generated from final_merged_list.xlsx (5,047 items).
    Same file feeds Item View/Order and ITEM CHECK. */
-const MASTER_URL = 'item-master.json?v=145';
+const MASTER_URL = 'item-master.json?v=146';
 
 // One-time migration of saved data from the previous app name
 ['list','manual','cache_v2','cache_time'].forEach(k=>{
