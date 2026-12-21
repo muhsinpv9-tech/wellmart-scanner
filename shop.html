@@ -63,6 +63,7 @@ button:active{transform:scale(.94)}
   <button id="cartTab" class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="manageTab" class="tab-btn hidden" data-tab="manage" onclick="setTab('manage')">🛠️ MANAGE</button>
   <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
+  <button id="historyTab" class="tab-btn" data-tab="history" onclick="setTab('history')">🕘 HISTORY</button>
  </nav>
 </header>
 <main class="max-w-3xl mx-auto px-3 py-2 pb-32">
@@ -169,7 +170,16 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-orders" class="hidden">
   <div class="font-black text-sky-800 mb-2">Customer Orders <span id="ordersCount" class="text-slate-500 text-sm"></span></div>
+  <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mb-3">
+   <div class="font-black text-amber-800 text-sm">🔗 Merge orders: select 2 orders from the same customer</div>
+   <div id="mergeSelInfo" class="text-xs font-bold text-slate-600 mt-1">No orders selected</div>
+   <button id="mergeOrdersBtn" class="hidden w-full mt-2 font-black rounded-full py-3 bg-amber-500 text-white" onclick="mergeSelectedOrders()">🔗 MERGE SELECTED ORDERS</button>
+  </div>
   <div id="ordersList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">Loading orders...</div></div>
+ </section>
+ <section id="tab-history" class="hidden">
+  <div class="font-black text-sky-800 mb-2">🕘 Order History <span id="historyCount" class="text-slate-500 text-sm"></span></div>
+  <div id="historyList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No delivered orders yet</div></div>
  </section>
 </main>
 <button id="floatOrder" class="hidden fixed left-1/2 -translate-x-1/2 bottom-4 z-40 w-[calc(100%-24px)] max-w-3xl bg-green-600 text-white font-black text-lg rounded-full py-4 px-5" onclick="goPlaceOrder()"></button>
@@ -326,13 +336,14 @@ function setTab(t){
  if(t==='cart'&&ADMIN)t='offers';
  TAB=t;
  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===(t==='item'?'offers':t)));
- ['login','offers','item','cart','orders','manage'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
+ ['login','offers','item','cart','orders','manage','history'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
  /* Customer item page: no Wellmart heading/header at all */
  document.getElementById('appHeader').classList.toggle('hidden',t==='item');
  const sec=document.getElementById('tab-'+t);
  sec.classList.remove('page-anim','page-slide');void sec.offsetWidth;
  sec.classList.add(t==='item'?'page-slide':'page-anim');
  if(t==='cart')renderCart(); if(t==='orders')loadOrders(); if(t==='manage')renderManage();
+ if(t==='history'){if(ADMIN)loadOrders();renderHistory();}
  updateFloatOrder();
  window.scrollTo(0,0);
 }
@@ -459,7 +470,7 @@ function placeOrder(){
    .filter(o=>((o.mobileKey&&o.mobileKey===key)||mobileKey(o.mobile||o.phone)===key))
    .sort((a,b)=>b.time-a.time);
   MY_ORDERS=mine;
-  const prev=mine.find(o=>{const st=effectiveStatus(o);return st!=='SHIPPED'&&st!=='DONE';});
+  const prev=mine.find(o=>{const st=effectiveStatus(o);return st!=='SHIPPED'&&st!=='DONE'&&st!=='MERGED';});
   btn.disabled=false;btn.textContent='✅ PLACE ORDER';
   if(prev&&prev.mergeRequest&&prev.mergeRequest.status==='pending'){
    err.textContent='Your add-items request is waiting for shop confirmation. Please wait.';
@@ -670,7 +681,9 @@ function mergeBannerHtml(o){
  if(m.status==='rejected')return '<div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 mt-3 text-center font-black text-sky-700">ℹ️ Extra items placed as a separate new order</div>';
  return '';
 }
-function renderTrackOrders(list){
+function renderTrackOrders(allList){
+ const list=(allList||[]).filter(o=>o.status!=='DONE'&&o.status!=='MERGED');
+ renderHistory();
  const card=document.getElementById('trackCard');
  if(TRACK_TIMER){clearTimeout(TRACK_TIMER);TRACK_TIMER=null;}
  if(!list||!list.length){card.classList.add('hidden');card.innerHTML='';return;}
@@ -719,21 +732,90 @@ function loadOrders(){
  if(ORDERS_UNSUB)return;
  if(!DB){document.getElementById('ordersList').innerHTML='<div class="text-red-600 font-bold text-center py-8">No connection</div>';return;}
  ORDERS_UNSUB=DB.collection('pettycash').doc('customer-orders').onSnapshot(doc=>{
-  ORDERS=(doc.exists&&doc.data().orders)||{};renderOrders();
+  ORDERS=(doc.exists&&doc.data().orders)||{};renderOrders();renderHistory();
  },e=>{console.error(e);document.getElementById('ordersList').innerHTML='<div class="text-red-600 font-bold text-center py-8">Could not load orders</div>';});
 }
+let MERGE_SEL=[];
+function orderCustomerKey(o){return o.mobileKey||mobileKey(o.mobile||o.phone);}
+function toggleMergeSelect(id){
+ const o=ORDERS[id];if(!o)return;
+ if(MERGE_SEL.indexOf(id)>=0)MERGE_SEL=MERGE_SEL.filter(x=>x!==id);
+ else{
+  if(MERGE_SEL.length>=2){toast('Only 2 orders can be merged');return;}
+  if(MERGE_SEL.length&&orderCustomerKey(ORDERS[MERGE_SEL[0]])!==orderCustomerKey(o)){toast('Select orders from the same customer');return;}
+  MERGE_SEL.push(id);
+ }
+ renderOrders();
+}
+function renderMergeBar(){
+ const info=document.getElementById('mergeSelInfo'),btn=document.getElementById('mergeOrdersBtn');
+ if(!info||!btn)return;
+ MERGE_SEL=MERGE_SEL.filter(id=>ORDERS[id]&&ORDERS[id].status!=='DONE'&&ORDERS[id].status!=='MERGED');
+ info.textContent=MERGE_SEL.length?MERGE_SEL.length+' order(s) selected'+(MERGE_SEL.length===1?' — select one more from same customer':' — ready to merge'):'No orders selected';
+ btn.classList.toggle('hidden',MERGE_SEL.length!==2);
+}
+function mergeSelectedOrders(){
+ if(MERGE_SEL.length!==2||!DB)return;
+ const pair=MERGE_SEL.map(id=>ORDERS[id]).sort((a,b)=>a.time-b.time);
+ const target=pair[0],other=pair[1];
+ if(!target||!other)return;
+ if(orderCustomerKey(target)!==orderCustomerKey(other)){toast('Orders are from different customers');return;}
+ if([target,other].some(o=>o.status==='SHIPPED'||o.status==='DONE'||o.status==='MERGED')){toast('Shipped/delivered orders cannot be merged');return;}
+ if([target,other].some(o=>o.mergeRequest&&o.mergeRequest.status==='pending')){toast('Decide the pending add-items request first');return;}
+ const items=(target.items||[]).map(i=>({name:i.name,price:i.price,qty:i.qty}));
+ (other.items||[]).forEach(mi=>{
+  const ex=items.find(i=>i.name===mi.name&&Number(i.price)===Number(mi.price));
+  if(ex)ex.qty+=mi.qty;else items.push({name:mi.name,price:mi.price,qty:mi.qty});
+ });
+ const rank={NEW:0,ACCEPTED:1,PROCESSING:2,SHIPPED:3,DONE:4};
+ const status=(rank[other.status]||0)>(rank[target.status]||0)?other.status:target.status;
+ const upd={};
+ upd['orders.'+target.id+'.items']=items;
+ upd['orders.'+target.id+'.total']=Math.round((Number(target.total||0)+Number(other.total||0))*100)/100;
+ upd['orders.'+target.id+'.status']=status;
+ const acc=[target.acceptedAt,other.acceptedAt].filter(Boolean);
+ if(acc.length)upd['orders.'+target.id+'.acceptedAt']=Math.min.apply(null,acc);
+ upd['orders.'+other.id+'.status']='MERGED';
+ upd['orders.'+other.id+'.mergedInto']=target.id;
+ upd['orders.'+other.id+'.mergedAt']=Date.now();
+ DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
+  MERGE_SEL=[];toast('Orders merged into one');
+ }).catch(e=>{console.error(e);toast('Could not merge orders');});
+}
+function renderHistory(){
+ const el=document.getElementById('historyList');if(!el)return;
+ const source=ADMIN?Object.values(ORDERS):(MY_ORDERS||[]);
+ const list=source.filter(o=>o.status==='DONE'||(ADMIN&&o.status==='MERGED')).sort((a,b)=>(b.deliveredAt||b.mergedAt||b.time)-(a.deliveredAt||a.mergedAt||a.time));
+ const cnt=document.getElementById('historyCount');
+ if(cnt)cnt.textContent=list.length?'• '+list.length+' order(s)':'';
+ if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No delivered orders yet</div>';return;}
+ el.innerHTML=list.map(o=>{
+  const d=new Date(o.deliveredAt||o.mergedAt||o.time);
+  const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const merged=o.status==='MERGED';
+  return '<div class="bg-white rounded-2xl shadow p-3 opacity-80">'
+  +'<div class="flex items-center gap-2"><span class="font-black '+(merged?'text-amber-600':'text-green-600')+'">'+(merged?'🔗 Merged into another order':'✅ Delivered')+'</span>'
+  +'<span class="text-xs text-slate-400 font-bold">'+when+'</span>'
+  +'<span class="ml-auto price-tag">'+money(o.total)+'</span></div>'
+  +(ADMIN&&o.name?'<div class="font-black mt-1">'+esc(o.name)+' • <a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a></div>':'')
+  +(o.building?'<div class="text-sm text-slate-600">📍 '+esc(o.building)+', Flat '+esc(o.flat)+(o.payment?' • '+esc(o.payment):'')+'</div>':'')
+  +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
+  +'</div>';
+ }).join('');
+}
 function renderOrders(){
- const list=Object.values(ORDERS).sort((a,b)=>b.time-a.time);
- const newCount=list.filter(o=>o.status!=='DONE').length;
- document.getElementById('ordersCount').textContent='• '+list.length+' total • '+newCount+' new';
- if(!list.length){document.getElementById('ordersList').innerHTML='<div class="text-slate-500 font-bold text-center py-8">No orders yet</div>';return;}
+ const list=Object.values(ORDERS).filter(o=>o.status!=='DONE'&&o.status!=='MERGED').sort((a,b)=>b.time-a.time);
+ renderMergeBar();
+ document.getElementById('ordersCount').textContent='• '+list.length+' active';
+ if(!list.length){document.getElementById('ordersList').innerHTML='<div class="text-slate-500 font-bold text-center py-8">No active orders</div>';return;}
  document.getElementById('ordersList').innerHTML=list.map(o=>{
   const d=new Date(o.time);
   const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   const done=o.status==='DONE';
   const NEXT={NEW:['ACCEPTED','👍 ACCEPT ORDER'],ACCEPTED:['SHIPPED','🚚 MARK SHIPPED'],PROCESSING:['SHIPPED','🚚 MARK SHIPPED'],SHIPPED:['DONE','✅ MARK DELIVERED']};
   const nxt=NEXT[o.status]||NEXT.NEW;
-  return '<div class="bg-white rounded-2xl shadow p-3 '+(done?'opacity-60':'border-2 border-green-400')+'">'
+  const sel=MERGE_SEL.indexOf(o.id)>=0;
+  return '<div class="bg-white rounded-2xl shadow p-3 '+(sel?'border-4 border-amber-400':'border-2 border-green-400')+'">'
   +'<div class="flex items-center gap-2"><span class="font-black '+(done?'text-slate-500':'text-green-600')+'">'+(STEP_LABEL[o.status]||o.status)+'</span>'
   +'<span class="text-xs text-slate-400 font-bold">'+when+'</span>'
   +'<span class="ml-auto price-tag">'+money(o.total)+'</span></div>'
@@ -741,8 +823,9 @@ function renderOrders(){
   +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
   +adminMergeHtml(o)
-  +(done?'<button class="w-full mt-3 font-black rounded-full py-2.5 bg-slate-200 text-slate-600" onclick="setOrderStatus(\''+o.id+'\',\'NEW\')">↩️ MARK AS NEW</button>'
-        :'<button class="w-full mt-3 font-black rounded-full py-3 bg-green-600 text-white text-base" onclick="setOrderStatus(\''+o.id+'\',\''+nxt[0]+'\')">'+nxt[1]+'</button>')+'</div>';
+  +'<button class="w-full mt-3 font-black rounded-full py-3 bg-green-600 text-white text-base" onclick="setOrderStatus(\''+o.id+'\',\''+nxt[0]+'\')">'+nxt[1]+'</button>'
+  +'<button class="w-full mt-2 font-black rounded-full py-2.5 '+(sel?'bg-amber-500 text-white':'bg-amber-100 text-amber-800')+'" onclick="toggleMergeSelect(\''+o.id+'\')">'+(sel?'✅ SELECTED FOR MERGE':'🔗 SELECT TO MERGE')+'</button>'
+  +'</div>';
  }).join('');
 }
 function adminMergeHtml(o){
@@ -800,8 +883,11 @@ function rejectMerge(id){
 }
 function setOrderStatus(id,status){
  const o=ORDERS[id];if(!o||!DB)return;
+ const rank={NEW:0,ACCEPTED:1,PROCESSING:2,SHIPPED:3,DONE:4,MERGED:5};
+ if((rank[status]==null)||(rank[status]<=(rank[o.status]||0))){toast('Order status cannot go backwards');return;}
  const upd={};upd['orders.'+id+'.status']=status;
  if(status==='ACCEPTED')upd['orders.'+id+'.acceptedAt']=Date.now();
+ if(status==='DONE')upd['orders.'+id+'.deliveredAt']=Date.now();
  DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
   if(status==='ACCEPTED')setTimeout(()=>{if(ORDERS[id]&&ORDERS[id].status==='ACCEPTED')setOrderStatus(id,'PROCESSING');},6000);
  }).catch(e=>{console.error(e);toast('Could not update');});
