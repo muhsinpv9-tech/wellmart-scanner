@@ -63,6 +63,7 @@ button:active{transform:scale(.94)}
   <button id="cartTab" class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="manageTab" class="tab-btn hidden" data-tab="manage" onclick="setTab('manage')">🛠️ MANAGE</button>
   <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
+  <button id="deliveredTab" class="tab-btn hidden" data-tab="delivered" onclick="setTab('delivered')" style="font-size:9px">✅ DELIVERED ORDERS <span id="deliveredBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="historyTab" class="tab-btn" data-tab="history" onclick="setTab('history')">🕘 HISTORY</button>
  </nav>
 </header>
@@ -177,6 +178,11 @@ button:active{transform:scale(.94)}
   </div>
   <div id="ordersList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">Loading orders...</div></div>
  </section>
+ <section id="tab-delivered" class="hidden">
+  <div class="font-black text-sky-800 mb-2">✅ Delivered Orders — Feedback / Issues <span id="deliveredCount" class="text-slate-500 text-sm"></span></div>
+  <div class="text-xs font-bold text-slate-500 mb-3">Orders that came back: not received, item missing or any customer feedback.</div>
+  <div id="deliveredList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No feedback / returned orders</div></div>
+ </section>
  <section id="tab-history" class="hidden">
   <div class="font-black text-sky-800 mb-2">🕘 Order History <span id="historyCount" class="text-slate-500 text-sm"></span></div>
   <div id="historyList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No delivered orders yet</div></div>
@@ -229,6 +235,7 @@ let SHOP={paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},added:[]};
 const ADMIN=new URLSearchParams(location.search).get('admin')==='1';
 if(ADMIN){
  document.getElementById('ordersTab').classList.remove('hidden');
+ document.getElementById('deliveredTab').classList.remove('hidden');
  document.getElementById('manageTab').classList.remove('hidden');
  document.getElementById('cartTab').classList.add('hidden');
 }
@@ -332,11 +339,12 @@ function setTab(t){
  if(!ADMIN&&!CUSTOMER)t='login';
  if(ADMIN&&t==='login')t='offers';
  if(t==='orders'&&!ADMIN)t='offers';
+ if(t==='delivered'&&!ADMIN)t='offers';
  if(t==='manage'&&!ADMIN)t='offers';
  if(t==='cart'&&ADMIN)t='offers';
  TAB=t;
  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===(t==='item'?'offers':t)));
- ['login','offers','item','cart','orders','manage','history'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
+ ['login','offers','item','cart','orders','manage','history','delivered'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
  /* Customer item page: no Wellmart heading/header at all */
  document.getElementById('appHeader').classList.toggle('hidden',t==='item');
  const sec=document.getElementById('tab-'+t);
@@ -344,6 +352,7 @@ function setTab(t){
  sec.classList.add(t==='item'?'page-slide':'page-anim');
  if(t==='cart')renderCart(); if(t==='orders')loadOrders(); if(t==='manage')renderManage();
  if(t==='history'){if(ADMIN)loadOrders();renderHistory();}
+ if(t==='delivered'){loadOrders();renderDelivered();}
  updateFloatOrder();
  window.scrollTo(0,0);
 }
@@ -734,7 +743,7 @@ function loadOrders(){
  if(ORDERS_UNSUB)return;
  if(!DB){document.getElementById('ordersList').innerHTML='<div class="text-red-600 font-bold text-center py-8">No connection</div>';return;}
  ORDERS_UNSUB=DB.collection('pettycash').doc('customer-orders').onSnapshot(doc=>{
-  ORDERS=(doc.exists&&doc.data().orders)||{};renderOrders();renderHistory();
+  ORDERS=(doc.exists&&doc.data().orders)||{};renderOrders();renderHistory();renderDelivered();
  },e=>{console.error(e);document.getElementById('ordersList').innerHTML='<div class="text-red-600 font-bold text-center py-8">Could not load orders</div>';});
 }
 let MERGE_SEL=[];
@@ -786,6 +795,8 @@ function mergeSelectedOrders(){
 }
 function renderHistory(){
  const el=document.getElementById('historyList');if(!el)return;
+ const ae=document.activeElement;
+ if(!ADMIN&&FEEDBACK_OPEN&&ae&&ae.id&&ae.id.indexOf('fb')===0)return; /* don't wipe feedback typing */
  const source=ADMIN?Object.values(ORDERS):(MY_ORDERS||[]);
  const list=source.filter(o=>o.status==='DONE'||(ADMIN&&o.status==='MERGED')).sort((a,b)=>(b.deliveredAt||b.mergedAt||b.time)-(a.deliveredAt||a.mergedAt||a.time));
  const cnt=document.getElementById('historyCount');
@@ -802,36 +813,129 @@ function renderHistory(){
   +(ADMIN&&o.name?'<div class="font-black mt-1">'+esc(o.name)+' • <a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a></div>':'')
   +(o.building?'<div class="text-sm text-slate-600">📍 '+esc(o.building)+', Flat '+esc(o.flat)+(o.payment?' • '+esc(o.payment):'')+'</div>':'')
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
-  +(!ADMIN&&!merged?'<div class="flex gap-2 mt-3"><a href="tel:0562393777" class="flex-1 text-center bg-yellow-400 text-slate-900 font-black rounded-full px-3 py-3">📞 Call us<br><span class="text-sm">056 239 3777</span></a>'
-  +'<button class="flex-1 font-black rounded-full px-3 py-3 text-white '+(NOT_RECEIVED_CONFIRM===o.id?'bg-red-700':'bg-red-600')+'" onclick="markNotReceived(\''+o.id+'\')">'+(NOT_RECEIVED_CONFIRM===o.id?'⚠️ Tap again to confirm':'⚠️ NOT RECEIVED')+'</button></div>':'')
+  +(!ADMIN&&!merged?feedbackHtml(o):'')
+  +(ADMIN&&o.feedback&&o.feedback.status!=='resolved'?'<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3"><div class="font-black text-amber-700">💬 Customer feedback: '+esc(o.feedback.type||'Issue')+'</div>'+(o.feedback.text?'<div class="text-sm font-bold text-slate-700 mt-1">'+esc(o.feedback.text)+'</div>':'')+'</div>':'')
   +'</div>';
  }).join('');
 }
 let NOT_RECEIVED_CONFIRM=null;
-function markNotReceived(id){
+let FEEDBACK_OPEN=null;
+const FEEDBACK_DRAFT={};
+function feedbackHtml(o){
+ const fb=o.feedback;
+ if(fb&&fb.status!=='resolved'){
+  return '<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3">'
+  +'<div class="font-black text-amber-700">💬 Feedback sent to shop</div>'
+  +'<div class="text-sm font-bold text-slate-700 mt-1">'+esc(fb.type||'Issue')+(fb.text?' — '+esc(fb.text):'')+'</div>'
+  +'<div class="text-xs font-bold text-slate-500 mt-1">Shop will check and contact you if needed.</div>'
+  +'<a href="tel:0562393777" class="block text-center bg-yellow-400 text-slate-900 font-black rounded-full px-3 py-2.5 mt-2">📞 CALL SHOP — 056 239 3777</a></div>';
+ }
+ const open=FEEDBACK_OPEN===o.id;
+ const draft=FEEDBACK_DRAFT[o.id]||{type:'Item missing',text:''};
+ let h='<div class="border-2 border-sky-100 bg-sky-50/60 rounded-2xl p-3 mt-3">'
+ +'<div class="font-black text-sky-800">💬 Feedback / Any issue?</div>'
+ +'<div class="text-xs font-bold text-slate-500 mt-0.5">Item missing, wrong item or any problem? Call us, or report it here in the app.</div>'
+ +'<div class="flex gap-2 mt-2.5">'
+ +'<a href="tel:0562393777" class="flex-1 text-center bg-yellow-400 text-slate-900 font-black rounded-full px-3 py-3">📞 CALL SHOP<br><span class="text-sm">056 239 3777</span></a>'
+ +'<button class="flex-1 font-black rounded-full px-3 py-3 text-white bg-sky-700" onclick="toggleFeedback(\''+o.id+'\')">'+(open?'✕ CLOSE':'📝 REPORT ISSUE')+'</button>'
+ +'</div>';
+ if(open){
+  const types=['Item missing','Wrong item','Damaged / quality issue','Order not received','Other'];
+  h+='<div class="mt-3 space-y-2">'
+  +'<select id="fbType-'+o.id+'" class="w-full border-2 border-sky-200 rounded-xl px-3 py-2.5 bg-white font-bold outline-none" onchange="saveFeedbackDraft(\''+o.id+'\')">'
+  +types.map(t=>'<option'+(draft.type===t?' selected':'')+'>'+t+'</option>').join('')
+  +'</select>'
+  +'<textarea id="fbText-'+o.id+'" rows="2" placeholder="Write details (e.g. which item is missing)" class="w-full border-2 border-sky-200 rounded-xl px-3 py-2.5 outline-none" oninput="saveFeedbackDraft(\''+o.id+'\')">'+esc(draft.text||'')+'</textarea>'
+  +'<button class="w-full font-black rounded-full py-3 text-white bg-green-600" onclick="sendFeedback(\''+o.id+'\')">✅ SEND TO SHOP</button>'
+  +'</div>';
+ }
+ return h+'</div>';
+}
+function toggleFeedback(id){
+ FEEDBACK_OPEN=(FEEDBACK_OPEN===id?null:id);
+ renderHistory();
+ if(FEEDBACK_OPEN===id){const el=document.getElementById('fbText-'+id);if(el)el.focus({preventScroll:true});}
+}
+function saveFeedbackDraft(id){
+ const t=document.getElementById('fbType-'+id),x=document.getElementById('fbText-'+id);
+ FEEDBACK_DRAFT[id]={type:t?t.value:'Item missing',text:x?x.value:''};
+}
+function sendFeedback(id){
  if(ADMIN)return;
  if(!DB){toast('No connection. Please call 056 239 3777');return;}
  const o=(MY_ORDERS||[]).find(x=>x.id===id);
  if(!o||o.status!=='DONE')return;
- if(NOT_RECEIVED_CONFIRM!==id){
-  NOT_RECEIVED_CONFIRM=id;renderHistory();toast('Tap NOT RECEIVED again to confirm');
-  setTimeout(()=>{if(NOT_RECEIVED_CONFIRM===id){NOT_RECEIVED_CONFIRM=null;renderHistory();}},4000);
-  return;
- }
- NOT_RECEIVED_CONFIRM=null;
+ saveFeedbackDraft(id);
+ const draft=FEEDBACK_DRAFT[id]||{type:'Item missing',text:''};
+ const feedback={type:draft.type,text:String(draft.text||'').trim(),time:Date.now(),status:'open'};
  const upd={};
- upd['orders.'+id+'.status']='NOT_DELIVERED';
- upd['orders.'+id+'.notDeliveredAt']=Date.now();
- upd['orders.'+id+'.notReceivedCount']=Number(o.notReceivedCount||0)+1;
+ upd['orders.'+id+'.feedback']=feedback;
+ if(draft.type==='Order not received'){
+  upd['orders.'+id+'.status']='NOT_DELIVERED';
+  upd['orders.'+id+'.notDeliveredAt']=Date.now();
+  upd['orders.'+id+'.notReceivedCount']=Number(o.notReceivedCount||0)+1;
+ }
  DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
-  o.status='NOT_DELIVERED';o.notDeliveredAt=upd['orders.'+id+'.notDeliveredAt'];
+  o.feedback=feedback;
+  if(draft.type==='Order not received'){o.status='NOT_DELIVERED';o.notDeliveredAt=upd['orders.'+id+'.notDeliveredAt'];}
+  FEEDBACK_OPEN=null;delete FEEDBACK_DRAFT[id];
   renderTrackOrders(MY_ORDERS);renderHistory();
-  toast('Shop informed — order marked NOT DELIVERED');
-  setTab('cart');
+  toast('Feedback sent to shop');
+  if(draft.type==='Order not received')setTab('cart');
  }).catch(e=>{console.error(e);toast('Could not send. Please call 056 239 3777');});
 }
+function markNotReceived(id){
+ /* kept for compatibility: routes through feedback */
+ FEEDBACK_DRAFT[id]={type:'Order not received',text:''};
+ sendFeedback(id);
+}
+function isDeliveredIssue(o){
+ return o.status==='NOT_DELIVERED'||(o.status==='DONE'&&o.feedback&&o.feedback.status!=='resolved');
+}
+function renderDelivered(){
+ const el=document.getElementById('deliveredList');
+ const list=Object.values(ORDERS||{}).filter(isDeliveredIssue)
+  .sort((a,b)=>((b.feedback&&b.feedback.time)||b.notDeliveredAt||b.time)-((a.feedback&&a.feedback.time)||a.notDeliveredAt||a.time));
+ const badge=document.getElementById('deliveredBadge');
+ if(badge){badge.textContent=list.length;badge.classList.toggle('hidden',!list.length);}
+ const cnt=document.getElementById('deliveredCount');
+ if(cnt)cnt.textContent=list.length?'• '+list.length+' issue order(s)':'';
+ if(!el)return;
+ if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No feedback / returned orders</div>';return;}
+ el.innerHTML=list.map(o=>{
+  const d=new Date(o.time);
+  const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const fb=o.feedback;
+  return '<div class="bg-white rounded-2xl shadow p-3 border-4 '+(o.status==='NOT_DELIVERED'?'border-red-500':'border-amber-400')+'">'
+  +'<div class="flex items-center gap-2"><span class="font-black '+(o.status==='NOT_DELIVERED'?'text-red-600':'text-amber-600')+'">'+(o.status==='NOT_DELIVERED'?'⚠️ NOT DELIVERED':'✅ Delivered — feedback')+'</span>'
+  +'<span class="text-xs text-slate-400 font-bold">'+when+'</span>'
+  +'<span class="ml-auto price-tag">'+money(o.total)+'</span></div>'
+  +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • <span class="price-tag text-xs">'+esc(o.payment)+'</span>':'')+'</div>'
+  +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
+  +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
+  +(fb&&fb.status!=='resolved'?'<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3"><div class="font-black text-amber-700">💬 '+esc(fb.type||'Feedback')+'</div>'
+    +(fb.text?'<div class="text-sm font-bold text-slate-700 mt-1">'+esc(fb.text)+'</div>':'')
+    +(fb.time?'<div class="text-xs font-bold text-slate-400 mt-1">'+new Date(fb.time).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</div>':'')+'</div>':'')
+  +(o.status==='NOT_DELIVERED'
+    ?'<button class="w-full mt-3 font-black rounded-full py-3 bg-green-600 text-white text-base" onclick="setOrderStatus(\''+o.id+'\',\'SHIPPED\')">🚚 MARK SHIPPED AGAIN</button>'
+    :'')
+  +(fb&&fb.status!=='resolved'
+    ?'<button class="w-full mt-2 font-black rounded-full py-3 bg-sky-700 text-white" onclick="resolveFeedback(\''+o.id+'\')">✅ MARK FEEDBACK RESOLVED</button>'
+    :'')
+  +'</div>';
+ }).join('');
+}
+function resolveFeedback(id){
+ const o=ORDERS[id];if(!o||!DB||!o.feedback)return;
+ const upd={};
+ upd['orders.'+id+'.feedback.status']='resolved';
+ upd['orders.'+id+'.feedback.resolvedAt']=Date.now();
+ DB.collection('pettycash').doc('customer-orders').update(upd)
+  .then(()=>toast('Feedback resolved'))
+  .catch(e=>{console.error(e);toast('Could not update');});
+}
 function renderOrders(){
- const list=Object.values(ORDERS).filter(o=>o.status!=='DONE'&&o.status!=='MERGED').sort((a,b)=>b.time-a.time);
+ const list=Object.values(ORDERS).filter(o=>o.status!=='DONE'&&o.status!=='MERGED'&&o.status!=='NOT_DELIVERED').sort((a,b)=>b.time-a.time);
  renderMergeBar();
  document.getElementById('ordersCount').textContent='• '+list.length+' active';
  if(!list.length){document.getElementById('ordersList').innerHTML='<div class="text-slate-500 font-bold text-center py-8">No active orders</div>';return;}
