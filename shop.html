@@ -5,7 +5,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221h';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221i';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -113,7 +113,7 @@ button:active{transform:scale(.94)}
   <button class="font-black text-sky-800 bg-white rounded-full px-4 py-2 shadow mb-3" onclick="setTab('offers')">← BACK</button>
   <div class="bg-white rounded-3xl shadow overflow-hidden">
    <div class="relative bg-white"><div id="itemNoImg" class="hidden w-full h-80 items-center justify-center text-8xl">📦</div><img id="itemImg" class="w-full h-80 object-contain p-4" alt="">
-   <span class="absolute top-3 left-3 bg-red-600 text-white text-xs font-black px-3 py-1 rounded-full">OFFER</span></div>
+   <span id="itemTag" class="absolute top-3 left-3 bg-red-600 text-white text-xs font-black px-3 py-1 rounded-full">OFFER</span></div>
    <div class="p-4">
     <div id="itemName" class="font-black text-2xl leading-tight"></div>
     <div class="mt-3"><span id="itemPrice" class="price-tag text-xl"></span></div>
@@ -256,6 +256,34 @@ button:active{transform:scale(.94)}
   </div>
  </div>
 </div>
+<div id="priceModal" class="hidden fixed inset-0 z-[70] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closePriceEdit()">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim">
+  <div class="font-black text-xl text-sky-800">✏️ Edit Price</div>
+  <div id="priceModalName" class="font-bold text-slate-600 text-sm mt-1"></div>
+  <div class="flex items-center gap-2 mt-4"><span class="font-black text-slate-500">AED</span>
+   <input id="priceModalInput" type="number" inputmode="decimal" step="0.01" min="0" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none font-black text-lg" onkeydown="if(event.key==='Enter')savePriceEdit()">
+  </div>
+  <div id="priceModalErr" class="text-red-600 text-sm font-bold mt-1"></div>
+  <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="savePriceEdit()">✅ SAVE PRICE</button>
+  <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closePriceEdit()">Cancel</button>
+ </div>
+</div>
+<div id="tagModal" class="hidden fixed inset-0 z-[70] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closeTagEdit()">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim">
+  <div class="font-black text-xl text-sky-800">🏷️ Edit Tag</div>
+  <div id="tagModalName" class="font-bold text-slate-600 text-sm mt-1"></div>
+  <div class="flex flex-wrap gap-2 mt-4">
+   <button class="bg-red-600 text-white font-black text-sm rounded-full px-3 py-1.5" onclick="setTagPreset('OFFER')">OFFER</button>
+   <button class="bg-red-600 text-white font-black text-sm rounded-full px-3 py-1.5" onclick="setTagPreset('BEST DEAL')">BEST DEAL</button>
+   <button class="bg-green-600 text-white font-black text-sm rounded-full px-3 py-1.5" onclick="setTagPreset('FRESH')">FRESH</button>
+   <button class="bg-purple-600 text-white font-black text-sm rounded-full px-3 py-1.5" onclick="setTagPreset('WOW')">WOW</button>
+   <button class="bg-sky-700 text-white font-black text-sm rounded-full px-3 py-1.5" onclick="setTagPreset('NEW')">NEW</button>
+  </div>
+  <input id="tagModalInput" maxlength="18" placeholder="Tag text (e.g. BEST DEAL)" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none font-black uppercase mt-3" onkeydown="if(event.key==='Enter')saveTagEdit()">
+  <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveTagEdit()">✅ SAVE TAG</button>
+  <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeTagEdit()">Cancel</button>
+ </div>
+</div>
 <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 bg-slate-900 text-white font-bold px-4 py-2.5 rounded-full shadow-lg hidden z-50 text-sm"></div>
 <script>
 const firebaseConfig = {
@@ -268,7 +296,7 @@ const firebaseConfig = {
 };
 let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(); }catch(e){ console.error(e); }
 let BASE_OFFERS=[],OFFERS=[],TAB='offers',ITEM_ID=null,ITEM_QTY=1,PAYMENT='CASH',LAST_QTY_KEY=null;
-let SHOP={paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},added:[]};
+let SHOP={paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[]};
 const ADMIN=new URLSearchParams(location.search).get('admin')==='1';
 if(ADMIN){
  document.getElementById('ordersTab').classList.remove('hidden');
@@ -414,6 +442,7 @@ function openItem(id){
  const noImg=document.getElementById('itemNoImg');noImg.classList.toggle('hidden',!!o.img);noImg.classList.toggle('flex',!o.img);
  document.getElementById('itemName').textContent=o.name;
  document.getElementById('itemPrice').textContent=money(o.price);
+ document.getElementById('itemTag').textContent=o.tag||'OFFER';
  const q=document.getElementById('itemQty');q.textContent=ITEM_QTY;
  document.getElementById('itemAddBtn').classList.toggle('hidden',ADMIN||SHOP.paused);
  document.getElementById('itemQtyRow').classList.toggle('hidden',ADMIN||SHOP.paused);
@@ -439,14 +468,14 @@ function computeOffers(){
    if(SHOP.hidden[id])return;
    const itemPaused=!!(SHOP.pausedItems&&SHOP.pausedItems[id]);
    if(itemPaused&&!ADMIN)return;
-   out.push({id:id,name:o.name,price:(SHOP.prices[id]!=null?SHOP.prices[id]:o.price),img:o.img,paused:itemPaused,libraryId:'lib-'+id});});
+   out.push({id:id,name:o.name,price:(SHOP.prices[id]!=null?SHOP.prices[id]:o.price),img:o.img,paused:itemPaused,libraryId:'lib-'+id,tag:(SHOP.tags&&SHOP.tags[id])||o.tag||'OFFER'});});
  }
  (SHOP.added||[]).forEach(o=>{
   if(SHOP.clearedAt&&o.t&&o.t<=SHOP.clearedAt)return;
   if(SHOP.hidden[o.id])return;
   const itemPaused=!!(SHOP.pausedItems&&SHOP.pausedItems[o.id]);
   if(itemPaused&&!ADMIN)return;
-  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:o.price),img:o.img||resolveLibImg(LIBRARY[o.libraryId]),paused:itemPaused,libraryId:o.libraryId||'',barcode:o.barcode||''});});
+  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:o.price),img:o.img||resolveLibImg(LIBRARY[o.libraryId]),paused:itemPaused,libraryId:o.libraryId||'',barcode:o.barcode||'',tag:(SHOP.tags&&SHOP.tags[o.id])||o.tag||'OFFER'});});
  return out;
 }
 function applyShop(){
@@ -474,10 +503,7 @@ function renderOffers(){
  }
  document.getElementById('offerGrid').innerHTML=OFFERS.map((o,i)=>{
   const adminControls=ADMIN
-   ?'<div class="border-t border-slate-100 pt-2 mt-1 space-y-1.5" onclick="event.stopPropagation()">'
-    +'<div class="flex items-center gap-1"><span class="text-[11px] font-black text-slate-500">AED</span>'
-    +'<input id="offer-price-'+o.id+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+Number(o.price).toFixed(2)+'" class="w-full min-w-0 border-2 border-sky-100 rounded-lg px-1.5 py-1 text-sm font-black outline-none" onclick="event.stopPropagation()">'
-    +'<button class="shrink-0 bg-sky-700 text-white font-black text-[11px] rounded-full px-2.5 py-1.5" onclick="event.stopPropagation();savePrice(\''+o.id+'\',\'offer-price-'+o.id+'\')">SAVE</button></div>'
+   ?'<div class="border-t border-slate-100 pt-2 mt-1" onclick="event.stopPropagation()">'
     +'<div class="flex gap-1.5">'
     +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 '+(o.paused?'bg-green-600 text-white':'bg-amber-100 text-amber-800')+'" onclick="event.stopPropagation();toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶️ RESUME':'⏸️ PAUSE')+'</button>'
     +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 bg-red-50 text-red-600" onclick="event.stopPropagation();removeOffer(\''+o.id+'\')">REMOVE</button>'
@@ -485,9 +511,16 @@ function renderOffers(){
    :'';
   return '<div class="offer-card bg-white rounded-2xl shadow overflow-hidden flex flex-col cursor-pointer'+(o.paused?' opacity-75':'')+'" style="animation-delay:'+Math.min(i*35,350)+'ms" onclick="openItem(\''+o.id+'\')">'
   +'<div class="relative bg-white">'+(o.img?'<img src="'+esc(o.img)+'" alt="'+esc(o.name)+'" loading="lazy" class="w-full h-36 object-contain p-2'+(o.paused?' grayscale':'')+'">':'<div class="w-full h-36 flex items-center justify-center text-5xl">🛒</div>')
-  +'<span class="absolute top-2 left-2 '+(o.paused?'bg-slate-700':'bg-red-600')+' text-white text-[10px] font-black px-2 py-0.5 rounded-full">'+(o.paused?'⏸️ PAUSED':'OFFER')+'</span></div>'
+  +(ADMIN
+     ?'<button class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full" title="Tap to edit tag" onclick="event.stopPropagation();openTagEdit(\''+o.id+'\')">'+esc(o.tag||'OFFER')+' ✏️</button>'
+       +(o.paused?'<span class="absolute top-8 left-2 bg-slate-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">⏸️ PAUSED</span>':'')
+     :'<span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">'+esc(o.tag||'OFFER')+'</span>')
+  +'</div>'
   +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight flex-1">'+esc(o.name)+'</div>'
-  +'<div class="flex items-center justify-between gap-1"><span class="price-tag text-sm">'+money(o.price)+'</span>'+qtyControl(o.id)+'</div>'
+  +(ADMIN
+     ?'<div class="flex items-center gap-1.5"><span class="font-black text-base text-sky-800">'+money(o.price)+'</span>'
+       +'<button class="w-8 h-8 rounded-full bg-sky-100 text-base leading-none" title="Edit price" aria-label="Edit price" onclick="event.stopPropagation();openPriceEdit(\''+o.id+'\')">✏️</button></div>'
+     :'<div class="flex items-center justify-between gap-1"><span class="price-tag text-sm">'+money(o.price)+'</span>'+qtyControl(o.id)+'</div>')
   +adminControls+'</div></div>';
  }).join('');
 }
@@ -614,7 +647,7 @@ function saveShop(msg){
  if(!DB){toast('No connection');return;}
  DB.collection('pettycash').doc('shop-offers').set({
   paused:!!SHOP.paused,cleared:!!SHOP.cleared,clearedAt:SHOP.clearedAt||0,
-  prices:SHOP.prices||{},hidden:SHOP.hidden||{},pausedItems:SHOP.pausedItems||{},added:SHOP.added||[],updated:Date.now()
+  prices:SHOP.prices||{},hidden:SHOP.hidden||{},pausedItems:SHOP.pausedItems||{},tags:SHOP.tags||{},added:SHOP.added||[],updated:Date.now()
  },{merge:true}).then(()=>{if(msg)toast(msg);}).catch(e=>{console.error(e);toast('Could not save online');});
 }
 function togglePause(){
@@ -640,6 +673,46 @@ function savePrice(id,inputId){
  if(!(v>0)){toast('Enter a valid price');inp.focus();return;}
  SHOP.prices[id]=Math.round(v*100)/100;
  saveShop('Price updated');
+}
+let EDIT_PRICE_ID=null,EDIT_TAG_ID=null;
+function openPriceEdit(id){
+ const o=findOffer(id);if(!o)return;
+ EDIT_PRICE_ID=id;
+ document.getElementById('priceModalName').textContent=o.name;
+ const inp=document.getElementById('priceModalInput');
+ inp.value=Number(o.price).toFixed(2);
+ document.getElementById('priceModalErr').textContent='';
+ document.getElementById('priceModal').classList.remove('hidden');
+ setTimeout(()=>{inp.focus();inp.select();},80);
+}
+function closePriceEdit(){EDIT_PRICE_ID=null;document.getElementById('priceModal').classList.add('hidden');}
+function savePriceEdit(){
+ if(!EDIT_PRICE_ID)return;
+ const inp=document.getElementById('priceModalInput');
+ const v=parseFloat(inp.value);
+ if(!(v>0)){document.getElementById('priceModalErr').textContent='Enter a valid price';inp.focus();return;}
+ SHOP.prices[EDIT_PRICE_ID]=Math.round(v*100)/100;
+ closePriceEdit();
+ saveShop('Price updated');
+}
+function openTagEdit(id){
+ const o=findOffer(id);if(!o)return;
+ EDIT_TAG_ID=id;
+ document.getElementById('tagModalName').textContent=o.name;
+ const inp=document.getElementById('tagModalInput');
+ inp.value=o.tag||'OFFER';
+ document.getElementById('tagModal').classList.remove('hidden');
+ setTimeout(()=>{inp.focus();inp.select();},80);
+}
+function closeTagEdit(){EDIT_TAG_ID=null;document.getElementById('tagModal').classList.add('hidden');}
+function setTagPreset(t){const inp=document.getElementById('tagModalInput');inp.value=t;inp.focus();}
+function saveTagEdit(){
+ if(!EDIT_TAG_ID)return;
+ const tag=document.getElementById('tagModalInput').value.trim().toUpperCase().slice(0,18)||'OFFER';
+ if(!SHOP.tags)SHOP.tags={};
+ SHOP.tags[EDIT_TAG_ID]=tag;
+ closeTagEdit();
+ saveShop('Tag updated');
 }
 function removeOffer(id){
  if(id.indexOf('added-')===0){SHOP.added=(SHOP.added||[]).filter(o=>o.id!==id);delete SHOP.prices[id];}
@@ -878,7 +951,7 @@ function startShopSync(){
   if(doc.exists){
    const d=doc.data()||{};
    SHOP={paused:!!d.paused,cleared:!!d.cleared,clearedAt:d.clearedAt||0,
-    prices:d.prices||{},hidden:d.hidden||{},pausedItems:d.pausedItems||{},added:Array.isArray(d.added)?d.added:[]};
+    prices:d.prices||{},hidden:d.hidden||{},pausedItems:d.pausedItems||{},tags:d.tags||{},added:Array.isArray(d.added)?d.added:[]};
   }
   SHOP_LOADED=true;
   applyShop();maybeSeedLibrary();
