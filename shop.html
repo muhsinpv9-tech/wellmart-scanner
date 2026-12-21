@@ -800,6 +800,7 @@ function renderHistory(){
   +(ADMIN&&o.name?'<div class="font-black mt-1">'+esc(o.name)+' • <a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a></div>':'')
   +(o.building?'<div class="text-sm text-slate-600">📍 '+esc(o.building)+', Flat '+esc(o.flat)+(o.payment?' • '+esc(o.payment):'')+'</div>':'')
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
+  +(!ADMIN&&!merged?'<a href="tel:0562393777" class="block text-center mt-3 bg-yellow-400 text-slate-900 font-black rounded-full px-5 py-3">📞 Order not received? Call us<br><span class="text-sm">056 239 3777</span></a>':'')
   +'</div>';
  }).join('');
 }
