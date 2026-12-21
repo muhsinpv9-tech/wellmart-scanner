@@ -7,7 +7,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221q';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221r';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -76,7 +76,6 @@ button:active{transform:scale(.94)}
  </div>
  <nav id="mainNav" class="max-w-3xl mx-auto flex" style="background:rgba(0,0,0,.18)">
   <button class="tab-btn active" data-tab="offers" onclick="setTab('offers')">🔥 OFFERS</button>
-  <button class="tab-btn" data-tab="shopping" onclick="setTab('shopping')">🛍️ SHOPPING</button>
   <button id="cartTab" class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="manageTab" class="tab-btn hidden" data-tab="manage" onclick="setTab('manage')">🛠️ MANAGE</button>
   <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
@@ -116,17 +115,6 @@ button:active{transform:scale(.94)}
   </div>
   <div id="offerGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
  </section>
- <section id="tab-shopping" class="hidden">
-  <div class="bg-sky-700 text-white font-black text-center rounded-xl py-2.5 mb-3">🛍️ SHOPPING — FULL CATALOGUE</div>
-  <div class="relative mb-2">
-   <input id="shopSearch" placeholder="🔍 Search name / barcode / group..." autocomplete="off" class="w-full border-2 border-sky-100 bg-white rounded-full pl-4 pr-12 py-3 outline-none font-bold shadow-sm" oninput="onShopSearch(this.value)">
-   <button id="shopSearchClear" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-black" onclick="clearShopSearch()">✕</button>
-  </div>
-  <select id="shopGroup" class="w-full border-2 border-sky-100 bg-white rounded-full px-4 py-3 outline-none font-bold shadow-sm mb-2" onchange="onShopGroup(this.value)"><option value="">All groups</option></select>
-  <div id="shopCount" class="text-xs font-bold text-slate-500 mb-2"></div>
-  <div id="shopGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
-  <button id="shopMore" class="hidden w-full bg-sky-700 text-white font-black rounded-full py-3.5 mt-4" onclick="shopShowMore()">SHOW MORE ITEMS</button>
- </section>
  <section id="tab-item" class="hidden">
   <button class="font-black text-sky-800 bg-white rounded-full px-4 py-2 shadow mb-3" onclick="backFromItem()">← BACK</button>
   <div class="bg-white rounded-3xl shadow overflow-hidden">
@@ -151,7 +139,7 @@ button:active{transform:scale(.94)}
  <section id="tab-cart" class="hidden">
   <div id="trackCard" class="hidden bg-white rounded-2xl shadow p-4 mb-3"></div>
   <div id="cartList" class="space-y-2"></div>
-  <div id="cartEmpty" class="text-center py-10 text-slate-500 font-bold">🧺 Your cart is empty<br><span class="text-sm">Add items from OFFERS or SHOPPING</span></div>
+  <div id="cartEmpty" class="text-center py-10 text-slate-500 font-bold">🧺 Your cart is empty<br><span class="text-sm">Add items from OFFERS</span></div>
   <div id="cartForm" class="hidden">
    <div class="flex justify-between font-black text-lg bg-white rounded-xl px-4 py-3 mt-3 shadow"><span>TOTAL</span><span id="cartTotal" class="text-sky-700"></span></div>
    <div class="bg-white rounded-xl p-4 mt-3 shadow space-y-2">
@@ -332,7 +320,7 @@ let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(
 let OFFERS=[],TAB='offers',ITEM_ID=null,ITEM_QTY=1,PAYMENT='CASH',LAST_QTY_KEY=null;
 let SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{}};
 let OFFER_SEARCH='';
-let MASTER=[],MASTER_BY_KEY={},MASTER_LOADED=false,MASTER_LOADING=false,MASTER_ERROR=false,SELECTED_MASTER=null,MODAL_PIC='',SHOP_SEARCH='',SHOP_GROUP='',SHOP_LIMIT=60,ITEM_BACK='offers';
+let MASTER=[],MASTER_BY_KEY={},MASTER_LOADED=false,MASTER_LOADING=false,MASTER_ERROR=false,SELECTED_MASTER=null,MODAL_PIC='',ITEM_BACK='offers';
 const ADMIN=false; /* customer root: shop side is not available here */
 if(ADMIN){
  document.getElementById('ordersTab').classList.remove('hidden');
@@ -352,6 +340,7 @@ function loadCartForCustomer(){
  else{ /* migrate old single cart once */
   try{const old=JSON.parse(localStorage.getItem('wellmart_shop_cart')||'{}');if(old&&Object.keys(old).length){CART=old;localStorage.removeItem('wellmart_shop_cart');}}catch(e){}
  }
+ Object.keys(CART).forEach(key=>{if(key.indexOf('master-')===0)delete CART[key];});
 }
 function updateCustomerUI(){
  const profileBtn=document.getElementById('profileBtn');
@@ -469,7 +458,7 @@ function updateBadge(pop){const b=document.getElementById('cartBadge'),n=cartCou
  updateFloatOrder();}
 function updateFloatOrder(){
  const btn=document.getElementById('floatOrder');if(!btn)return;
- const show=!ADMIN&&!!CUSTOMER&&cartCount()>0&&['offers','shopping','item','cart'].indexOf(TAB)>=0;
+ const show=!ADMIN&&!!CUSTOMER&&cartCount()>0&&['offers','item','cart'].indexOf(TAB)>=0;
  btn.classList.toggle('hidden',!show);
  if(show)btn.innerHTML='🧺 GO TO CART • '+cartCount()+' • '+money(cartTotal())+' →';
 }
@@ -484,16 +473,16 @@ function setTab(t){
  if(t==='delivered'&&!ADMIN)t='offers';
  if(t==='manage'&&!ADMIN)t='offers';
  if(t==='items')t='manage';
+ if(t==='shopping')t='offers'; /* no customer catalogue */
  if(t==='cart'&&ADMIN)t='offers';
  TAB=t;
  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===(t==='item'?ITEM_BACK:t)));
- ['login','offers','shopping','item','cart','orders','manage','history','delivered'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
+ ['login','offers','item','cart','orders','manage','history','delivered'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
  /* Customer item page: no Wellmart heading/header at all */
  document.getElementById('appHeader').classList.toggle('hidden',t==='item');
  const sec=document.getElementById('tab-'+t);
  sec.classList.remove('page-anim','page-slide');void sec.offsetWidth;
  sec.classList.add(t==='item'?'page-slide':'page-anim');
- if(t==='shopping'){loadMaster();renderShopping();}
  if(t==='cart')renderCart(); if(t==='orders')loadOrders(); if(t==='manage'){loadMaster();renderManage();renderItems();}
  if(t==='history'){if(ADMIN)loadOrders();renderHistory();}
  if(t==='delivered'){loadOrders();renderDelivered();}
@@ -509,7 +498,8 @@ function qtyControl(key){
 }
 const CATALOG={};
 function addItem(key){
- const isOffer=key.indexOf('master-')!==0;
+ if(key.indexOf('master-')===0)return; /* catalogue items are not orderable */
+ const isOffer=true;
  if(isOffer&&SHOP.paused){toast('Promotion paused');return;}
  if(isOffer&&promoEnded()){toast('Offer ended');return;}
  let it=CATALOG[key];
@@ -522,8 +512,8 @@ function changeQty(key,d){if(!CART[key])return;CART[key].qty+=d;if(CART[key].qty
 function findOffer(id){return OFFERS.find(o=>o.id===id);}
 function backFromItem(){setTab(ITEM_BACK||'offers');}
 function openItem(id){
- const o=findOffer(id)||MASTER_BY_KEY[id];if(!o)return;
- ITEM_BACK=(TAB==='shopping'||TAB==='cart')?TAB:'offers';
+ const o=findOffer(id)||(ADMIN?MASTER_BY_KEY[id]:null);if(!o)return;
+ ITEM_BACK=(TAB==='cart')?TAB:'offers';
  ITEM_ID=id;ITEM_QTY=CART[id]?CART[id].qty:1;
  const img=document.getElementById('itemImg');
  img.src=o.img||'';img.alt=o.name;img.classList.toggle('hidden',!o.img);
@@ -542,7 +532,7 @@ function openItem(id){
 }
 function itemQtyChange(d){ITEM_QTY=Math.max(1,ITEM_QTY+d);const q=document.getElementById('itemQty');q.textContent=ITEM_QTY;q.classList.remove('qty-pop');void q.offsetWidth;q.classList.add('qty-pop');}
 function addFromItem(){
- const o=findOffer(ITEM_ID)||MASTER_BY_KEY[ITEM_ID];if(!o||!(o.price>0))return;
+ const o=findOffer(ITEM_ID);if(!o||!(o.price>0))return;
  if(ITEM_ID.indexOf('master-')!==0&&SHOP.paused){toast('Promotion paused');return;}
  CATALOG[ITEM_ID]={name:o.name,price:o.price};
  CART[ITEM_ID]={name:o.name,price:o.price,qty:ITEM_QTY};
@@ -552,7 +542,7 @@ function setPayment(p){PAYMENT=p;
  const c=document.getElementById('payCash'),d=document.getElementById('payCard');
  c.style.background=p==='CASH'?'#0F7AB9':'#fff';c.style.color=p==='CASH'?'#fff':'#0F7AB9';c.style.borderColor='#0F7AB9';
  d.style.background=p==='CARD'?'#0F7AB9':'#fff';d.style.color=p==='CARD'?'#fff':'#0F7AB9';d.style.borderColor='#0F7AB9';}
-function refreshLists(){renderOffers();if(TAB==='shopping')renderShopping();if(TAB==='cart')renderCart();}
+function refreshLists(){renderOffers();if(TAB==='cart')renderCart();}
 function computeOffers(){
  const out=[];
  (SHOP.added||[]).forEach(o=>{
@@ -932,7 +922,7 @@ function startItemsSync(){
   }
   ITEMS_LOADED=true;
   applyShop(); /* offer images may resolve from library */
-  refreshMasterPhotos();if(TAB==='shopping')renderShopping();
+  refreshMasterPhotos();
   if(TAB==='manage')renderItems();
  },e=>console.error(e));
 }
@@ -1510,51 +1500,17 @@ function refreshMasterPhotos(){
  MASTER.forEach(o=>{o.img=maps.byBarcode[o.barcode]||maps.byName[normName(o.name)]||o.img||'';});
 }
 function loadMaster(force){
+ if(!ADMIN)return; /* item master is shop-side only — customers never load it */
  if(MASTER_LOADING||(MASTER_LOADED&&!force))return;
  MASTER_LOADING=true;MASTER_ERROR=false;
- const grid=document.getElementById('shopGrid');
- if(grid&&!MASTER.length)grid.innerHTML='<div class="col-span-2 sm:col-span-3 text-center py-10 text-slate-500 font-bold">Loading catalogue...</div>';
  fetch('item-master.json?v=143').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(rows=>{
   MASTER=rows.map(r=>({id:'master-'+r[0],barcode:String(r[0]),name:r[1],price:Number(r[4])||0,group:r[9]||'',unit:r[6]||'',cf:r[5],isMain:!!r[8],img:''}));
-  MASTER_BY_KEY={};MASTER.forEach(o=>{MASTER_BY_KEY[o.id]=o;if(o.price>0)CATALOG[o.id]={name:o.name,price:o.price};});
+  MASTER_BY_KEY={};MASTER.forEach(o=>{MASTER_BY_KEY[o.id]=o;});
   refreshMasterPhotos();
-  const groups=Array.from(new Set(MASTER.map(o=>o.group).filter(Boolean))).sort();
-  const sel=document.getElementById('shopGroup');
-  if(sel)sel.innerHTML='<option value="">All groups ('+groups.length+')</option>'+groups.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join('');
   MASTER_LOADED=true;MASTER_LOADING=false;
-  renderShopping();if(TAB==='cart')renderCart();if(TAB==='manage')renderItems(true);
- }).catch(e=>{console.error(e);MASTER_LOADING=false;MASTER_ERROR=true;if(TAB==='manage')renderItems(true);
-  if(grid)grid.innerHTML='<div class="col-span-2 sm:col-span-3 text-center py-10 text-red-600 font-bold">Catalogue failed to load.<br><span class="text-sm">Please refresh, or call <a class="text-sky-700" href="tel:0562393777">056 239 3777</a></span></div>';});
+  if(TAB==='manage')renderItems(true);
+ }).catch(e=>{console.error(e);MASTER_LOADING=false;MASTER_ERROR=true;if(TAB==='manage')renderItems(true);});
 }
-function onShopSearch(v){SHOP_SEARCH=String(v||'').trim().toUpperCase();SHOP_LIMIT=60;
- document.getElementById('shopSearchClear').classList.toggle('hidden',!SHOP_SEARCH);renderShopping();}
-function clearShopSearch(){const i=document.getElementById('shopSearch');i.value='';onShopSearch('');i.focus();}
-function onShopGroup(v){SHOP_GROUP=v||'';SHOP_LIMIT=60;renderShopping();}
-function shopShowMore(){SHOP_LIMIT+=60;renderShopping();}
-function renderShopping(){
- const grid=document.getElementById('shopGrid');if(!grid)return;
- if(!MASTER_LOADED){loadMaster();return;}
- const words=SHOP_SEARCH.split(/\s+/).filter(Boolean);
- let list=MASTER;
- if(SHOP_GROUP)list=list.filter(o=>o.group===SHOP_GROUP);
- if(words.length)list=list.filter(o=>{const hay=(o.name+' '+o.barcode+' '+o.group).toUpperCase();return words.every(w=>hay.indexOf(w)>=0);});
- const count=document.getElementById('shopCount');
- if(count)count.textContent=list.length.toLocaleString()+' items'+(SHOP_GROUP?' in '+SHOP_GROUP:'')+(words.length?' matching "'+SHOP_SEARCH+'"':' — search or pick a group');
- const shown=list.slice(0,SHOP_LIMIT);
- document.getElementById('shopMore').classList.toggle('hidden',list.length<=SHOP_LIMIT);
- if(!shown.length){grid.innerHTML='<div class="col-span-2 sm:col-span-3 text-center py-10 text-slate-500 font-bold">🔍 No item found<br><span class="text-sm">Try another name, or call <a class="text-sky-700" href="tel:0562393777">056 239 3777</a></span></div>';return;}
- grid.innerHTML=shown.map((o,i)=>
-  '<div class="offer-card bg-white rounded-2xl shadow overflow-hidden flex flex-col cursor-pointer" style="animation-delay:'+Math.min(i*20,300)+'ms" onclick="openItem(\''+o.id+'\')">'
-  +'<div class="relative bg-white">'+(o.img?'<img src="'+esc(o.img)+'" alt="'+esc(o.name)+'" loading="lazy" class="w-full h-36 object-contain p-2">':'<div class="w-full h-36 flex items-center justify-center text-5xl">🛒</div>')
-  +'<span class="absolute top-2 left-2 bg-sky-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">'+esc(o.group||'ITEM')+'</span></div>'
-  +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight flex-1">'+esc(o.name)+'</div>'
-  +'<div class="text-[11px] font-bold text-slate-400">'+esc(o.barcode)+(o.unit?' • '+esc(o.unit):'')+'</div>'
-  +(o.price>0
-     ?'<div class="flex items-center justify-between gap-1"><span class="price-tag text-sm">'+money(o.price)+'</span>'+qtyControl(o.id)+'</div>'
-     :'<div class="flex items-center justify-between gap-1"><span class="font-black text-xs text-sky-800">CALL FOR PRICE</span><a href="tel:0562393777" onclick="event.stopPropagation()" class="add-btn" style="text-decoration:none">📞 CALL</a></div>')
-  +'</div></div>').join('');
-}
-
 startShopSync();startItemsSync();if(ADMIN)loadMaster();
 updateCustomerUI();updateBadge();setPayment('CASH');startTracking();
 if(!ADMIN&&!CUSTOMER)setTab('login');
