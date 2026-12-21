@@ -7,7 +7,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221t';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221u';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -194,7 +194,8 @@ button:active{transform:scale(.94)}
   </div>
   <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3 text-sm font-bold text-sky-800">✏️ Price, offer duration, pause and remove are edited on the OFFERS page cards.</div>
   <div class="bg-white rounded-2xl shadow p-4 mt-4">
-   <button id="clearAllBtn" class="w-full bg-red-600 text-white font-black rounded-full py-3.5" onclick="clearAllOffers()">🗑️ CLEAR ALL OFFERS</button>
+   <button id="clearAllBtn" class="w-full bg-red-600 text-white font-black rounded-full py-3.5" onclick="clearAllOffers()">🧹 CLEAR ALL OFFERS</button>
+   <div class="text-xs font-bold text-slate-500 mt-1.5 text-center">Ends every offer price, tag and countdown now — items stay in the app at normal selling price.</div>
   </div>
  </section>
  <section id="tab-orders" class="hidden">
@@ -608,6 +609,7 @@ function applyShop(){
  OFFERS=computeOffers();
  Object.keys(CATALOG).forEach(k=>{if(k.indexOf('master-')!==0)delete CATALOG[k];});
  OFFERS.forEach(o=>{CATALOG[o.id]={name:o.name,price:o.price};});
+ let cartChanged=false;OFFERS.forEach(o=>{if(CART[o.id]&&CART[o.id].price!==o.price){CART[o.id].price=o.price;CART[o.id].name=o.name;cartChanged=true;}});if(cartChanged)saveCart();
  renderOffers();updateAppLiveUI();
  if(TAB==='cart')renderCart();
  if(TAB==='manage')renderManage();
@@ -833,13 +835,28 @@ function clearEndEdit(){
  saveShop('Offer end cleared');
 }
 let CLEAR_ARMED=false;
+function runningOfferCount(){
+ return (SHOP.added||[]).filter(o=>{
+  const endsAt=(SHOP.ends&&SHOP.ends[o.id])||o.endsAt||0;
+  const expired=!!(endsAt&&Date.now()>endsAt);
+  const hasOffer=(o.offerPrice>0)||(!o.sellingPrice&&o.price>0)||!!(SHOP.tags&&SHOP.tags[o.id])||!!o.tag;
+  return hasOffer&&!expired;
+ }).length;
+}
 function clearAllOffers(){
  const btn=document.getElementById('clearAllBtn');
- if(!CLEAR_ARMED){CLEAR_ARMED=true;btn.textContent='⚠️ TAP AGAIN TO CLEAR ALL OFFERS';
-  setTimeout(()=>{CLEAR_ARMED=false;btn.textContent='🗑️ CLEAR ALL OFFERS';},4000);return;}
- CLEAR_ARMED=false;btn.textContent='🗑️ CLEAR ALL OFFERS';
- SHOP.added=[];SHOP.prices={};SHOP.hidden={};SHOP.pausedItems={};SHOP.tags={};SHOP.ends={};SHOP.offerEndsAt=0;SHOP.cleared=false;SHOP.clearedAt=Date.now();
- saveShop('All offers cleared');
+ const n=runningOfferCount();
+ if(!n){toast('No running offers');return;}
+ if(!CLEAR_ARMED){CLEAR_ARMED=true;btn.textContent='⚠️ TAP AGAIN — END '+n+' OFFER'+(n===1?'':'S')+', ITEMS STAY NORMAL';
+  setTimeout(()=>{CLEAR_ARMED=false;btn.textContent='🧹 CLEAR ALL OFFERS';},5000);return;}
+ CLEAR_ARMED=false;btn.textContent='🧹 CLEAR ALL OFFERS';
+ /* End offers only: items stay in the app at normal selling price. */
+ (SHOP.added||[]).forEach(o=>{
+  if(!(o.sellingPrice>0))o.sellingPrice=o.price||0; /* legacy item: its price becomes the normal price */
+  o.offerPrice=0;o.tag='';o.endsAt=0;o.price=o.sellingPrice;
+ });
+ SHOP.prices={};SHOP.tags={};SHOP.ends={};SHOP.offerEndsAt=0;
+ saveShop(n+' offer'+(n===1?'':'s')+' cleared — items stay at normal price');
 }
 function savePrice(id,inputId){
  const inp=document.getElementById(inputId||('price-'+id));if(!inp)return;
