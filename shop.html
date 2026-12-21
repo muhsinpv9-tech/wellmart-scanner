@@ -40,15 +40,36 @@ button:active{transform:scale(.94)}
   </div>
   <a href="tel:0562393777" class="ml-auto shrink-0 bg-yellow-400 text-slate-900 font-black rounded-full px-3 py-2 text-sm">📞 056 239 3777</a>
  </div>
- <nav class="max-w-3xl mx-auto flex" style="background:rgba(0,0,0,.18)">
+ <nav id="mainNav" class="max-w-3xl mx-auto flex" style="background:rgba(0,0,0,.18)">
   <button class="tab-btn active" data-tab="offers" onclick="setTab('offers')">🔥 OFFERS</button>
   <button id="cartTab" class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="manageTab" class="tab-btn hidden" data-tab="manage" onclick="setTab('manage')">🛠️ MANAGE</button>
   <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
  </nav>
+ <div id="custBar" class="hidden" style="background:rgba(0,0,0,.28)">
+  <div class="max-w-3xl mx-auto px-3 py-1.5 flex items-center gap-2 text-sm">
+   <span id="custHi" class="font-black text-yellow-300 truncate"></span>
+   <button class="ml-auto shrink-0 bg-white/20 text-white font-black rounded-full px-3 py-1 text-xs" onclick="changeCustomer()">🔁 CHANGE NUMBER</button>
+   <button class="shrink-0 bg-white/20 text-white font-black rounded-full px-3 py-1 text-xs" onclick="logoutCustomer()">LOGOUT</button>
+  </div>
+ </div>
 </header>
 <main class="max-w-3xl mx-auto px-3 py-3 pb-24">
  <div id="status" class="text-center text-xs font-bold text-slate-500 min-h-[16px]"></div>
+ <section id="tab-login" class="hidden">
+  <div class="bg-white rounded-3xl shadow p-6 mt-4 max-w-md mx-auto page-anim">
+   <div class="text-center text-6xl">🛒</div>
+   <div class="font-black text-2xl text-sky-800 text-center mt-2">Welcome to Well Mart</div>
+   <div class="text-slate-500 font-bold text-center text-sm mt-1">Enter your name and mobile number to start ordering.<br>Your cart and orders are saved for your number.</div>
+   <div class="space-y-2 mt-5">
+    <input id="loginName" placeholder="Your name *" autocomplete="name" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none">
+    <input id="loginMobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="Mobile number * (e.g. 056 123 4567)" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none" onkeydown="if(event.key==='Enter')loginCustomer()">
+    <div id="loginErr" class="text-red-600 text-sm font-bold"></div>
+    <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5" onclick="loginCustomer()">✅ START ORDERING</button>
+    <div class="text-center text-xs text-slate-500">🚚 Free home delivery • <a class="text-sky-700 font-bold" href="tel:0562393777">📞 056 239 3777</a></div>
+   </div>
+  </div>
+ </section>
  <section id="tab-offers">
   <div id="winterBanner" class="bg-yellow-400 text-slate-900 font-black text-center rounded-xl py-2 mb-3">❄️ HELLO WINTER OFFERS ❄️</div>
   <div id="adminPausedNote" class="hidden bg-red-600 text-white font-black text-center rounded-xl py-2 mb-3">⏸️ PROMOTION PAUSED — customers cannot order</div>
@@ -88,7 +109,8 @@ button:active{transform:scale(.94)}
    <div class="flex justify-between font-black text-lg bg-white rounded-xl px-4 py-3 mt-3 shadow"><span>TOTAL</span><span id="cartTotal" class="text-sky-700"></span></div>
    <div class="bg-white rounded-xl p-4 mt-3 shadow space-y-2">
     <div class="font-black text-sky-800">Delivery Details</div>
-    <input id="custPhone" type="tel" inputmode="tel" placeholder="Mobile number *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
+    <input id="custName" placeholder="Your name" readonly class="w-full border-2 border-sky-100 bg-sky-50 rounded-xl px-3 py-2.5 outline-none font-bold">
+    <input id="custPhone" type="tel" inputmode="tel" placeholder="Mobile number *" readonly class="w-full border-2 border-sky-100 bg-sky-50 rounded-xl px-3 py-2.5 outline-none font-bold">
     <input id="custBuilding" placeholder="Building name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
     <input id="custFlat" placeholder="Flat number *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none">
     <div class="font-black text-sky-800 pt-1">Payment</div>
@@ -158,22 +180,81 @@ if(ADMIN){
  document.getElementById('manageTab').classList.remove('hidden');
  document.getElementById('cartTab').classList.add('hidden');
 }
-let CART={}; try{ CART=JSON.parse(localStorage.getItem('wellmart_shop_cart')||'{}'); }catch(e){ CART={}; }
+let CUSTOMER=null; try{ CUSTOMER=JSON.parse(localStorage.getItem('wellmart_customer')||'null'); }catch(e){ CUSTOMER=null; }
+function mobileKey(m){let d=String(m||'').replace(/\D/g,'');if(d.indexOf('00971')===0)d=d.slice(5);else if(d.indexOf('971')===0&&d.length>=12)d=d.slice(3);if(d.length===10&&d[0]==='0')d=d.slice(1);return d;}
+let CART={};
+function loadCartForCustomer(){
+ CART={};
+ if(ADMIN||!CUSTOMER)return;
+ let all={};try{all=JSON.parse(localStorage.getItem('wellmart_shop_carts')||'{}');}catch(e){all={};}
+ const k=mobileKey(CUSTOMER.mobile);
+ if(all[k])CART=all[k];
+ else{ /* migrate old single cart once */
+  try{const old=JSON.parse(localStorage.getItem('wellmart_shop_cart')||'{}');if(old&&Object.keys(old).length){CART=old;localStorage.removeItem('wellmart_shop_cart');}}catch(e){}
+ }
+}
+function updateCustomerUI(){
+ const bar=document.getElementById('custBar');
+ if(!ADMIN&&CUSTOMER){
+  bar.classList.remove('hidden');
+  document.getElementById('custHi').textContent='👋 Hi '+CUSTOMER.name+' • '+CUSTOMER.mobile;
+  document.getElementById('custName').value=CUSTOMER.name;
+  document.getElementById('custPhone').value=CUSTOMER.mobile;
+ }else bar.classList.add('hidden');
+ const nav=document.getElementById('mainNav');
+ if(nav)nav.classList.toggle('hidden',!ADMIN&&!CUSTOMER);
+}
+function loginCustomer(){
+ const name=document.getElementById('loginName').value.trim();
+ const mobile=document.getElementById('loginMobile').value.trim();
+ const err=document.getElementById('loginErr');
+ if(name.length<2){err.textContent='Please enter your name';return;}
+ if(mobileKey(mobile).length<7){err.textContent='Please enter a valid mobile number';return;}
+ err.textContent='';
+ CUSTOMER={name:name,mobile:mobile};
+ try{localStorage.setItem('wellmart_customer',JSON.stringify(CUSTOMER));}catch(e){}
+ loadCartForCustomer();updateCustomerUI();updateBadge();refreshLists();startTracking(true);
+ toast('Welcome '+name+'!');
+ setTab('offers');
+}
+function logoutCustomer(){
+ try{localStorage.removeItem('wellmart_customer');}catch(e){}
+ CUSTOMER=null;CART={};updateCustomerUI();updateBadge();refreshLists();startTracking(true);
+ document.getElementById('loginName').value='';document.getElementById('loginMobile').value='';
+ setTab('login');
+}
+function changeCustomer(){
+ const name=CUSTOMER?CUSTOMER.name:'';
+ try{localStorage.removeItem('wellmart_customer');}catch(e){}
+ CUSTOMER=null;CART={};updateCustomerUI();updateBadge();refreshLists();startTracking(true);
+ document.getElementById('loginName').value=name;document.getElementById('loginMobile').value='';
+ setTab('login');
+ setTimeout(()=>document.getElementById('loginMobile').focus(),100);
+}
+loadCartForCustomer();
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function money(n){return 'AED '+Number(n||0).toFixed(2);}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.remove('hidden','toast-anim');void t.offsetWidth;t.classList.add('toast-anim');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.add('hidden'),1800);}
-function saveCart(pop){try{localStorage.setItem('wellmart_shop_cart',JSON.stringify(CART));}catch(e){} updateBadge(pop);}
+function saveCart(pop){
+ try{
+  if(CUSTOMER){let all={};try{all=JSON.parse(localStorage.getItem('wellmart_shop_carts')||'{}');}catch(e){all={};}
+   all[mobileKey(CUSTOMER.mobile)]=CART;localStorage.setItem('wellmart_shop_carts',JSON.stringify(all));}
+ }catch(e){}
+ updateBadge(pop);
+}
 function cartCount(){return Object.values(CART).reduce((s,i)=>s+i.qty,0);}
 function cartTotal(){return Object.values(CART).reduce((s,i)=>s+i.qty*i.price,0);}
 function updateBadge(pop){const b=document.getElementById('cartBadge'),n=cartCount();b.textContent=n;b.classList.toggle('hidden',!n);
  if(pop&&n){b.classList.remove('badge-pop');void b.offsetWidth;b.classList.add('badge-pop');}}
 function setTab(t){
+ if(!ADMIN&&!CUSTOMER)t='login';
+ if(ADMIN&&t==='login')t='offers';
  if(t==='orders'&&!ADMIN)t='offers';
  if(t==='manage'&&!ADMIN)t='offers';
  if(t==='cart'&&ADMIN)t='offers';
  TAB=t;
  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===(t==='item'?'offers':t)));
- ['offers','item','cart','orders','manage'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
+ ['login','offers','item','cart','orders','manage'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));
  /* Customer item page: no Wellmart heading/header at all */
  document.getElementById('appHeader').classList.toggle('hidden',t==='item');
  const sec=document.getElementById('tab-'+t);
@@ -282,21 +363,24 @@ function renderCart(){
 }
 function placeOrder(){
  if(SHOP.paused){toast('Promotion paused');return;}
- const phone=document.getElementById('custPhone').value.trim();
+ if(!CUSTOMER){setTab('login');return;}
+ const phone=CUSTOMER.mobile;
  const building=document.getElementById('custBuilding').value.trim();
  const flat=document.getElementById('custFlat').value.trim();
  const err=document.getElementById('formErr');
  if(!Object.keys(CART).length){err.textContent='Cart is empty';return;}
- if(!phone||!building||!flat){err.textContent='Please fill mobile number, building name and flat number';return;}
- if(phone.replace(/\D/g,'').length<7){err.textContent='Please enter a valid phone number';return;}
+ if(!building||!flat){err.textContent='Please fill building name and flat number';return;}
  err.textContent='';
  const id='ord-'+Date.now();
- const order={id:id,phone:phone,mobile:phone,building:building,flat:flat,payment:PAYMENT,address:building+', Flat '+flat,
+ const order={id:id,name:CUSTOMER.name,phone:phone,mobile:phone,mobileKey:mobileKey(phone),building:building,flat:flat,payment:PAYMENT,address:building+', Flat '+flat,
   items:Object.values(CART).map(i=>({name:i.name,price:i.price,qty:i.qty})),
   total:Math.round(cartTotal()*100)/100,status:'NEW',time:Date.now()};
  const btn=document.getElementById('placeBtn');btn.disabled=true;btn.textContent='Sending...';
  const done=()=>{
-  try{localStorage.setItem('wellmart_last_order',id);}catch(e){} CART={};saveCart();renderCart();refreshLists();startTracking();
+  try{localStorage.setItem('wellmart_last_order',id);
+   let lo={};try{lo=JSON.parse(localStorage.getItem('wellmart_last_orders')||'{}');}catch(e){lo={};}
+   lo[mobileKey(phone)]=id;localStorage.setItem('wellmart_last_orders',JSON.stringify(lo));}catch(e){}
+  CART={};saveCart();renderCart();refreshLists();startTracking(true);
   document.getElementById('orderDone').classList.remove('hidden');
   document.getElementById('orderDoneText').textContent='Thank you! Total '+money(order.total)+' ('+PAYMENT+'). We will call '+phone+' for delivery to '+building+', Flat '+flat+'.';
   btn.disabled=false;btn.textContent='✅ PLACE ORDER';window.scrollTo(0,0);
@@ -427,25 +511,38 @@ function startShopSync(){
 const ORDER_STEPS=['NEW','ACCEPTED','PROCESSING','SHIPPED'];
 const STEP_LABEL={NEW:'🆕 Order received',ACCEPTED:'👍 Accepted',PROCESSING:'📦 Processing',SHIPPED:'🚚 Shipped / Out for delivery',DONE:'✅ Delivered'};
 let TRACK_UNSUB=null;
-function renderTrack(o){
+function renderTrackOrders(list){
  const card=document.getElementById('trackCard');
- if(!o){card.classList.add('hidden');return;}
- const idx=o.status==='DONE'?ORDER_STEPS.length-1:Math.max(0,ORDER_STEPS.indexOf(o.status));
+ if(!list||!list.length){card.classList.add('hidden');card.innerHTML='';return;}
  card.classList.remove('hidden');
- card.innerHTML='<div class="font-black text-sky-800">📦 Your Order Status</div>'
- +'<div class="text-xs text-slate-400 font-bold mb-3">'+esc(o.id)+' • '+money(o.total)+' • '+esc(o.payment||'')+'</div>'
- +ORDER_STEPS.map((st,i)=>{
-   const done=i<idx||o.status==='DONE',cur=i===idx&&o.status!=='DONE';
-   return '<div class="flex items-center gap-3 py-1.5"><span class="w-8 h-8 rounded-full flex items-center justify-center font-black text-sm shrink-0" style="background:'+(done?'#16a34a':cur?'#FFD400':'#e2e8f0')+';color:'+(done?'#fff':'#334155')+'">'+(done?'✓':i+1)+'</span>'
-   +'<span class="'+(cur?'font-black text-sky-800':done?'font-bold text-green-700':'font-bold text-slate-400')+'">'+STEP_LABEL[st]+(cur?' ← now':'')+'</span></div>';
- }).join('')
- +(o.status==='DONE'?'<div class="font-black text-green-700 mt-2">✅ Delivered. Thank you!</div>':'<div class="text-xs text-slate-500 mt-2">Status updates automatically. We will call '+esc(o.phone)+'.</div>');
+ card.innerHTML='<div class="font-black text-sky-800 mb-1">📦 My Orders</div>'
+ +list.map(o=>{
+  const idx=o.status==='DONE'?ORDER_STEPS.length-1:Math.max(0,ORDER_STEPS.indexOf(o.status));
+  const d=new Date(o.time);
+  const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  return '<div class="border-t border-sky-100 py-3">'
+  +'<div class="text-xs text-slate-400 font-bold">'+when+' • '+money(o.total)+' • '+esc(o.payment||'')+'</div>'
+  +'<div class="text-xs text-slate-500 font-bold mb-1">'+(o.items||[]).map(i=>esc(i.name)+' × '+i.qty).join(', ')+'</div>'
+  +ORDER_STEPS.map((st,i)=>{
+    const done=i<idx||o.status==='DONE',cur=i===idx&&o.status!=='DONE';
+    return '<div class="flex items-center gap-3 py-1"><span class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs shrink-0" style="background:'+(done?'#16a34a':cur?'#FFD400':'#e2e8f0')+';color:'+(done?'#fff':'#334155')+'">'+(done?'✓':i+1)+'</span>'
+    +'<span class="'+(cur?'font-black text-sky-800':done?'font-bold text-green-700':'font-bold text-slate-400')+'">'+STEP_LABEL[st]+(cur?' ← now':'')+'</span></div>';
+  }).join('')
+  +(o.status==='DONE'?'<div class="font-black text-green-700 mt-1">✅ Delivered. Thank you!</div>':'')
+  +'</div>';
+ }).join('');
 }
-function startTracking(){
- let id='';try{id=localStorage.getItem('wellmart_last_order')||'';}catch(e){}
- if(!id||!DB||TRACK_UNSUB)return;
+function startTracking(restart){
+ if(restart&&TRACK_UNSUB){TRACK_UNSUB();TRACK_UNSUB=null;}
+ if(ADMIN||!CUSTOMER||!DB){renderTrackOrders([]);return;}
+ if(TRACK_UNSUB)return;
+ const key=mobileKey(CUSTOMER.mobile);
  TRACK_UNSUB=DB.collection('pettycash').doc('customer-orders').onSnapshot(doc=>{
-  const orders=(doc.exists&&doc.data().orders)||{};renderTrack(orders[id]||null);
+  const orders=(doc.exists&&doc.data().orders)||{};
+  const mine=Object.values(orders)
+   .filter(o=>(o.mobileKey&&o.mobileKey===key)||mobileKey(o.mobile||o.phone)===key)
+   .sort((a,b)=>b.time-a.time);
+  renderTrackOrders(mine);
  },e=>console.error(e));
 }
 let ORDERS_UNSUB=null,ORDERS={};
@@ -487,5 +584,6 @@ fetch('shop-data.json?v=3').then(r=>r.json()).then(d=>{
  BASE_OFFERS=d.offers||[];
  applyShop();updateBadge();startShopSync();
 }).catch(e=>{console.error(e);document.getElementById('status').textContent='Could not load items. Please refresh.';startShopSync();});
-updateBadge();setPayment('CASH');startTracking();
+updateCustomerUI();updateBadge();setPayment('CASH');startTracking();
+if(!ADMIN&&!CUSTOMER)setTab('login');
 </script></body></html>
