@@ -1,7 +1,7 @@
 // WELLMART - Item Master | v19 - SAFE Dropdown Focus + CAPITAL + Barcode in List + Paste + Barcode Dropdown
-const SHEET_ID = "1ZavPmJyh07AYmTfFzi5JwfUzCsBnKAGjVOEhPMF8oxY";
-const GID = "0";
-const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${GID}`;
+/* Main item master: generated from final_merged_list.xlsx (5,047 items).
+   Same file feeds Item View/Order and ITEM CHECK. */
+const MASTER_URL = 'item-master.json?v=143';
 
 // One-time migration of saved data from the previous app name
 ['list','manual','cache_v2','cache_time'].forEach(k=>{
@@ -122,38 +122,23 @@ function parseCSVLine(line){
   out.push(cur); return out;
 }
 
-function fastParse(text){
-  const lines = text.split('\n');
-  const header = parseCSVLine(lines[0]).map(h=>h.trim().toLowerCase().replace(/"/g,''));
-  const idx = (n)=> header.findIndex(h=>h.includes(n));
-  const iBarcode = idx('barcode'), iName = idx('itemname'), iMRP = idx('mrp'),
-        iCost = idx('costprice'), iGroup = idx('groupname'), iStock = idx('livestock'),
-        iCF = idx('cf'), iNo = idx('itemno'), iMain = idx('mainitem');
-  const out = [];
-  for(let i=1; i<lines.length; i++){
-    const line = lines[i];
-    if(!line.trim()) continue;
-    const r = parseCSVLine(line);
-    const name = (r[iName]||'').replace(/"/g,'').trim();
-    if(!name) continue;
-    out.push({
-      barcode: (r[iBarcode]||'').replace(/"/g,'').trim(),
-      name: name, mrp: parseFloat(r[iMRP])||0, cost: parseFloat(r[iCost])||0,
-      group: (r[iGroup]||'').replace(/"/g,'').trim(),
-      stock: (r[iStock]||'').replace(/"/g,'').trim(),
-      cf: (r[iCF]||'').replace(/"/g,'').trim(),
-      itemNo: (r[iNo]||'').replace(/"/g,'').trim(),
-      mainBarcode: iMain>=0 ? (r[iMain]||'').replace(/"/g,'').trim() : '',
-      isManual: false
-    });
-  }
-  return out;
+function masterToProducts(rows){
+  const mainById={};
+  rows.forEach(r=>{ if(r[8]) mainById[r[7]]=String(r[0]); });
+  return rows.map(r=>({
+    barcode: String(r[0]), name: r[1],
+    mrp: Number(r[4])||0, cost: Number(r[2])||0,
+    group: r[9]||'', stock: '',
+    cf: String(r[5]==null?'':r[5]), unit: r[6]||'',
+    itemNo: r[10]||'', mainBarcode: mainById[r[7]]||String(r[0]),
+    isMain: !!r[8], isManual: false
+  }));
 }
 
 async function loadProducts(){
   setStatus('Loading items...', 'bg-orange-500');
   renderList();
-  const cached = localStorage.getItem('wellmart_cache_v3');
+  const cached = localStorage.getItem('wellmart_cache_v4');
   const cachedTime = localStorage.getItem('wellmart_cache_time');
   const isFresh = cached && cachedTime && (Date.now() - Number(cachedTime) < 1000*60*60*6);
   if(isFresh){
@@ -170,19 +155,19 @@ async function loadProducts(){
 
 async function fetchFreshInBackground(){
   try{
-    const res = await fetch(SHEET_URL);
-    const text = await res.text();
-    PRODUCTS = fastParse(text);
+    const res = await fetch(MASTER_URL);
+    if(!res.ok) throw new Error('master '+res.status);
+    PRODUCTS = masterToProducts(await res.json());
     MANUAL_ITEMS.forEach(m=>{ if(!PRODUCTS.find(p=>p.barcode===m.barcode)) PRODUCTS.push(m); });
     try{
       const onlySheet = PRODUCTS.filter(p=>!p.isManual);
-      localStorage.setItem('wellmart_cache_v3', JSON.stringify(onlySheet));
+      localStorage.setItem('wellmart_cache_v4', JSON.stringify(onlySheet));
       localStorage.setItem('wellmart_cache_time', String(Date.now()));
     }catch(e){}
     setStatus(`${PRODUCTS.length} items loaded • Ready`, 'bg-emerald-500');
   }catch(e){
     console.error(e);
-    if(!PRODUCTS.length) setStatus('Connection Error - Sheet Share nokku', 'bg-red-500');
+    if(!PRODUCTS.length) setStatus('Connection Error - item master failed to load', 'bg-red-500');
   }
 }
 
@@ -2032,7 +2017,7 @@ async function openItemCheck(){
   if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
   document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
   try{
-    const res=await fetch('itemcheck.json?v=141');
+    const res=await fetch(MASTER_URL);
     CHECK_ITEMS=await res.json();
     CHECK_BY_CODE={}; CHECK_BY_ID={};
     CHECK_ITEMS.forEach(it=>{
