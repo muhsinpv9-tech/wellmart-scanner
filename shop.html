@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z3';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z4';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -126,7 +126,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z3"></script>
+  <script async src="winter-banner.js?v=20261221z4"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -212,9 +212,9 @@ button:active{transform:scale(.94)}
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div class="font-black text-sky-800 text-lg">📦 ITEMS</div>
-   <div class="text-xs font-bold text-slate-500 mt-0.5">Item master — main items only. Search, set the offer price, add to offers. Picture is optional, can add later.</div>
+   <div class="text-xs font-bold text-slate-500 mt-0.5">Item master — main and alternate/CF items. Search, set the price, add to app. Picture is optional, can add later.</div>
    <div class="relative mt-2">
-    <input id="itemsFilter" placeholder="🔍 Search main item name / barcode / group..." autocomplete="off" class="w-full border-2 border-sky-100 rounded-full pl-4 pr-12 py-3 outline-none font-bold" oninput="renderItems()">
+    <input id="itemsFilter" placeholder="🔍 Search item name / barcode / group..." autocomplete="off" class="w-full border-2 border-sky-100 rounded-full pl-4 pr-12 py-3 outline-none font-bold" oninput="renderItems()">
     <button id="itemsFilterClear" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-black" onclick="clearItemsFilter()">✕</button>
    </div>
    <div id="itemsCount" class="text-slate-500 text-xs font-bold mt-1.5">Loading item master...</div>
@@ -1083,7 +1083,7 @@ function offerForMaster(m){
 }
 function openOfferItem(barcode){
  const m=MASTER_BY_KEY['master-'+barcode];
- if(!m||!m.isMain){toast('Main item not found');return;}
+ if(!m){toast('Item not found');return;}
  SELECTED_MASTER=m;MODAL_PIC='';
  const existing=offerForMaster(m);
  document.getElementById('offerItemTitle').textContent=existing?'✏️ Edit Item':'➕ Add Item to App';
@@ -1184,9 +1184,9 @@ function renderItems(force){
   }
   return;
  }
- const mains=MASTER.filter(o=>o.isMain);
+ const mains=MASTER;
  if(!filter){
-  countEl.textContent=mains.length.toLocaleString()+' main items ('+MASTER.length.toLocaleString()+' total) — search name / barcode / group to select';
+  countEl.textContent=MASTER.length.toLocaleString()+' items (main + alternate/CF) — search name / barcode / group to select';
   listEl.innerHTML='';
   return;
  }
@@ -1205,7 +1205,7 @@ function renderItems(force){
   if(pos>=0)return [4,0,pos,name.length];
   return [5,0,0,name.length]; /* barcode/group-only match */
  };
- const matched=mains.filter(o=>{
+ const matched=MASTER.filter(o=>{
   const hay=(o.name+' '+o.barcode+' '+o.group).toUpperCase();
   return words.every(w=>hay.indexOf(w)>=0);
  }).sort((a,b)=>{
@@ -1214,14 +1214,14 @@ function renderItems(force){
   return a.name.localeCompare(b.name);
  });
  const list=matched.slice(0,30);
- countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length.toLocaleString()+' matching main item'+(matched.length===1?'':'s')):'No matching main item';
+ countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length.toLocaleString()+' matching item'+(matched.length===1?'':'s')):'No matching item';
  listEl.innerHTML=list.map(m=>{
   const inOffer=offerForMaster(m);
   const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||'';
   return '<div class="bg-sky-50 border-2 border-sky-100 rounded-xl px-3 py-2.5 flex items-center gap-2 cursor-pointer" onclick="openOfferItem(\''+esc(m.barcode)+'\')">'
   +(img?'<img src="'+esc(img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">📦</div>')
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(m.name)
-  +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">IN APP</span>':'')+'</div>'
+  +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">IN APP</span>':'')+(m.isMain?'':' <span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">CF</span>')+'</div>'
   +'<div class="text-[11px] font-bold text-slate-400">'+esc(m.barcode)+(m.group?' • '+esc(displayGroup(m.group)):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
   +(m.price>0?'<div class="text-xs font-black text-sky-800 mt-0.5">'+money(m.price)+'</div>':'')
   +'</div>'
