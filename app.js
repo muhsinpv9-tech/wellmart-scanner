@@ -2032,7 +2032,7 @@ async function openItemCheck(){
   if(CHECK_ITEMS){ document.getElementById('checkCount').textContent=CHECK_ITEMS.length+' ITEMS'; focusCheckInput(); return; }
   document.getElementById('checkResult').innerHTML='<div class="text-center text-slate-400 font-bold py-8">Loading items...</div>';
   try{
-    const res=await fetch('itemcheck.json?v=139');
+    const res=await fetch('itemcheck.json?v=140');
     CHECK_ITEMS=await res.json();
     CHECK_BY_CODE={}; CHECK_BY_ID={};
     CHECK_ITEMS.forEach(it=>{
