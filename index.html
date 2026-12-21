@@ -7,7 +7,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221s';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221t';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -62,6 +62,14 @@ button:active{transform:scale(.94)}
 .ord-item .ord-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .ord-item .ord-amt{flex:0 0 auto;white-space:nowrap;text-align:right}
 
+@keyframes gearSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes wrenchFix{0%,100%{transform:rotate(-18deg) translateY(0)}50%{transform:rotate(22deg) translateY(-7px)}}
+@keyframes fixProgress{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+@keyframes fixDot{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-7px);opacity:1}}
+.fix-gear{display:inline-block;animation:gearSpin 3.2s linear infinite}
+.fix-wrench{display:inline-block;animation:wrenchFix .85s ease-in-out infinite;transform-origin:70% 80%}
+.fix-progress{animation:fixProgress 1.5s ease-in-out infinite}
+.fix-dot{display:inline-block;animation:fixDot 1.15s ease-in-out infinite}
 </style></head>
 <body class="text-slate-800">
 <header id="appHeader" class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
@@ -101,16 +109,15 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="bg-yellow-400 text-slate-900 font-black text-center rounded-xl py-2 mb-3">❄️ HELLO WINTER OFFERS ❄️</div>
-  <div id="promoCountdown" class="hidden bg-red-600 text-white font-black text-center rounded-xl py-2.5 mb-3 text-lg"></div>
   <div id="offerSearchWrap" class="relative mb-3">
    <input id="offerSearch" placeholder="🔍 Search offers..." autocomplete="off" class="w-full border-2 border-sky-100 bg-white rounded-full pl-4 pr-12 py-3 outline-none font-bold shadow-sm" oninput="onOfferSearch(this.value)">
    <button id="offerSearchClear" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-black" onclick="clearOfferSearch()">✕</button>
   </div>
-  <div id="adminPausedNote" class="hidden bg-red-600 text-white font-black text-center rounded-xl py-2 mb-3">⏸️ PROMOTION PAUSED — customers cannot order</div>
+  <div id="adminPausedNote" class="hidden bg-red-600 text-white font-black text-center rounded-xl py-2 mb-3">🔴 APP LIVE OFF — customers see “We will come soon” and cannot order</div>
   <div id="pausedCard" class="hidden text-center bg-white rounded-3xl shadow p-8">
-   <div class="text-6xl">⏸️</div>
-   <div id="pausedTitle" class="font-black text-2xl text-sky-800 mt-3">Promotion Paused</div>
-   <div id="pausedText" class="text-slate-500 font-bold mt-2">Offers are paused right now.<br>Please check again later.</div>
+   <div class="text-6xl"><span class="fix-gear">⚙️</span><span class="fix-wrench">🔧</span></div>
+   <div id="pausedTitle" class="font-black text-2xl text-sky-800 mt-3">We will come soon</div>
+   <div id="pausedText" class="text-slate-500 font-bold mt-2">Sorry, we are fixing a technical issue.<br>Please check again soon.</div>
    <a href="tel:0562393777" class="inline-block mt-4 bg-yellow-400 text-slate-900 font-black rounded-full px-5 py-3">📞 Call 056 239 3777</a>
   </div>
   <div id="offerGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
@@ -167,17 +174,12 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-manage" class="hidden">
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
-   <div id="promoState" class="font-black text-lg"></div>
-   <button id="pauseBtn" class="w-full text-white font-black text-lg rounded-full py-3.5 mt-3" style="background:#dc2626" onclick="togglePause()">⏸️ PAUSE PROMOTION</button>
-   <div class="border-t-2 border-sky-50 mt-4 pt-3">
-    <div class="font-black text-sky-800">⏰ Offer End Date &amp; Time</div>
-    <div id="promoEndState" class="text-xs font-bold text-slate-500 mt-0.5">No end time set — customers see no countdown.</div>
-    <input id="promoEndInput" type="datetime-local" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2 font-bold">
-    <div class="flex gap-2 mt-2">
-     <button class="flex-1 bg-sky-700 text-white font-black rounded-full py-3" onclick="savePromoEnd()">⏰ SET COUNTDOWN</button>
-     <button class="flex-1 bg-slate-200 text-slate-700 font-black rounded-full py-3" onclick="clearPromoEnd()">CLEAR</button>
+   <div class="flex items-center justify-between gap-3">
+    <div id="promoState" class="font-black text-lg min-w-0"></div>
+    <div class="text-center shrink-0">
+     <button id="pauseBtn" type="button" role="switch" aria-checked="true" aria-label="App live on or off" class="relative block w-20 h-11 rounded-full shadow-inner" style="background:#16a34a" onclick="togglePause()"><span id="appLiveKnob" class="absolute top-1 left-1 w-9 h-9 bg-white rounded-full shadow" style="transform:translateX(36px);transition:transform .25s ease"></span></button>
+     <div id="appLiveLabel" class="font-black text-sm mt-1 text-green-600">ON</div>
     </div>
-    <div class="text-xs font-bold text-slate-500 mt-1.5">Customers see a live countdown. When time ends, ordering stops until you extend or clear it.</div>
    </div>
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
@@ -190,7 +192,7 @@ button:active{transform:scale(.94)}
    <div id="itemsCount" class="text-slate-500 text-xs font-bold mt-1.5">Loading item master...</div>
    <div id="itemsList" class="space-y-2 mt-2"></div>
   </div>
-  <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3 text-sm font-bold text-sky-800">✏️ Price, tag, offer end time (⏰), pause and remove are edited on the OFFERS page cards.</div>
+  <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3 text-sm font-bold text-sky-800">✏️ Price, offer duration, pause and remove are edited on the OFFERS page cards.</div>
   <div class="bg-white rounded-2xl shadow p-4 mt-4">
    <button id="clearAllBtn" class="w-full bg-red-600 text-white font-black rounded-full py-3.5" onclick="clearAllOffers()">🗑️ CLEAR ALL OFFERS</button>
   </div>
@@ -317,6 +319,21 @@ button:active{transform:scale(.94)}
   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeOfferItem()">Cancel</button>
  </div>
 </div>
+<div id="maintenanceOverlay" class="hidden fixed inset-0 z-[80] flex items-center justify-center p-4" style="background:linear-gradient(160deg,#0F7AB9,#0a4d73)" role="alert" aria-live="polite">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-7 text-center page-anim">
+  <div class="font-black text-sky-800 tracking-wide">WELL MART <span class="text-amber-500">SUPERMARKET</span></div>
+  <div class="relative h-28 mt-4" aria-hidden="true">
+   <span class="fix-gear absolute left-1/2 top-0 text-8xl" style="margin-left:-58px">⚙️</span>
+   <span class="fix-wrench absolute left-1/2 top-9 text-6xl" style="margin-left:8px">🔧</span>
+  </div>
+  <div class="inline-block bg-amber-100 text-amber-800 font-black text-xs tracking-widest rounded-full px-3 py-1 mt-1">⚠️ TECHNICAL ISSUE</div>
+  <div class="font-black text-3xl text-sky-800 mt-3">We will come soon</div>
+  <div class="text-slate-500 font-bold mt-2">Sorry for the inconvenience.<br>We are fixing it now. Please check again soon<span class="fix-dot">.</span><span class="fix-dot" style="animation-delay:.15s">.</span><span class="fix-dot" style="animation-delay:.3s">.</span></div>
+  <div class="h-2.5 bg-sky-100 rounded-full overflow-hidden mt-5" aria-hidden="true"><div class="fix-progress h-full w-2/5 rounded-full" style="background:linear-gradient(90deg,#0F7AB9,#FFD400)"></div></div>
+  <a href="tel:0562393777" class="inline-block mt-5 bg-yellow-400 text-slate-900 font-black rounded-full px-5 py-3">📞 Call 056 239 3777</a>
+  <div><button type="button" class="mt-4 text-slate-400 font-bold text-xs underline" onclick="showStaffLogin()">Staff login</button></div>
+ </div>
+</div>
 <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 bg-slate-900 text-white font-bold px-4 py-2.5 rounded-full shadow-lg hidden z-50 text-sm"></div>
 <script>
 const firebaseConfig = {
@@ -329,6 +346,7 @@ const firebaseConfig = {
 };
 let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(); }catch(e){ console.error(e); }
 let OFFERS=[],TAB='offers',ITEM_ID=null,ITEM_QTY=1,PAYMENT='CASH',LAST_QTY_KEY=null;
+let STAFF_LOGIN=false;
 let SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{}};
 let OFFER_SEARCH='';
 let MASTER=[],MASTER_BY_KEY={},MASTER_LOADED=false,MASTER_LOADING=false,MASTER_ERROR=false,SELECTED_MASTER=null,MODAL_PIC='',ITEM_BACK='offers';
@@ -378,6 +396,7 @@ function saveProfile(){
  const name=document.getElementById('profileName').value.trim();
  const mobile=document.getElementById('profileMobile').value.trim();
  const err=document.getElementById('profileErr');
+ if(appOff()){STAFF_LOGIN=false;updateAppLiveUI();return;}
  if(name.length<2){err.textContent='Please enter your name';return;}
  if(mobileKey(mobile).length<7){err.textContent='Please enter a valid mobile number';return;}
  err.textContent='';
@@ -415,7 +434,25 @@ function changeCustomer(){openProfile();}
 loadCartForCustomer();
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function money(n){return 'AED '+Number(n||0).toFixed(2);}
-function promoEnded(){return !!(SHOP.offerEndsAt&&Date.now()>SHOP.offerEndsAt);}
+function promoEnded(){return false;} /* global offer countdown removed; legacy offerEndsAt is ignored */
+function appOff(){return !ADMIN&&!!SHOP.paused;}
+function updateAppLiveUI(){
+ const off=appOff();
+ const ov=document.getElementById('maintenanceOverlay');
+ if(ov)ov.classList.toggle('hidden',!(off&&!STAFF_LOGIN));
+ const nav=document.getElementById('mainNav');
+ if(off){
+  if(nav)nav.classList.add('hidden');
+  document.getElementById('floatOrder').classList.add('hidden');
+  const mm=document.getElementById('mergeModal');if(mm)mm.classList.add('hidden');
+  const pm=document.getElementById('profileModal');if(pm)pm.classList.add('hidden');
+ }else{
+  STAFF_LOGIN=false;
+  updateCustomerUI();
+ }
+ updateFloatOrder();
+}
+function showStaffLogin(){STAFF_LOGIN=true;updateAppLiveUI();setTab('login');const n=document.getElementById('loginName');if(n)n.focus();}
 function countdownText(end){
  const ms=Number(end||0)-Date.now();
  if(ms<=0)return '⏰ Offer ended';
@@ -464,7 +501,7 @@ function updateBadge(pop){const b=document.getElementById('cartBadge'),n=cartCou
  updateFloatOrder();}
 function updateFloatOrder(){
  const btn=document.getElementById('floatOrder');if(!btn)return;
- const show=!ADMIN&&!!CUSTOMER&&cartCount()>0&&['offers','item','cart'].indexOf(TAB)>=0;
+ const show=!ADMIN&&!SHOP.paused&&!!CUSTOMER&&cartCount()>0&&['offers','item','cart'].indexOf(TAB)>=0;
  btn.classList.toggle('hidden',!show);
  if(show)btn.innerHTML='🧺 GO TO CART • '+cartCount()+' • '+money(cartTotal())+' →';
 }
@@ -473,6 +510,7 @@ function goToCart(){
  window.scrollTo(0,0);
 }
 function setTab(t){
+ if(appOff()&&t!=='login'){updateAppLiveUI();return;}
  if(!ADMIN&&!CUSTOMER)t='login';
  if(ADMIN&&t==='login')t='offers';
  if(t==='orders'&&!ADMIN)t='offers';
@@ -506,7 +544,7 @@ const CATALOG={};
 function addItem(key){
  if(key.indexOf('master-')===0)return; /* catalogue items are not orderable */
  const isOffer=true;
- if(isOffer&&SHOP.paused){toast('Promotion paused');return;}
+ if(isOffer&&SHOP.paused){toast('We will come soon');return;}
  if(isOffer&&promoEnded()){toast('Offer ended');return;}
  let it=CATALOG[key];
  if(!it&&MASTER_BY_KEY[key]&&MASTER_BY_KEY[key].price>0){it={name:MASTER_BY_KEY[key].name,price:MASTER_BY_KEY[key].price};CATALOG[key]=it;}
@@ -514,10 +552,11 @@ function addItem(key){
  if(CART[key])CART[key].qty++;else CART[key]={name:it.name,price:it.price,qty:1};
  LAST_QTY_KEY=key;saveCart(true);toast('Added: '+it.name);refreshLists();
 }
-function changeQty(key,d){if(!CART[key])return;CART[key].qty+=d;if(CART[key].qty<=0)delete CART[key];LAST_QTY_KEY=key;saveCart(true);refreshLists();}
+function changeQty(key,d){if(appOff()){updateAppLiveUI();return;}if(!CART[key])return;CART[key].qty+=d;if(CART[key].qty<=0)delete CART[key];LAST_QTY_KEY=key;saveCart(true);refreshLists();}
 function findOffer(id){return OFFERS.find(o=>o.id===id);}
 function backFromItem(){setTab(ITEM_BACK||'offers');}
 function openItem(id){
+ if(appOff()){updateAppLiveUI();return;}
  const o=findOffer(id)||(ADMIN?MASTER_BY_KEY[id]:null);if(!o)return;
  ITEM_BACK=(TAB==='cart')?TAB:'offers';
  ITEM_ID=id;ITEM_QTY=CART[id]?CART[id].qty:1;
@@ -539,7 +578,7 @@ function openItem(id){
 function itemQtyChange(d){ITEM_QTY=Math.max(1,ITEM_QTY+d);const q=document.getElementById('itemQty');q.textContent=ITEM_QTY;q.classList.remove('qty-pop');void q.offsetWidth;q.classList.add('qty-pop');}
 function addFromItem(){
  const o=findOffer(ITEM_ID);if(!o||!(o.price>0))return;
- if(ITEM_ID.indexOf('master-')!==0&&SHOP.paused){toast('Promotion paused');return;}
+ if(ITEM_ID.indexOf('master-')!==0&&SHOP.paused){toast('We will come soon');return;}
  CATALOG[ITEM_ID]={name:o.name,price:o.price};
  CART[ITEM_ID]={name:o.name,price:o.price,qty:ITEM_QTY};
  LAST_QTY_KEY=ITEM_ID;saveCart(true);toast('Added to cart: '+o.name);setTab(ITEM_BACK||'offers');
@@ -569,7 +608,7 @@ function applyShop(){
  OFFERS=computeOffers();
  Object.keys(CATALOG).forEach(k=>{if(k.indexOf('master-')!==0)delete CATALOG[k];});
  OFFERS.forEach(o=>{CATALOG[o.id]={name:o.name,price:o.price};});
- renderOffers();updateFloatOrder();
+ renderOffers();updateAppLiveUI();
  if(TAB==='cart')renderCart();
  if(TAB==='manage')renderManage();
  if(TAB==='manage')renderItems();
@@ -589,12 +628,9 @@ function renderOffers(){
   document.getElementById('pausedTitle').textContent='⏰ Offer Ended';
   document.getElementById('pausedText').innerHTML='This offer has ended.<br>Please check again for new offers.';
  }else{
-  document.getElementById('pausedTitle').textContent='Promotion Paused';
-  document.getElementById('pausedText').innerHTML='Offers are paused right now.<br>Please check again later.';
+  document.getElementById('pausedTitle').textContent='We will come soon';
+  document.getElementById('pausedText').innerHTML='Sorry, we are fixing a technical issue.<br>Please check again soon.';
  }
- const pc=document.getElementById('promoCountdown');
- if(SHOP.offerEndsAt&&!paused){pc.classList.remove('hidden');pc.setAttribute('data-countdown-end',SHOP.offerEndsAt);pc.textContent=countdownText(SHOP.offerEndsAt);}
- else{pc.classList.add('hidden');pc.removeAttribute('data-countdown-end');}
  if(paused)return;
  const words=OFFER_SEARCH.split(/\s+/).filter(Boolean);
  const list=words.length?OFFERS.filter(o=>{const hay=(o.name+' '+(o.barcode||'')).toUpperCase();return words.every(w=>hay.indexOf(w)>=0);}):OFFERS;
@@ -645,15 +681,16 @@ function renderCart(){
   +qtyControl(k)+'</div>';}).join('');
  document.getElementById('cartTotal').textContent=money(cartTotal());
  const btn=document.getElementById('placeBtn');
- btn.disabled=false;
- btn.textContent='✅ PLACE ORDER';
- btn.style.opacity='1';
+ btn.disabled=!!SHOP.paused;
+ btn.textContent=SHOP.paused?'We will come soon':'✅ PLACE ORDER';
+ btn.style.opacity=SHOP.paused?'0.55':'1';
 }
 let PENDING_MERGE=null; /* {prev, candidate} while modal open */
 function orderItemsHtml(items){
  return (items||[]).map(i=>'<div class="ord-item text-sm"><span class="ord-name">'+esc(i.name)+' × '+i.qty+'</span><span class="ord-amt font-bold">'+money(i.price*i.qty)+'</span></div>').join('');
 }
 function placeOrder(){
+ if(appOff()){updateAppLiveUI();return;}
  if(!CUSTOMER){setTab('login');return;}
  const phone=CUSTOMER.mobile;
  const building=document.getElementById('custBuilding').value.trim();
@@ -706,12 +743,14 @@ function closeMergeModal(){
  document.getElementById('mergeModal').classList.add('hidden');
 }
 function confirmMergeNo(){
+ if(appOff()){closeMergeModal();updateAppLiveUI();return;}
  if(!PENDING_MERGE)return;
  const candidate=PENDING_MERGE.candidate;
  closeMergeModal();
  submitSeparateOrder(candidate);
 }
 function confirmMergeYes(){
+ if(appOff()){closeMergeModal();updateAppLiveUI();return;}
  if(!PENDING_MERGE||!DB)return;
  const prev=PENDING_MERGE.prev,candidate=PENDING_MERGE.candidate;
  closeMergeModal();
@@ -732,6 +771,7 @@ function confirmMergeYes(){
   btn.disabled=false;btn.textContent='✅ PLACE ORDER';});
 }
 function submitSeparateOrder(candidate){
+ if(appOff()){updateAppLiveUI();return;}
  const err=document.getElementById('formErr');
  const id='ord-'+Date.now();
  const order=Object.assign({id:id,status:'NEW',time:Date.now()},candidate);
@@ -761,20 +801,7 @@ function saveShop(msg){
 }
 function togglePause(){
  SHOP.paused=!SHOP.paused;
- saveShop(SHOP.paused?'Promotion paused':'Promotion resumed');
-}
-function savePromoEnd(){
- const v=document.getElementById('promoEndInput').value;
- const t=v?new Date(v).getTime():0;
- if(!t||isNaN(t)){toast('Select end date and time');return;}
- if(t<=Date.now()){toast('End time must be in the future');return;}
- SHOP.offerEndsAt=t;
- saveShop('Countdown set — ends '+endLabel(t));
-}
-function clearPromoEnd(){
- SHOP.offerEndsAt=0;
- document.getElementById('promoEndInput').value='';
- saveShop('Countdown cleared');
+ saveShop(SHOP.paused?'App live OFF':'App live ON');
 }
 let EDIT_END_ID=null;
 function openEndEdit(id){
@@ -899,19 +926,15 @@ function renderManage(){
  if(!ADMIN)return;
  const st=document.getElementById('promoState');
  st.innerHTML=SHOP.paused
-  ?'<span class="text-red-600">⏸️ PROMOTION PAUSED</span><div class="text-xs text-slate-500 font-bold mt-1">Customers see paused message and cannot order.</div>'
-  :'<span class="text-green-600">▶️ PROMOTION LIVE</span><div class="text-xs text-slate-500 font-bold mt-1">'+OFFERS.length+' offer items showing to customers.</div>';
+  ?'<span class="text-red-600">🔴 APP LIVE OFF</span><div class="text-xs text-slate-500 font-bold mt-1">Customers see “We will come soon” and cannot see items or order.</div>'
+  :'<span class="text-green-600">🟢 APP LIVE ON</span><div class="text-xs text-slate-500 font-bold mt-1">'+OFFERS.length+' items showing to customers.</div>';
  const pb=document.getElementById('pauseBtn');
- pb.textContent=SHOP.paused?'▶️ RESUME PROMOTION':'⏸️ PAUSE PROMOTION';
- pb.style.background=SHOP.paused?'#16a34a':'#dc2626';
- const pe=document.getElementById('promoEndState'),pi=document.getElementById('promoEndInput');
- if(pe&&pi){
-  pe.innerHTML=SHOP.offerEndsAt
-   ?(promoEnded()?'<span class="text-red-600">⏰ Offer ended '+esc(endLabel(SHOP.offerEndsAt))+' — ordering stopped. Extend or clear.</span>'
-                 :'<span class="text-red-600" data-countdown-end="'+SHOP.offerEndsAt+'">'+countdownText(SHOP.offerEndsAt)+'</span> <span>(ends '+esc(endLabel(SHOP.offerEndsAt))+')</span>')
-   :'No end time set — customers see no countdown.';
-  if(document.activeElement!==pi)pi.value=SHOP.offerEndsAt?toLocalInput(SHOP.offerEndsAt):'';
- }
+ pb.setAttribute('aria-checked',SHOP.paused?'false':'true');
+ pb.style.background=SHOP.paused?'#cbd5e1':'#16a34a';
+ const knob=document.getElementById('appLiveKnob');
+ if(knob)knob.style.transform=SHOP.paused?'translateX(0)':'translateX(36px)';
+ const lab=document.getElementById('appLiveLabel');
+ if(lab){lab.textContent=SHOP.paused?'OFF':'ON';lab.className='font-black text-sm mt-1 '+(SHOP.paused?'text-red-600':'text-green-600');}
 }
 /* ---------- ITEMS: item-master main-item selection (admin) ---------- */
 let LIBRARY={},ITEMS_LOADED=false,SHOP_LOADED=false,LEGACY_CLEANED=false;
