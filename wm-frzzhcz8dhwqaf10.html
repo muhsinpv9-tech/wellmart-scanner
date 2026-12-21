@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+<title>WELLMART - Item Master</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<meta name="theme-color" content="#059669">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-900 min-h-screen pb-24 text-white">
+<!-- HOME SCREEN -->
+<div id="homeScreen" class="fixed inset-0 z-[80] bg-slate-900 flex flex-col items-center justify-center px-6">
+  <img src="icon.svg" class="w-20 h-20 rounded-3xl mb-4" alt="Wellmart">
+  <div class="font-black text-4xl tracking-wide">WELLMART</div>
+  <div class="text-emerald-300 text-sm mb-10">Supermarket</div>
+  <div class="w-full max-w-sm space-y-3">
+    <button onclick="openSection('items')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">🔍 ITEM VIEW / ORDER</button>
+    <button onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 MANAGE STATUS ORDER</button>
+    <button onclick="openSection('petty')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-amber-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">💵 PETTY CASH</button>
+    <button onclick="openSection('admin')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">🛡️ ADMIN</button>
+    <button onclick="openSection('check')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">🔎 ITEM CHECK</button>
+  </div>
+</div>
+
+<!-- ITEM CHECK -->
+<div id="checkScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" onclick="if(event.target.tagName!=='BUTTON')focusCheckInput()" onpointerdown="if(event.target.tagName==='BUTTON')CHECK_POINTER_AT=Date.now()">
+  <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">
+    <button onpointerdown="event.stopPropagation();CHECK_LEAVING=true;stopItemCheck();backHome()" onclick="event.stopPropagation()" class="px-3 h-9 rounded-full bg-sky-900 font-bold text-xs whitespace-nowrap shrink-0">🏠 Home</button>
+    <div class="font-black tracking-wide text-sm whitespace-nowrap">ITEM CHECK</div>
+    <span id="checkCount" class="ml-auto text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0"></span>
+  </div>
+  <div class="flex-1 overflow-y-auto px-4 py-4">
+    <div class="max-w-3xl mx-auto space-y-3">
+      <input id="checkInput" type="text" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Scan or type barcode" class="w-full bg-slate-800 border-2 border-sky-500 rounded-2xl px-4 py-4 text-xl font-black tracking-widest outline-none text-center" onkeydown="if(event.key==='Enter'){event.preventDefault();checkLookup();}">
+      <div id="checkLast" class="text-center text-xs text-slate-400 font-bold"></div>
+      <div id="checkSyncStatus" class="text-center text-[11px] font-black text-slate-500"></div>
+      <div id="checkResult"></div>
+      <div id="checkScans" class="pb-6"></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- MANAGE STATUS ORDER -->
+<div id="manageScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
+  <div class="bg-violet-800 px-4 py-3 flex items-center gap-3">
+    <button onclick="backHome()" class="px-3 h-9 rounded-full bg-violet-900 font-bold text-xs whitespace-nowrap shrink-0">← Logout</button>
+    <div class="font-black tracking-wide text-sm whitespace-nowrap">MANAGE STATUS ORDER</div>
+    <span id="roleBadge" class="ml-auto text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0"></span>
+  </div>
+  <div class="flex-1 overflow-y-auto px-4 py-4">
+    <div class="max-w-3xl mx-auto space-y-3">
+      <div id="manageSummary" class="grid grid-cols-4 gap-1.5 text-center"></div>
+      <div id="adminTools" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-2">
+        <div class="flex gap-2">
+          <input id="supplierName" placeholder="Supplier name" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+          <button onclick="assignSelected()" class="px-4 rounded-xl font-black text-sm bg-violet-600">PLACE ORDER</button>
+        </div>
+      </div>
+      <div class="flex gap-2" id="statusFilters">
+        <button data-f="pending" onclick="setOrderFilter('pending')" class="flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">TO ORDER</button>
+        <button data-f="ordered" onclick="setOrderFilter('ordered')" class="flex-1 py-2.5 rounded-full bg-slate-700 font-black text-xs">PLACED ORDER</button>
+      </div>
+      <div class="flex gap-1.5" id="markerFilters" style="display:flex">
+        <button data-m="all" onclick="setMarkerFilter('all')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">ALL</button>
+        <button data-m="new" onclick="setMarkerFilter('new')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🟢 NEW</button>
+        <button data-m="nostock" onclick="setMarkerFilter('nostock')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🟡 NO STOCK</button>
+        <button data-m="notreceived" onclick="setMarkerFilter('notreceived')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🔴 NOT RECVD</button>
+      </div>
+      <div class="flex gap-2">
+        <select id="staffFilter" onchange="renderOrders()" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">All Staff</option></select>
+        <select id="categoryFilter" onchange="renderOrders()" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">All Categories</option></select>
+      </div>
+      <div id="ordersList" class="space-y-2 pb-6"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<div id="adminScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
+  <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">
+    <button onclick="backHome()" class="px-3 h-9 rounded-full bg-black/25 font-bold text-xs whitespace-nowrap shrink-0">← Logout</button>
+    <div class="font-black tracking-wide text-sm whitespace-nowrap">ADMIN</div>
+  </div>
+  <div class="flex-1 overflow-y-auto p-4">
+    <div class="max-w-3xl mx-auto space-y-3">
+      <div class="bg-slate-800 border border-amber-500/50 rounded-2xl p-3">
+        <div class="font-black tracking-wide text-sm">💵 PETTY CASH (ADMIN EDIT)</div>
+        <div class="text-[11px] text-slate-400 mt-1">Current petty cash: <b id="adminPettyCurrent" class="text-amber-400">0.00</b></div>
+        <div class="flex gap-2 mt-2">
+          <input id="adminPettyAmt" type="number" inputmode="decimal" placeholder="Correct petty cash amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
+          <button onclick="adminEditPetty()" class="px-4 rounded-xl font-black text-slate-900 text-sm" style="background:linear-gradient(145deg,#fbbf24,#d97706)">SAVE</button>
+        </div>
+      </div>
+      <div class="font-black tracking-wide">👥 STAFF MANAGEMENT</div>
+      <div class="flex gap-2">
+        <div class="relative flex-1 min-w-0">
+          <input id="staffSearch" oninput="staffSearchInput()" onfocus="staffSearchInput()" placeholder="Search staff..." autocomplete="off" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-3 outline-none text-sm">
+          <div id="staffDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-44 overflow-y-auto"></div>
+        </div>
+        <button onclick="toggleAddStaff()" class="w-12 shrink-0 rounded-xl font-black text-xl bg-emerald-600">+</button>
+        <button onclick="openFindStaff()" class="px-3 shrink-0 rounded-xl font-black text-xs bg-sky-600">🔍 FIND</button>
+      </div>
+      <div id="addStaffForm" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-1.5">
+<div class="font-black text-center tracking-wide">EMPLOYEE PROFILE FORM</div>
+<label class="block text-[11px] font-bold text-slate-400">Username</label><input id="newStaffName" placeholder="Username" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Password</label><input id="newStaffPass" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<div class="font-black text-emerald-400 text-sm pt-2">1. Personal Details</div>
+<label class="block text-[11px] font-bold text-slate-400">Full Name (as per Passport)</label><input id="pf_fullName" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Date of Birth / Age</label><input id="pf_dob" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Nationality</label><select id="pf_nationality" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select country</option><option>India</option><option>Pakistan</option><option>Bangladesh</option><option>Nepal</option><option>Sri Lanka</option><option>Philippines</option><option>Indonesia</option><option>Egypt</option><option>Ethiopia</option><option>Kenya</option><option>Uganda</option><option>Nigeria</option><option>Ghana</option><option>Myanmar</option><option>China</option><option>Vietnam</option><option>Thailand</option><option>Afghanistan</option><option>Sudan</option><option>Yemen</option><option>Jordan</option><option>Syria</option><option>Lebanon</option><option>Morocco</option><option>United Arab Emirates</option><option>Other</option></select>
+<label class="block text-[11px] font-bold text-slate-400">Marital Status</label><select id="pf_marital" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option><option>Single</option><option>Married</option></select>
+<label class="block text-[11px] font-bold text-slate-400">Languages Known</label><input id="pf_languages" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<div class="font-black text-emerald-400 text-sm pt-2">2. Contact Details</div>
+<label class="block text-[11px] font-bold text-slate-400">UAE Mobile</label><input id="pf_uaeMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="050 / 052 / 055 / 058..." class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">WhatsApp Number</label><input id="pf_whatsapp" type="tel" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Email ID</label><input id="pf_email" type="email" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Home Country Mobile Number</label><div class="flex gap-2"><input id="pf_homeCode" placeholder="+91" class="w-24 shrink-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><input id="pf_homeMobile" type="tel" inputmode="numeric" placeholder="Mobile number" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"></div>
+<label class="block text-[11px] font-bold text-slate-400">Home Country Address</label><input id="pf_homeAddress" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Emergency Contact UAE (Name, Relationship, Phone - UAE)</label><input id="pf_emergencyUae" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Emergency Contact Home (Name, Relationship, Phone - Home Country)</label><input id="pf_emergencyHome" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<div class="font-black text-emerald-400 text-sm pt-2">3. Documents & Visa</div>
+<label class="block text-[11px] font-bold text-slate-400">Passport Number</label><input id="pf_passport" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Passport Expiry Date</label><input id="pf_passportExpiry" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Emirates ID Number</label><input id="pf_emiratesId" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Emirates ID Expiry Date</label><input id="pf_eidExpiry" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Current Visa Status</label><select id="pf_visaStatus" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option><option>Visit</option><option>Cancelled</option><option>Own</option><option>Family</option><option>Golden Visa</option></select>
+<label class="block text-[11px] font-bold text-slate-400">Visa Expiry Date</label><input id="pf_visaExpiry" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Unified Number (UID)</label><input id="pf_uid" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Notice Period / Joining Date</label><input id="pf_joining" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<div class="font-black text-emerald-400 text-sm pt-2">4. Job & Experience Details</div>
+<label class="block text-[11px] font-bold text-slate-400">Position Applied For</label><input id="pf_position" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Highest Educational Qualification</label><input id="pf_education" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Previous Work Experience (Company, Role & Duration)</label><input id="pf_experience" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Skills (POS System, Billing, Excel, Customer Service, etc.)</label><input id="pf_skills" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Reference (Name & Contact Number)</label><input id="pf_reference" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<button onclick="addStaff()" class="w-full py-3 rounded-xl font-black bg-emerald-600">SAVE STAFF</button>
+      </div>
+      <div id="staffList" class="space-y-1.5 pb-6"></div>
+    </div>
+  </div>
+</div>
+
+<div id="findStaffModal" class="fixed inset-0 z-[90] bg-black/70 hidden items-center justify-center p-4">
+  <div class="bg-slate-800 rounded-3xl p-4 w-full max-w-sm max-h-[80vh] flex flex-col">
+    <div class="flex items-center mb-3"><div class="font-black">👥 ALL STAFF</div><button onclick="closeFindStaff()" class="ml-auto w-8 h-8 rounded-full bg-slate-700 font-bold">✕</button></div>
+    <div id="findStaffList" class="overflow-y-auto space-y-1.5"></div>
+  </div>
+</div>
+
+<div id="dupModal" class="fixed inset-0 z-[95] bg-black/70 hidden items-center justify-center p-4">
+  <div class="bg-slate-800 rounded-3xl p-5 w-full max-w-sm border border-amber-500/50">
+    <div class="font-black text-lg text-amber-400">⚠️ DUPLICATE ORDER</div>
+    <div class="text-sm text-slate-300 mt-1">These items are already on order:</div>
+    <div id="dupList" class="mt-3 space-y-2 max-h-56 overflow-y-auto"></div>
+    <button onclick="dupChoice('remove')" class="w-full mt-4 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">REMOVE DUPLICATE ITEM &amp; PLACE ORDER</button>
+    <button onclick="dupChoice('escalate')" class="w-full mt-2 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#10b981,#047857)">ESCALATE ITEM &amp; PLACE ORDER</button>
+    <button onclick="closeDup()" class="w-full mt-2 py-2.5 rounded-2xl font-bold bg-slate-700">Cancel</button>
+  </div>
+</div>
+
+<!-- PETTY CASH -->
+<div id="pettyScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" style="overflow-y:auto;-webkit-overflow-scrolling:touch">
+  <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#f59e0b,#b45309)">
+    <button onclick="backHome()" class="w-9 h-9 rounded-full bg-black/25 font-bold">←</button>
+    <div class="font-black tracking-wide">PETTY CASH</div>
+  </div>
+    <div class="grid grid-cols-4 gap-1 px-3 pt-3 pb-2 max-w-lg w-full mx-auto shrink-0 sticky top-0 z-30 bg-slate-900" id="cashTabs">
+      <button data-t="main" onclick="setCashTab('main')" class="py-2.5 rounded-full font-black text-[10px] bg-amber-500 text-slate-900">EXPENSE &amp; PURCHASE</button>
+      <button data-t="income" onclick="setCashTab('income')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">OTHER</button>
+      <button data-t="counter" onclick="setCashTab('counter')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE COUNTER</button>
+      <button data-t="close" onclick="setCashTab('close')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE DAY</button>
+    </div>
+  <div class="px-3 py-3 pb-24 max-w-lg w-full mx-auto">
+
+    <div id="cashTab-main" class="mt-3">
+      <div class="bg-slate-800 border border-amber-500/50 rounded-2xl p-1.5 text-center mb-1.5">
+        <div class="text-[11px] tracking-widest text-slate-400">MAIN CASH</div>
+        <div id="mainCashTotal2" class="font-black text-lg text-amber-400">AED 0.00</div>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 mb-1.5 text-center">
+        <div class="bg-slate-800 border border-slate-700 rounded-xl py-1 px-1"><div class="text-[10px] tracking-widest text-slate-400">PETTY CASH</div><div id="colPetty2" class="font-black">0.00</div></div>
+        <div class="bg-slate-800 border border-slate-700 rounded-xl py-1 px-1"><div class="text-[10px] tracking-widest text-slate-400">OTHER INCOME</div><div id="colIncome2" class="font-black">0.00</div></div>
+        <div class="bg-slate-800 border border-slate-700 rounded-xl py-1 px-1"><div class="text-[10px] tracking-widest text-slate-400">COUNTER</div><div id="colCounter2" class="font-black">0.00</div></div>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 mb-1.5 text-center">
+        <div class="bg-slate-800 border border-red-500/40 rounded-xl py-1 px-1"><div class="text-[10px] tracking-widest text-slate-400">TOTAL EXPENSE</div><div id="expTotal" class="font-black text-red-400">0.00</div></div>
+        <div class="bg-slate-800 border border-slate-700 rounded-xl py-1 px-1"><div class="text-[10px] tracking-widest text-slate-400">PETTY EXPENSE</div><div id="expPettyTotal" class="font-black">0.00</div></div>
+        <div class="bg-slate-800 border border-slate-700 rounded-xl py-1 px-1"><div class="text-[10px] tracking-widest text-slate-400">COUNTER EXPENSE</div><div id="expCounterTotal" class="font-black">0.00</div></div>
+      </div>
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+        <div class="font-black text-sm mb-2">EXPENSE &amp; PURCHASE</div>
+        <div class="relative">
+          <input id="expSupplier" style="scroll-margin-top:64px" placeholder="Supplier name" autocomplete="off" oninput="supplierInput()" onfocus="supplierFocus()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+          <div id="supplierDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-44 overflow-y-auto"></div>
+        </div>
+        <input id="expAmount" type="number" inputmode="decimal" placeholder="Amount" oninput="clearExpSource()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+        <div class="font-black text-sm mt-4 mb-2">CASH SOURCE</div>
+        <div class="flex gap-2">
+          <label class="flex-1 flex items-center justify-center gap-2 bg-slate-700 rounded-xl py-3 font-black text-sm"><input type="radio" name="expSource" value="petty" onchange="expSourcePicked()" class="w-5 h-5"> PETTY</label>
+          <label class="flex-1 flex items-center justify-center gap-2 bg-slate-700 rounded-xl py-3 font-black text-sm"><input type="radio" name="expSource" value="counter" onchange="expSourcePicked()" class="w-5 h-5"> COUNTER</label>
+        </div>
+        <button onclick="saveExpense()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">SAVE</button>
+      </div>
+      <div id="expenseHistory" class="mt-3 space-y-2"></div>
+    </div>
+
+    <div id="cashTab-income" class="mt-3 hidden">
+      <div class="grid grid-cols-4 gap-2" id="otherButtons">
+        <button data-o="income" onclick="setOtherPanel('income')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#10b981,#047857)">OTHER INCOME</button><button data-o="counter" onclick="setOtherPanel('counter')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">ADD FROM COUNTER</button><button data-o="temploan" onclick="setOtherPanel('temploan')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#14b8a6,#0f766e)">TEMP LOAN</button><button data-o="temppay" onclick="setOtherPanel('temppay')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#f59e0b,#b45309)">TEMP PAY</button><button data-o="bankpay" onclick="setOtherPanel('bankpay')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">BANK PAYMENTS</button><button data-o="bankmain" onclick="setOtherPanel('bankmain')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#6366f1,#4338ca)">BANK TO MAIN CASH</button><button data-o="bankbal" onclick="setOtherPanel('bankbal')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#475569,#1e293b)">BANK BALANCE</button><button data-o="maincash" onclick="setOtherPanel('maincash')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#f59e0b,#b45309)">MAIN CASH</button>
+      </div>
+      <div id="otherPanel-income" class="mt-3">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+          <div class="font-black text-sm mb-2">OTHER INCOME</div>
+          <input id="incFrom" placeholder="Particulars (e.g. Popcorn machine rent)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+          <input id="incAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <button onclick="saveIncome()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#10b981,#047857)">SAVE</button>
+        </div>
+        <div id="incomeHistory" class="mt-3 space-y-2"></div>
+      </div>
+      <div id="otherPanel-counter" class="mt-3 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+          <div class="font-black text-sm mb-2">ADD FROM COUNTER TO MAIN CASH</div>
+          <div class="flex gap-2">
+            <input id="counterAddAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <button onclick="addFromCounter()" class="px-5 rounded-xl font-black text-white" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">ADD</button>
+          </div>
+        </div>
+        <div id="transferHistory" class="mt-3 space-y-2"></div>
+      </div>
+      <div id="otherPanel-temploan" class="mt-3 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+          <div class="font-black text-sm mb-2">TEMPORARY CASH LOAN (TAKEN)</div>
+          <input id="tempLoanName" placeholder="Taken from" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+          <input id="tempLoanAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <button onclick="saveTempLoan()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#10b981,#047857)">TAKE TEMP CASH</button>
+        </div>
+        <div id="tempLoanHistory" class="mt-3 space-y-2"></div>
+      </div>
+      <div id="otherPanel-temppay" class="mt-3 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+          <div class="font-black text-sm mb-2">TEMPORARY CASH PAY (GIVEN)</div>
+          <input id="tempPayName" placeholder="Given to" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+          <input id="tempPayAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <button onclick="saveTempPay()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#f59e0b,#b45309)">GIVE TEMP CASH</button>
+        </div>
+        <div id="tempPayHistory" class="mt-3 space-y-2"></div>
+      </div>
+      <div id="otherPanel-bankpay" class="mt-3 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+          <div class="font-black text-sm mb-2">BANK PAYMENTS (CHEQUE)</div>
+          <input id="bankPayName" placeholder="Paid to" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+          <input id="bankPayAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <button onclick="saveBankPayment()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">SAVE BANK PAYMENT</button>
+        </div>
+        <div id="bankPayHistory" class="mt-3 space-y-2"></div>
+      </div>
+      <div id="otherPanel-bankmain" class="mt-3 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+          <div class="font-black text-sm mb-2">BANK TO MAIN CASH</div>
+          <div class="flex gap-2">
+            <input id="bankMainAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <button onclick="bankToMain()" class="px-5 rounded-xl font-black text-white" style="background:linear-gradient(145deg,#6366f1,#4338ca)">ADD</button>
+          </div>
+        </div>
+        <div id="bankMainHistory" class="mt-3 space-y-2"></div>
+      </div>
+      <div id="otherPanel-bankbal" class="mt-3 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-3xl p-4 text-center">
+          <div class="text-[11px] tracking-widest text-slate-400">BANK BALANCE</div>
+          <div id="otherBankBalance" class="font-black text-3xl text-sky-400">AED 0.00</div>
+        </div>
+      </div>
+      <div id="otherPanel-maincash" class="mt-3 hidden">
+<div class="bg-slate-800 border border-amber-500/50 rounded-3xl p-4 text-center">
+        <div class="text-[11px] tracking-widest text-slate-400">MAIN CASH</div>
+        <div id="mainCashTotal" class="font-black text-3xl text-amber-400">AED 0.00</div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mt-2 text-center">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">PETTY CASH</div><div id="colPetty" class="font-black">0.00</div></div>
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">OTHER INCOME</div><div id="colIncome" class="font-black">0.00</div></div>
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl py-3 px-1"><div class="text-[10px] tracking-widest text-slate-400">COUNTER</div><div id="colCounter" class="font-black">0.00</div></div>
+      </div>
+      <div id="pettyAddBox" class="bg-slate-800 border border-slate-700 rounded-2xl p-3 mt-3">
+        <div class="font-black text-sm mb-2">ADD PETTY CASH</div>
+        <div class="flex gap-2">
+          <input id="pettyAddAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+          <button id="pettyAddBtn" onclick="addPettyCash()" class="px-5 rounded-xl font-black text-slate-900" style="background:linear-gradient(145deg,#fbbf24,#d97706)">ADD</button>
+        </div>
+      </div>
+      
+      
+    
+      <div id="cashHistory" class="mt-3 space-y-2"></div>
+</div>
+    </div>
+    </div>
+
+    <div id="cashTab-counter" class="mt-3 hidden">
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+        <div class="font-black text-sm mb-2">CLOSE COUNTER (SHIFT)</div>
+        <label class="text-[11px] text-slate-400 font-bold">CASH SALE</label>
+        <input id="ccCash" type="number" inputmode="decimal" placeholder="Cash sale" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - MAGNETIC</label>
+        <input id="ccCardMag" type="number" inputmode="decimal" placeholder="Magnetic machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - NETWORK</label>
+        <input id="ccCardNet" type="number" inputmode="decimal" placeholder="Network machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">TOTAL CARD SALE</span><span id="ccCardTotal" class="font-black text-sky-400">0.00</span></div>
+        <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">CASH TO PETTY (COUNTER PURCHASE)</span><span id="ccToPetty" class="font-black text-amber-400">0.00</span></div>
+        <label class="text-[11px] text-slate-400 font-bold block mt-3">SYSTEM SALE</label>
+        <input id="ccSystem" type="number" inputmode="decimal" placeholder="System sale" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <div id="ccStatus" class="mt-3 text-center font-black rounded-xl py-3 bg-slate-700">Enter amounts</div>
+        <button onclick="closeCounter()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">CLOSE COUNTER</button>
+      </div>
+      <div class="font-black text-sm mt-4 mb-2">CLOSED SHIFTS - VIEW / EDIT</div><div id="counterHistory" class="mt-3 space-y-2"></div>
+    </div>
+
+    <div id="cashTab-close" class="mt-3 hidden">
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4">
+        <div class="font-black text-sm mb-3">TODAY SUMMARY</div>
+        <div id="closeSummary" class="space-y-1.5 text-sm"></div>
+        <button onclick="closeDay()" class="w-full mt-4 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#7c3aed,#5b21b6)">CLOSE DAY</button>
+      </div>
+      <div class="font-black text-sm mt-4 mb-2">COUNTER CLOSE DETAILS - VIEW / EDIT</div><div id="closeShiftHistory" class="mt-3 space-y-2"></div>
+      <div class="font-black text-sm mt-4 mb-2">DAY CLOSE DETAILS - VIEW / EDIT</div><div id="dayHistory" class="mt-3 space-y-2"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PASSWORD MODAL -->
+<div id="passwordModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4">
+  <div class="w-full max-w-sm bg-slate-800 rounded-3xl p-5 border border-slate-700">
+    <h3 id="passwordTitle" class="text-white font-black text-lg mb-1">Password</h3>
+    <p id="passwordHint" class="text-slate-400 text-xs mb-4"></p>
+    <div id="setupFields" class="hidden space-y-2.5">
+      <input id="setupAdminPass" type="password" autocapitalize="off" autocomplete="off" placeholder="Admin password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+      <input id="setupStaffPass" type="password" autocapitalize="off" autocomplete="off" placeholder="Staff password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+    </div>
+    <input id="enterPass" type="password" autocapitalize="off" autocomplete="off" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+    <div id="passwordError" class="hidden text-red-400 text-xs font-bold mt-2">Incorrect password</div>
+    <button onclick="submitPassword()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">OPEN</button>
+    <button onclick="closePassword()" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Cancel</button>
+  </div>
+</div>
+
+
+<div class="bg-emerald-700 text-white sticky top-0 z-40">
+  <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <button onclick="backHome()" title="Home" class="w-12 h-12 bg-slate-900 rounded-2xl flex items-center justify-center text-2xl shrink-0 active:scale-95 transition-transform">🏠</button>
+      <div>
+        <div class="font-black text-lg leading-none">WELLMART</div>
+        <div class="text-[12px] text-emerald-200 leading-tight">Supermarket • Item<br>Master</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 bg-emerald-800 px-3 py-2 rounded-full text-xs">
+      <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse"></span>
+      <span id="status-text">Initializing...</span>
+    </div>
+  </div>
+  <div id="last-update-container" class="hidden justify-center pb-2 text-[12px] text-emerald-200">Last update: <span id="last-update-time" class="ml-1 font-bold"></span></div>
+</div>
+
+<div class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+
+  <div class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
+    <div class="flex items-center justify-between mb-3">
+      <div class="text-xs tracking-widest text-slate-400 font-bold">SEARCH</div>
+      <div class="flex bg-slate-700 rounded-full p-1 text-xs font-bold">
+        <button id="mode-view-btn" onclick="setMode('view')" class="px-3 py-1.5 rounded-full">👁 View Only</button>
+        <button id="mode-add-btn" onclick="setMode('add')" class="px-3 py-1.5 rounded-full">➕ Add to List</button>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <input id="unified-search-input" oninput="handleSearch()" onkeydown="searchEnter(event)" onpaste="handlePaste(event)" type="search" name="wellmart-item-search" placeholder="Search name / barcode..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-700 border border-slate-600 outline-none focus:border-emerald-500 text-[15px] text-white placeholder:text-slate-400" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" data-lpignore="true" data-1p-ignore>
+      <button onclick="openManualPopup()" title="Add item manually" class="w-12 h-12 shrink-0 rounded-2xl text-2xl font-black text-slate-900 shadow-lg shadow-amber-500/30 active:scale-95 transition-transform" style="background:linear-gradient(145deg,#fcd34d,#f59e0b)">+</button>
+      <button onclick="toggleCamera()" title="Scan barcode with camera" class="w-12 h-12 shrink-0 rounded-2xl text-xl text-white shadow-lg shadow-emerald-600/30 active:scale-95 transition-transform" style="background:linear-gradient(145deg,#10b981,#059669)">📷</button>
+    </div>
+    <div id="reader-container" class="hidden mt-3">
+      <div id="reader" class="rounded-xl overflow-hidden"></div>
+      <button onclick="stopCamera()" class="w-full mt-2 bg-red-500 text-white py-2 rounded-xl text-sm font-bold">Close Camera</button>
+    </div>
+  </div>
+
+  <div id="result-container" class="hidden bg-slate-800 rounded-3xl p-4 border border-slate-700">
+    <h2 id="result-title" class="font-black text-lg"></h2>
+    <p id="result-subtitle" class="text-xs text-slate-400 mt-1"></p>
+    <div id="result-details" class="mt-3 divide-y divide-slate-700"></div>
+    <button id="open-group-popup-btn" class="hidden w-full mt-3 bg-white text-slate-900 py-3 rounded-2xl font-bold text-sm">View Full Details</button>
+  </div>
+
+  <div id="list-container" class="hidden bg-slate-800 rounded-3xl overflow-hidden border border-slate-700">
+    <div id="match-heading" class="px-4 py-3 bg-slate-700 font-bold text-sm">Matching Items - Tap to Add</div>
+    <div id="match-list" class="divide-y divide-slate-700 max-h-[60vh] overflow-y-auto"></div>
+  </div>
+
+  <div id="no-result" class="hidden bg-slate-800 rounded-3xl p-6 text-center border border-slate-700">
+    <div class="text-4xl mb-2">🔍</div>
+    <p class="font-bold">Item not found</p>
+    <p class="text-xs text-slate-400 mt-1">Spelling / Barcode onnu koodi nokku</p>
+    <button onclick="openManualPopup()" class="mt-3 bg-amber-500 text-slate-900 px-4 py-2 rounded-xl font-bold text-sm">+ Manual Add Cheyyu</button>
+  </div>
+
+  <div class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <button onclick="clearList()" class="text-[12px] font-bold text-red-400 border border-red-500/50 rounded-full px-3 py-1.5 whitespace-nowrap">Clear List</button>
+        <button id="undoBtn" onclick="undoList()" class="text-[12px] font-bold text-emerald-400 border border-emerald-500/50 rounded-full px-3 py-1.5 whitespace-nowrap">↩ Undo</button>
+      </div>
+      <div class="flex bg-slate-700 rounded-full p-1 text-xs font-bold shrink-0">
+        <button id="listview-compact-btn" onclick="setListView('compact')" class="px-3 py-1.5 rounded-full">Compact</button>
+        <button id="listview-detailed-btn" onclick="setListView('detailed')" class="px-3 py-1.5 rounded-full">Detailed</button>
+      </div>
+    </div>
+    <div id="listItems" class="divide-y divide-slate-700 mt-2"></div>
+    <div class="grid grid-cols-4 gap-1.5 pt-3 border-t border-slate-700 mt-2 text-center">
+      <div class="bg-slate-700/60 rounded-lg px-1 py-1.5 min-w-0">
+        <div class="text-slate-400 text-[10px] leading-tight">Items</div>
+        <b id="totalItems" class="text-white text-[12px]">0</b>
+      </div>
+      <div class="bg-slate-700/60 rounded-lg px-1 py-1.5 min-w-0">
+        <div class="text-slate-400 text-[10px] leading-tight">Qty</div>
+        <b id="totalQty" class="text-white text-[12px]">0</b>
+      </div>
+      <div class="bg-slate-700/60 rounded-lg px-1 py-1.5 min-w-0">
+        <div class="text-slate-400 text-[10px] leading-tight">MRP</div>
+        <b id="totalAmount" class="text-white text-[12px]">0.00</b>
+      </div>
+      <div class="bg-emerald-900/60 rounded-lg px-1 py-1.5 min-w-0">
+        <div class="text-emerald-300/80 text-[10px] leading-tight">Cost Inc</div>
+        <b id="totalCostInc" class="text-white text-[12px]">0.00</b>
+      </div>
+    </div>
+    <div class="flex gap-2 mt-4">
+      <button onclick="openExport('export')" class="flex-1 text-white py-3 rounded-2xl font-black text-[13px] tracking-wider shadow-lg shadow-emerald-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">⬆ EXPORT</button>
+      <button onclick="openExport('share')" class="flex-1 text-white py-3 rounded-2xl font-black text-[13px] tracking-wider shadow-lg shadow-violet-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">↗ SHARE</button>
+      <button onclick="openPlaceOrder()" class="flex-1 text-white py-3 rounded-2xl font-black text-[13px] tracking-wider shadow-lg shadow-amber-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE ORDER</button>
+    </div>
+  </div>
+
+  <div class="rounded-3xl overflow-hidden border border-slate-700">
+    <img src="banner.jpg" class="block w-full h-auto" alt="WellMart Supermarket - Shop Smart, Live Better">
+  </div>
+
+</div>
+
+<div id="manual-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeManualPopup()">
+  <div class="bg-slate-800 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto text-white">
+    <div class="flex justify-between items-start">
+      <div><h3 class="font-black text-lg">+ Manual Item Add</h3></div>
+      <button onclick="closeManualPopup()" class="w-8 h-8 bg-slate-700 rounded-full font-bold">✕</button>
+    </div>
+    <div class="space-y-3 mt-4">
+      <div><label class="text-xs font-bold text-slate-400">BARCODE</label><input id="m-barcode" type="text" inputmode="numeric" placeholder="e.g. 629110..." onkeydown="manualEnter(event,'m-name'); manualDot(event,'m-name')" class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-700 border border-slate-600 outline-none focus:border-amber-500"></div>
+      <div><label class="text-xs font-bold text-slate-400">ITEM NAME</label><input id="m-name" type="text" placeholder="e.g. Eastern Masala..." oninput="this.value=this.value.toUpperCase()" onkeydown="manualEnter(event,'m-mrp')" class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-700 border border-slate-600 outline-none focus:border-amber-500 uppercase"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-xs font-bold text-slate-400">MRP</label><input id="m-mrp" type="text" inputmode="decimal" placeholder="0.00" oninput="onlyNumber(this,true)" onkeydown="manualEnter(event,'m-cost'); manualDot(event,'m-cost')" class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-700 border border-slate-600 outline-none"></div>
+        <div><label class="text-xs font-bold text-slate-400">COST</label><input id="m-cost" type="text" inputmode="decimal" placeholder="0.00" oninput="onlyNumber(this,true)" onkeydown="manualEnter(event,'m-cf'); manualDot(event,'m-cf')" class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-700 border border-slate-600 outline-none"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-xs font-bold text-slate-400">CF</label><input id="m-cf" type="text" inputmode="decimal" placeholder="e.g. 12" oninput="onlyNumber(this,true)" onkeydown="manualEnter(event,'m-stock'); manualDot(event,'m-stock')" class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-700 border border-slate-600 outline-none"></div>
+        <div><label class="text-xs font-bold text-slate-400">STOCK</label><input id="m-stock" type="text" inputmode="decimal" placeholder="0" oninput="onlyNumber(this,true,true)" onkeydown="manualEnter(event,'ADD'); manualDot(event,'ADD')" class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-700 border border-slate-600 outline-none"></div>
+      </div>
+      <p id="m-error" class="hidden text-red-400 text-xs font-bold"></p>
+      <button onclick="addManualItem()" class="w-full bg-amber-500 text-slate-900 py-3.5 rounded-2xl font-bold">➕ Add to List</button>
+    </div>
+  </div>
+</div>
+
+<div id="item-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeItemModal()">
+  <div class="bg-slate-800 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto text-white">
+    <div class="flex justify-between items-start">
+      <div><h3 id="popup-title" class="font-black text-lg"></h3><p id="popup-subtitle" class="text-xs text-slate-400"></p></div>
+      <button onclick="closeItemModal()" class="w-8 h-8 bg-slate-700 rounded-full font-bold">✕</button>
+    </div>
+    <div id="popup-summary" class="grid grid-cols-3 gap-2 mt-4"></div>
+    <div class="overflow-x-auto mt-4">
+      <table class="w-full text-sm">
+        <thead><tr class="bg-slate-700 text-left text-xs text-slate-300"><th class="px-3 py-2">CF</th><th class="px-3 py-2">Barcode</th><th class="px-3 py-2 text-right">Cost</th><th class="px-3 py-2 text-right">MRP</th><th class="px-3 py-2 text-right">Stock</th></tr></thead>
+        <tbody id="popup-rows"></tbody>
+      </table>
+    </div>
+    <div class="flex gap-2 mt-4">
+      <button id="popup-add-btn" class="flex-1 bg-emerald-600 text-white py-3 rounded-2xl font-bold">➕ Add to List</button>
+      <div id="popup-qty-controls" class="hidden flex-1 items-center justify-center gap-2 bg-slate-700 rounded-2xl py-2">
+        <button id="popup-minus-btn" class="w-10 h-10 bg-slate-600 rounded-xl font-bold text-lg">-</button>
+        <b id="popup-qty" class="w-8 text-center">1</b>
+        <button id="popup-plus-btn" class="w-10 h-10 bg-emerald-600 rounded-xl font-bold text-lg">+</button>
+      </div>
+      <button onclick="closeItemModal()" class="flex-1 bg-slate-700 text-white py-3 rounded-2xl font-bold">Close</button>
+    </div>
+    <button id="share-btn" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Share Item</button>
+  </div>
+</div>
+
+<script src="app.js?v=142"></script>
+
+<!-- EXPORT MODAL -->
+<div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
+  <div class="w-full max-w-sm bg-slate-800 rounded-3xl p-5 border border-slate-700">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="exportTitle" class="text-white font-black text-lg tracking-widest">EXPORT</h3>
+      <button onclick="closeExport()" class="w-9 h-9 rounded-full bg-slate-700 text-white">✕</button>
+    </div>
+    <button onclick="closeExport();doExportAction('excel')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#22c55e,#15803d)">📊 EXCEL</button>
+    <button onclick="closeExport();doExportAction('pdf')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">📄 PDF</button>
+    <button onclick="closeExport();doExportAction('text')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-slate-900/40 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#475569,#1e293b)">📝 TEXT</button>
+    <button id="exportCopyBtn" onclick="closeExport();copyListText()" class="hidden w-full text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#38bdf8,#0284c7)">📋 COPY</button>
+  </div>
+</div>
+<!-- PLACE ORDER MODAL -->
+<div id="placeOrderModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/70 p-4">
+  <div class="w-full max-w-sm bg-slate-800 rounded-3xl p-5 border border-slate-700">
+    <h3 class="text-white font-black text-lg tracking-widest mb-1">🛒 PLACE ORDER</h3>
+    <p class="text-slate-400 text-xs mb-4">Select your name and section to place the order.</p>
+    <select id="poName" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2.5">
+      <option value="">Select staff name</option>
+      <option>Ashiq</option>
+      <option>Sruthi</option>
+      <option>Vyshakh</option>
+      <option>Muhsin</option>
+      <option>Simon</option>
+      <option>Muhammed</option>
+      <option>Sidheek</option>
+      <option>Ribu</option>
+    </select>
+    <select id="poSection" onchange="poSectionChange()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+      <option value="">Select section</option>
+      <option>Food</option>
+      <option>Cosmetics</option>
+      <option>Drinks</option>
+      <option>Market</option>
+      <option>Cigarette</option>
+      <option>Supplier</option>
+    </select>
+    <input id="poSupplier" placeholder="Enter supplier name" class="hidden w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2.5">
+    <button onclick="confirmPlaceOrder()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE ORDER</button>
+    <button onclick="closePlaceOrder()" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Cancel</button>
+  </div>
+</div>
+<div id="editModal" class="fixed inset-0 z-[90] bg-black/70 hidden items-center justify-center px-4">
+  <div class="bg-slate-800 border border-slate-600 rounded-3xl p-4 w-full max-w-sm max-h-[90vh] overflow-y-auto">
+    <div id="editModalTitle" class="font-black text-base mb-3">EDIT</div>
+    <div id="editModalFields" class="space-y-3"></div>
+    <div class="flex gap-2 mt-4">
+      <button onclick="closeEditModal()" class="flex-1 py-3 rounded-2xl bg-slate-700 font-black">CANCEL</button>
+      <button id="editModalSave" onclick="saveEditModal()" class="flex-1 py-3 rounded-2xl bg-sky-600 font-black">SAVE</button>
+    </div>
+  </div>
+</div>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("service-worker.js").catch(function(){});}</script>
+</body>
+</html>

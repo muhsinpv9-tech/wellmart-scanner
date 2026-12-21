@@ -4,11 +4,11 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
-/* Customer short link: wellmartdip.com/order.html -> shop.html (keep query + hash, e.g. ?admin=1) */
-location.replace('shop.html' + location.search + location.hash);
+/* Customer short link: wellmartdip.com/order.html -> customer Order App at root */
+(function(){try{var u=new URL(location.href);u.searchParams.delete('admin');location.replace('./'+u.search+u.hash);}catch(e){location.replace('./');}})();
 </script>
-<meta http-equiv="refresh" content="0;url=shop.html">
+<meta http-equiv="refresh" content="0;url=./">
 </head>
 <body style="font-family:system-ui,-apple-system,sans-serif;background:#eef6fb;text-align:center;padding:40px 20px">
-<p><a href="shop.html" style="color:#0F7AB9;font-weight:900;font-size:18px">WELL MART SUPERMARKET - Order Online</a></p>
+<p><a href="./" style="color:#0F7AB9;font-weight:900;font-size:18px">WELL MART SUPERMARKET - Order Online</a></p>
 </body></html>
