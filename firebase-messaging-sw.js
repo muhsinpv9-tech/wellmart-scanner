@@ -15,8 +15,8 @@ messaging.onBackgroundMessage((payload) => {
   const d = payload.data || {};
   self.registration.showNotification(n.title || d.title || "🔔 New Well Mart Order", {
     body: n.body || d.body || "A new customer order has arrived",
-    icon: "icon-192.png",
-    badge: "icon-192.png",
+    icon: "icon.svg",
+    badge: "icon.svg",
     tag: d.orderId ? "wellmart-order-" + d.orderId : "wellmart-order",
     renotify: true,
     vibrate: [200, 100, 200, 100, 400],

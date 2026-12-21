@@ -25,8 +25,8 @@ self.addEventListener("push", (e) => {
   const body = n.body || d.body || "A new customer order has arrived";
   e.waitUntil(self.registration.showNotification(title, {
     body: body,
-    icon: "icon-192.png",
-    badge: "icon-192.png",
+    icon: "icon.svg",
+    badge: "icon.svg",
     tag: d.orderId ? "wellmart-order-" + d.orderId : "wellmart-order",
     renotify: true,
     vibrate: [200, 100, 200, 100, 400],
