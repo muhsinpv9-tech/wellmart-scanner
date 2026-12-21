@@ -6,7 +6,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221u';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221v';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1090,10 +1090,28 @@ function renderItems(force){
   return;
  }
  const words=filter.split(/\s+/).filter(Boolean);
+ const query=words.join(' ');
+ const rank=o=>{
+  const name=String(o.name||'').trim().toUpperCase().replace(/\s+/g,' ');
+  if(name===query)return [0,0,name.length];
+  if(name.indexOf(query)===0)return [1,0,name.length];
+  if(String(o.barcode||'').toUpperCase()===query)return [2,0,name.length];
+  const nameWords=name.split(/[^A-Z0-9]+/).filter(Boolean);
+  const starts=words.filter(w=>nameWords.some(nw=>nw.indexOf(w)===0)).length;
+  const exactWords=words.filter(w=>nameWords.indexOf(w)>=0).length;
+  const pos=name.indexOf(words[0]);
+  if(starts===words.length)return [3,exactWords===words.length?0:1,pos<0?999:pos,name.length];
+  if(pos>=0)return [4,0,pos,name.length];
+  return [5,0,0,name.length]; /* barcode/group-only match */
+ };
  const matched=mains.filter(o=>{
   const hay=(o.name+' '+o.barcode+' '+o.group).toUpperCase();
   return words.every(w=>hay.indexOf(w)>=0);
- }).sort((a,b)=>a.name.localeCompare(b.name));
+ }).sort((a,b)=>{
+  const ra=rank(a),rb=rank(b);
+  for(let i=0;i<Math.max(ra.length,rb.length);i++){const d=(ra[i]||0)-(rb[i]||0);if(d)return d;}
+  return a.name.localeCompare(b.name);
+ });
  const list=matched.slice(0,30);
  countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length.toLocaleString()+' matching main item'+(matched.length===1?'':'s')):'No matching main item';
  listEl.innerHTML=list.map(m=>{
