@@ -177,6 +177,17 @@ button:active{transform:scale(.94)}
  </section>
 </main>
 <button id="floatOrder" class="hidden fixed left-1/2 -translate-x-1/2 bottom-4 z-40 w-[calc(100%-24px)] max-w-3xl bg-green-600 text-white font-black text-lg rounded-full py-4 px-5" onclick="goPlaceOrder()"></button>
+<div id="mergeModal" class="hidden fixed inset-0 z-[60] bg-black/60 flex items-end sm:items-center justify-center p-3">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim">
+  <div class="text-4xl text-center">➕📦</div>
+  <div class="font-black text-2xl text-sky-800 text-center mt-2">Add to previous order?</div>
+  <div class="text-sm text-slate-600 font-bold text-center mt-1">Your previous order is not shipped yet.</div>
+  <div id="mergeModalBody" class="mt-4 space-y-3"></div>
+  <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-4" onclick="confirmMergeYes()">✅ YES, ADD TO PREVIOUS ORDER</button>
+  <button class="w-full bg-slate-200 text-slate-700 font-black text-lg rounded-full py-3.5 mt-2" onclick="confirmMergeNo()">NO, SEPARATE NEW ORDER</button>
+  <button class="w-full text-slate-500 font-black rounded-full py-2 mt-1" onclick="closeMergeModal()">Cancel</button>
+ </div>
+</div>
 <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 bg-slate-900 text-white font-bold px-4 py-2.5 rounded-full shadow-lg hidden z-50 text-sm"></div>
 <script>
 const firebaseConfig = {
@@ -392,6 +403,10 @@ function renderCart(){
  btn.textContent=SHOP.paused?'⏸️ PROMOTION PAUSED':'✅ PLACE ORDER';
  btn.style.opacity=SHOP.paused?'.55':'1';
 }
+let PENDING_MERGE=null; /* {prev, candidate} while modal open */
+function orderItemsHtml(items){
+ return (items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('');
+}
 function placeOrder(){
  if(SHOP.paused){toast('Promotion paused');return;}
  if(!CUSTOMER){setTab('login');return;}
@@ -402,20 +417,87 @@ function placeOrder(){
  if(!Object.keys(CART).length){err.textContent='Cart is empty';return;}
  if(!building||!flat){err.textContent='Please fill building name and flat number';return;}
  err.textContent='';
- const id='ord-'+Date.now();
- const order={id:id,name:CUSTOMER.name,phone:phone,mobile:phone,mobileKey:mobileKey(phone),building:building,flat:flat,payment:PAYMENT,address:building+', Flat '+flat,
+ const candidate={name:CUSTOMER.name,phone:phone,mobile:phone,mobileKey:mobileKey(phone),building:building,flat:flat,payment:PAYMENT,address:building+', Flat '+flat,
   items:Object.values(CART).map(i=>({name:i.name,price:i.price,qty:i.qty})),
-  total:Math.round(cartTotal()*100)/100,status:'NEW',time:Date.now()};
+  total:Math.round(cartTotal()*100)/100};
+ if(!DB){err.textContent='No connection. Please call 056 239 3777';return;}
+ const btn=document.getElementById('placeBtn');btn.disabled=true;btn.textContent='Sending...';
+ const decide=(orders)=>{
+  const key=mobileKey(phone);
+  const mine=Object.values(orders||{})
+   .filter(o=>((o.mobileKey&&o.mobileKey===key)||mobileKey(o.mobile||o.phone)===key))
+   .sort((a,b)=>b.time-a.time);
+  MY_ORDERS=mine;
+  const prev=mine.find(o=>{const st=effectiveStatus(o);return st!=='SHIPPED'&&st!=='DONE';});
+  btn.disabled=false;btn.textContent='✅ PLACE ORDER';
+  if(prev&&prev.mergeRequest&&prev.mergeRequest.status==='pending'){
+   err.textContent='Your add-items request is waiting for shop confirmation. Please wait.';
+   renderTrackOrders(mine);window.scrollTo(0,0);return;
+  }
+  if(prev){
+   PENDING_MERGE={prev:prev,candidate:candidate};
+   document.getElementById('mergeModalBody').innerHTML=
+    '<div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3"><div class="font-black text-sky-800 text-sm">📦 Previous order • '+(STEP_TEXT[ORDER_STEPS[effectiveStatus(prev)==='NEW'?1:effectiveStatus(prev)==='ACCEPTED'?2:3]]||'')+'</div>'
+    +orderItemsHtml(prev.items)
+    +'<div class="flex justify-between font-black border-t border-sky-200 mt-1.5 pt-1.5"><span>TOTAL</span><span class="text-sky-700">'+money(prev.total)+'</span></div></div>'
+    +'<div class="bg-green-50 border-2 border-green-200 rounded-2xl p-3"><div class="font-black text-green-700 text-sm">➕ New items</div>'
+    +orderItemsHtml(candidate.items)
+    +'<div class="flex justify-between font-black border-t border-green-200 mt-1.5 pt-1.5"><span>TOTAL</span><span class="text-green-700">'+money(candidate.total)+'</span></div></div>'
+    +'<div class="text-xs text-slate-500 font-bold text-center">If you choose YES, the shop will confirm adding these items to your previous order.</div>';
+   document.getElementById('mergeModal').classList.remove('hidden');
+   return;
+  }
+  submitSeparateOrder(candidate);
+ };
+ /* fetch fresh orders so merge check works across devices */
+ DB.collection('pettycash').doc('customer-orders').get()
+  .then(doc=>decide((doc.exists&&doc.data().orders)||{}))
+  .catch(e=>{console.error(e);decide(Object.fromEntries((MY_ORDERS||[]).map(o=>[o.id,o])));});
+}
+function closeMergeModal(){
+ PENDING_MERGE=null;
+ document.getElementById('mergeModal').classList.add('hidden');
+}
+function confirmMergeNo(){
+ if(!PENDING_MERGE)return;
+ const candidate=PENDING_MERGE.candidate;
+ closeMergeModal();
+ submitSeparateOrder(candidate);
+}
+function confirmMergeYes(){
+ if(!PENDING_MERGE||!DB)return;
+ const prev=PENDING_MERGE.prev,candidate=PENDING_MERGE.candidate;
+ closeMergeModal();
+ const err=document.getElementById('formErr');
+ const btn=document.getElementById('placeBtn');btn.disabled=true;btn.textContent='Sending...';
+ const mergeRequest={items:candidate.items,total:candidate.total,building:candidate.building,flat:candidate.flat,
+  payment:candidate.payment,status:'pending',time:Date.now()};
+ const upd={};upd['orders.'+prev.id+'.mergeRequest']=mergeRequest;
+ DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
+  const updated=Object.assign({},prev,{mergeRequest:mergeRequest});
+  MY_ORDERS=MY_ORDERS.map(o=>o.id===prev.id?updated:o);
+  CART={};saveCart();renderCart();refreshLists();
+  renderTrackOrders(MY_ORDERS);startTracking(true);
+  btn.disabled=false;btn.textContent='✅ PLACE ORDER';window.scrollTo(0,0);
+  toast('Request sent to shop');
+ }).catch(e=>{
+  console.error(e);err.textContent='Could not send request. Please call 056 239 3777';
+  btn.disabled=false;btn.textContent='✅ PLACE ORDER';});
+}
+function submitSeparateOrder(candidate){
+ const err=document.getElementById('formErr');
+ const id='ord-'+Date.now();
+ const order=Object.assign({id:id,status:'NEW',time:Date.now()},candidate);
  const btn=document.getElementById('placeBtn');btn.disabled=true;btn.textContent='Sending...';
  const done=()=>{
   try{localStorage.setItem('wellmart_last_order',id);
    let lo={};try{lo=JSON.parse(localStorage.getItem('wellmart_last_orders')||'{}');}catch(e){lo={};}
-   lo[mobileKey(phone)]=id;localStorage.setItem('wellmart_last_orders',JSON.stringify(lo));}catch(e){}
+   lo[mobileKey(order.phone)]=id;localStorage.setItem('wellmart_last_orders',JSON.stringify(lo));}catch(e){}
+  MY_ORDERS=[order].concat((MY_ORDERS||[]).filter(o=>o.id!==id));
   CART={};saveCart();renderCart();refreshLists();
-  renderTrackOrders([order]);startTracking(true);
+  renderTrackOrders(MY_ORDERS);startTracking(true);
   btn.disabled=false;btn.textContent='✅ PLACE ORDER';window.scrollTo(0,0);
  };
- if(!DB){err.textContent='No connection. Please call 056 239 3777';btn.disabled=false;btn.textContent='✅ PLACE ORDER';return;}
  const payload={orders:{}};payload.orders[id]=order;
  DB.collection('pettycash').doc('customer-orders').set(payload,{merge:true}).then(done).catch(e=>{
   console.error(e);err.textContent='Could not send order. Please call 056 239 3777';
@@ -541,10 +623,21 @@ function startShopSync(){
 const ORDER_STEPS=['PLACED','WAITING','ACCEPTED','PROCESSING','SHIPPED','DELIVERED'];
 const STEP_LABEL={NEW:'⏳ Waiting for confirmation',ACCEPTED:'👍 Accepted',PROCESSING:'📦 Processing',SHIPPED:'🚚 Shipped / Out for delivery',DONE:'✅ Delivered'};
 const STEP_TEXT={PLACED:'🧾 Order placed',WAITING:'⏳ Waiting for confirmation',ACCEPTED:'👍 Accepted',PROCESSING:'📦 Processing',SHIPPED:'🚚 Shipped',DELIVERED:'✅ Delivered'};
-let TRACK_TIMER=null,TRACK_UNSUB=null;const LAST_STATUS={};
+let TRACK_TIMER=null,TRACK_UNSUB=null,MY_ORDERS=[];const LAST_STATUS={};
 function effectiveStatus(o){
  if(o.status==='ACCEPTED'&&o.acceptedAt&&Date.now()-o.acceptedAt>6000)return 'PROCESSING';
  return o.status||'NEW';
+}
+function mergeBannerHtml(o){
+ const m=o.mergeRequest;if(!m||!m.status)return '';
+ if(m.status==='pending')return '<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3">'
+  +'<div class="font-black text-amber-700">➕ Add-items request sent</div>'
+  +'<div class="text-xs font-bold text-slate-500 mb-1">Waiting for shop confirmation to add these to this order:</div>'
+  +orderItemsHtml(m.items)
+  +'<div class="flex justify-between font-black border-t border-amber-200 mt-1.5 pt-1.5"><span>EXTRA TOTAL</span><span class="text-amber-700">'+money(m.total)+'</span></div></div>';
+ if(m.status==='accepted')return '<div class="bg-green-50 border-2 border-green-300 rounded-2xl p-3 mt-3 text-center font-black text-green-700">✅ Extra items added to this order</div>';
+ if(m.status==='rejected')return '<div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 mt-3 text-center font-black text-sky-700">ℹ️ Extra items placed as a separate new order</div>';
+ return '';
 }
 function renderTrackOrders(list){
  const card=document.getElementById('trackCard');
@@ -570,6 +663,7 @@ function renderTrackOrders(list){
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
   +'<div class="flex justify-between font-black border-t border-sky-200 mt-2 pt-2"><span>TOTAL</span><span class="text-sky-700">'+money(o.total)+'</span></div>'
   +'<div class="text-xs text-slate-500 font-bold mt-1">'+when+(o.payment?' • '+esc(o.payment):'')+(o.building?' • 📍 '+esc(o.building)+', Flat '+esc(o.flat):'')+'</div>'
+  +mergeBannerHtml(o)
   +(st==='DONE'?'<div class="font-bold text-green-700 mt-2 text-center text-sm">Thank you for ordering!</div>':'')
   +'</div>';
  }).join('');
@@ -577,7 +671,7 @@ function renderTrackOrders(list){
 }
 function startTracking(restart){
  if(restart&&TRACK_UNSUB){TRACK_UNSUB();TRACK_UNSUB=null;}
- if(ADMIN||!CUSTOMER||!DB){renderTrackOrders([]);return;}
+ if(ADMIN||!CUSTOMER||!DB){MY_ORDERS=[];renderTrackOrders([]);return;}
  if(TRACK_UNSUB)return;
  const key=mobileKey(CUSTOMER.mobile);
  TRACK_UNSUB=DB.collection('pettycash').doc('customer-orders').onSnapshot(doc=>{
@@ -585,6 +679,7 @@ function startTracking(restart){
   const mine=Object.values(orders)
    .filter(o=>(o.mobileKey&&o.mobileKey===key)||mobileKey(o.mobile||o.phone)===key)
    .sort((a,b)=>b.time-a.time);
+  MY_ORDERS=mine;
   renderTrackOrders(mine);
  },e=>console.error(e));
 }
@@ -614,9 +709,63 @@ function renderOrders(){
   +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • <span class="price-tag text-xs">'+esc(o.payment)+'</span>':'')+'</div>'
   +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
+  +adminMergeHtml(o)
   +(done?'<button class="w-full mt-3 font-black rounded-full py-2.5 bg-slate-200 text-slate-600" onclick="setOrderStatus(\''+o.id+'\',\'NEW\')">↩️ MARK AS NEW</button>'
         :'<button class="w-full mt-3 font-black rounded-full py-3 bg-green-600 text-white text-base" onclick="setOrderStatus(\''+o.id+'\',\''+nxt[0]+'\')">'+nxt[1]+'</button>')+'</div>';
  }).join('');
+}
+function adminMergeHtml(o){
+ const m=o.mergeRequest;if(!m||!m.status)return '';
+ if(m.status==='accepted')return '<div class="bg-green-50 border-2 border-green-300 rounded-2xl p-3 mt-3 font-black text-green-700 text-center">✅ Extra items merged into this order</div>';
+ if(m.status==='rejected')return '<div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 mt-3 font-black text-sky-700 text-center">ℹ️ Extra items sent as separate new order</div>';
+ if(m.status!=='pending')return '';
+ const shipped=(o.status==='SHIPPED'||o.status==='DONE');
+ return '<div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 mt-3">'
+ +'<div class="font-black text-amber-700">➕ CUSTOMER WANTS TO ADD ITEMS</div>'
+ +'<div class="mt-1 space-y-0.5">'+orderItemsHtml(m.items)+'</div>'
+ +'<div class="flex justify-between font-black border-t border-amber-200 mt-1.5 pt-1.5"><span>EXTRA TOTAL</span><span class="text-amber-700">'+money(m.total)+'</span></div>'
+ +(shipped?'<div class="text-xs font-bold text-red-600 mt-1">Order already shipped — extra items can only go as a new order.</div>':'')
+ +'<div class="flex gap-2 mt-3">'
+ +(shipped?'':'<button class="flex-1 font-black rounded-full py-3 bg-green-600 text-white" onclick="acceptMerge(\''+o.id+'\')">✅ ACCEPT MERGE</button>')
+ +'<button class="flex-1 font-black rounded-full py-3 bg-slate-700 text-white" onclick="rejectMerge(\''+o.id+'\')">📦 NEW ORDER</button>'
+ +'</div></div>';
+}
+function acceptMerge(id){
+ const o=ORDERS[id];if(!o||!DB||!o.mergeRequest||o.mergeRequest.status!=='pending')return;
+ if(o.status==='SHIPPED'||o.status==='DONE'){toast('Already shipped — use NEW ORDER');return;}
+ const items=(o.items||[]).map(i=>({name:i.name,price:i.price,qty:i.qty}));
+ (o.mergeRequest.items||[]).forEach(mi=>{
+  const ex=items.find(i=>i.name===mi.name&&Number(i.price)===Number(mi.price));
+  if(ex)ex.qty+=mi.qty;else items.push({name:mi.name,price:mi.price,qty:mi.qty});
+ });
+ const total=Math.round((Number(o.total||0)+Number(o.mergeRequest.total||0))*100)/100;
+ const upd={};
+ upd['orders.'+id+'.items']=items;
+ upd['orders.'+id+'.total']=total;
+ upd['orders.'+id+'.mergeRequest.status']='accepted';
+ upd['orders.'+id+'.mergeRequest.decidedAt']=Date.now();
+ DB.collection('pettycash').doc('customer-orders').update(upd)
+  .then(()=>toast('Items merged into order'))
+  .catch(e=>{console.error(e);toast('Could not merge');});
+}
+function rejectMerge(id){
+ const o=ORDERS[id];if(!o||!DB||!o.mergeRequest||o.mergeRequest.status!=='pending')return;
+ const m=o.mergeRequest;
+ const newId='ord-'+Date.now();
+ const building=m.building||o.building||'',flat=m.flat||o.flat||'';
+ const newOrder={id:newId,name:o.name,phone:o.phone,mobile:o.mobile||o.phone,
+  mobileKey:o.mobileKey||mobileKey(o.mobile||o.phone),building:building,flat:flat,
+  payment:m.payment||o.payment||'CASH',address:building+', Flat '+flat,
+  items:m.items||[],total:Math.round(Number(m.total||0)*100)/100,status:'NEW',time:Date.now(),
+  mergedFrom:id};
+ const upd={};
+ upd['orders.'+newId]=newOrder;
+ upd['orders.'+id+'.mergeRequest.status']='rejected';
+ upd['orders.'+id+'.mergeRequest.decidedAt']=Date.now();
+ upd['orders.'+id+'.mergeRequest.newOrderId']=newId;
+ DB.collection('pettycash').doc('customer-orders').update(upd)
+  .then(()=>toast('Placed as separate new order'))
+  .catch(e=>{console.error(e);toast('Could not create new order');});
 }
 function setOrderStatus(id,status){
  const o=ORDERS[id];if(!o||!DB)return;
