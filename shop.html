@@ -5,7 +5,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221d';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221e';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -48,9 +48,9 @@ button:active{transform:scale(.94)}
 .status-now{animation:statusPulse 1.4s ease-in-out infinite}
 @keyframes statusSwap{0%{opacity:0;transform:translateY(18px) scale(.96)}60%{opacity:1;transform:translateY(-3px) scale(1.02)}100%{opacity:1;transform:none}}
 .status-swap{animation:statusSwap .5s cubic-bezier(.22,.9,.3,1) both}
-@keyframes floatIn{from{opacity:0;transform:translate(-50%,24px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes floatIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
 #floatOrder{animation:floatIn .35s cubic-bezier(.22,.9,.3,1) both;box-shadow:0 10px 28px rgba(0,0,0,.35)}
-#floatOrder:active{transform:translate(-50%,0) scale(.97)}
+#floatOrder:active{transform:scale(.96)}
 .order-card{overflow:hidden;word-break:break-word}
 .order-head{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
 .order-head .ord-status{flex:1 1 auto;min-width:0;line-height:1.25}
@@ -202,7 +202,7 @@ button:active{transform:scale(.94)}
   <div id="historyList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No delivered orders yet</div></div>
  </section>
 </main>
-<button id="floatOrder" class="hidden fixed left-1/2 -translate-x-1/2 bottom-4 z-40 w-[calc(100%-24px)] max-w-3xl bg-green-600 text-white font-black text-lg rounded-full py-4 px-5" onclick="goPlaceOrder()"></button>
+<button id="floatOrder" class="hidden fixed right-3 bottom-4 z-40 w-auto max-w-[calc(100%-24px)] bg-green-600 text-white font-black text-sm rounded-full py-2.5 px-4 whitespace-nowrap" onclick="goToCart()"></button>
 <div id="mergeModal" class="hidden fixed inset-0 z-[60] bg-black/60 flex items-end sm:items-center justify-center p-3">
  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim">
   <div class="text-4xl text-center">➕📦</div>
@@ -245,7 +245,7 @@ const firebaseConfig = {
 };
 let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(); }catch(e){ console.error(e); }
 let BASE_OFFERS=[],OFFERS=[],TAB='offers',ITEM_ID=null,ITEM_QTY=1,PAYMENT='CASH',LAST_QTY_KEY=null;
-let SHOP={paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},added:[]};
+let SHOP={paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},added:[]};
 const ADMIN=new URLSearchParams(location.search).get('admin')==='1';
 if(ADMIN){
  document.getElementById('ordersTab').classList.remove('hidden');
@@ -340,14 +340,11 @@ function updateFloatOrder(){
  const btn=document.getElementById('floatOrder');if(!btn)return;
  const show=!ADMIN&&!!CUSTOMER&&cartCount()>0&&!SHOP.paused&&['offers','item','cart'].indexOf(TAB)>=0;
  btn.classList.toggle('hidden',!show);
- if(show)btn.innerHTML='🧺 '+cartCount()+' item'+(cartCount()>1?'s':'')+' • '+money(cartTotal())+' &nbsp;•&nbsp; ✅ PLACE ORDER →';
+ if(show)btn.innerHTML='🧺 GO TO CART • '+cartCount()+' • '+money(cartTotal())+' →';
 }
-function goPlaceOrder(){
+function goToCart(){
  if(TAB!=='cart')setTab('cart');
- setTimeout(()=>{const f=document.getElementById('cartForm');
-  if(f)f.scrollIntoView({behavior:'smooth',block:'start'});
-  const b=document.getElementById('custBuilding');
-  if(b&&!b.value)setTimeout(()=>b.focus({preventScroll:true}),450);},60);
+ window.scrollTo(0,0);
 }
 function setTab(t){
  if(!ADMIN&&!CUSTOMER)t='login';
@@ -415,12 +412,16 @@ function computeOffers(){
  if(!SHOP.cleared){
   BASE_OFFERS.forEach((o,i)=>{const id='offer-'+i;
    if(SHOP.hidden[id])return;
-   out.push({id:id,name:o.name,price:(SHOP.prices[id]!=null?SHOP.prices[id]:o.price),img:o.img});});
+   const itemPaused=!!(SHOP.pausedItems&&SHOP.pausedItems[id]);
+   if(itemPaused&&!ADMIN)return;
+   out.push({id:id,name:o.name,price:(SHOP.prices[id]!=null?SHOP.prices[id]:o.price),img:o.img,paused:itemPaused});});
  }
  (SHOP.added||[]).forEach(o=>{
   if(SHOP.clearedAt&&o.t&&o.t<=SHOP.clearedAt)return;
   if(SHOP.hidden[o.id])return;
-  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:o.price),img:o.img||''});});
+  const itemPaused=!!(SHOP.pausedItems&&SHOP.pausedItems[o.id]);
+  if(itemPaused&&!ADMIN)return;
+  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:o.price),img:o.img||'',paused:itemPaused});});
  return out;
 }
 function applyShop(){
@@ -433,6 +434,8 @@ function applyShop(){
  if(TAB==='item'&&ITEM_ID&&!findOffer(ITEM_ID))setTab('offers');
 }
 function renderOffers(){
+ const ae=document.activeElement;
+ if(ADMIN&&ae&&ae.tagName==='INPUT'&&ae.closest&&ae.closest('#offerGrid'))return; /* don't wipe price typing on sync echo */
  const paused=SHOP.paused&&!ADMIN;
  document.getElementById('pausedCard').classList.toggle('hidden',!paused);
  document.getElementById('offerGrid').classList.toggle('hidden',paused);
@@ -444,11 +447,22 @@ function renderOffers(){
   return;
  }
  document.getElementById('offerGrid').innerHTML=OFFERS.map((o,i)=>{
-  return '<div class="offer-card bg-white rounded-2xl shadow overflow-hidden flex flex-col cursor-pointer" style="animation-delay:'+Math.min(i*35,350)+'ms" onclick="openItem(\''+o.id+'\')">'
-  +'<div class="relative bg-white">'+(o.img?'<img src="'+esc(o.img)+'" alt="'+esc(o.name)+'" loading="lazy" class="w-full h-36 object-contain p-2">':'<div class="w-full h-36 flex items-center justify-center text-5xl">🛒</div>')
-  +'<span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">OFFER</span></div>'
+  const adminControls=ADMIN
+   ?'<div class="border-t border-slate-100 pt-2 mt-1 space-y-1.5" onclick="event.stopPropagation()">'
+    +'<div class="flex items-center gap-1"><span class="text-[11px] font-black text-slate-500">AED</span>'
+    +'<input id="offer-price-'+o.id+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+Number(o.price).toFixed(2)+'" class="w-full min-w-0 border-2 border-sky-100 rounded-lg px-1.5 py-1 text-sm font-black outline-none" onclick="event.stopPropagation()">'
+    +'<button class="shrink-0 bg-sky-700 text-white font-black text-[11px] rounded-full px-2.5 py-1.5" onclick="event.stopPropagation();savePrice(\''+o.id+'\',\'offer-price-'+o.id+'\')">SAVE</button></div>'
+    +'<div class="flex gap-1.5">'
+    +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 '+(o.paused?'bg-green-600 text-white':'bg-amber-100 text-amber-800')+'" onclick="event.stopPropagation();toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶️ RESUME':'⏸️ PAUSE')+'</button>'
+    +'<button class="flex-1 font-black text-[11px] rounded-full px-2 py-1.5 bg-red-50 text-red-600" onclick="event.stopPropagation();removeOffer(\''+o.id+'\')">REMOVE</button>'
+    +'</div></div>'
+   :'';
+  return '<div class="offer-card bg-white rounded-2xl shadow overflow-hidden flex flex-col cursor-pointer'+(o.paused?' opacity-75':'')+'" style="animation-delay:'+Math.min(i*35,350)+'ms" onclick="openItem(\''+o.id+'\')">'
+  +'<div class="relative bg-white">'+(o.img?'<img src="'+esc(o.img)+'" alt="'+esc(o.name)+'" loading="lazy" class="w-full h-36 object-contain p-2'+(o.paused?' grayscale':'')+'">':'<div class="w-full h-36 flex items-center justify-center text-5xl">🛒</div>')
+  +'<span class="absolute top-2 left-2 '+(o.paused?'bg-slate-700':'bg-red-600')+' text-white text-[10px] font-black px-2 py-0.5 rounded-full">'+(o.paused?'⏸️ PAUSED':'OFFER')+'</span></div>'
   +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight flex-1">'+esc(o.name)+'</div>'
-  +'<div class="flex items-center justify-between gap-1"><span class="price-tag text-sm">'+money(o.price)+'</span>'+qtyControl(o.id)+'</div></div></div>';
+  +'<div class="flex items-center justify-between gap-1"><span class="price-tag text-sm">'+money(o.price)+'</span>'+qtyControl(o.id)+'</div>'
+  +adminControls+'</div></div>';
  }).join('');
 }
 function renderCart(){
@@ -574,7 +588,7 @@ function saveShop(msg){
  if(!DB){toast('No connection');return;}
  DB.collection('pettycash').doc('shop-offers').set({
   paused:!!SHOP.paused,cleared:!!SHOP.cleared,clearedAt:SHOP.clearedAt||0,
-  prices:SHOP.prices||{},hidden:SHOP.hidden||{},added:SHOP.added||[],updated:Date.now()
+  prices:SHOP.prices||{},hidden:SHOP.hidden||{},pausedItems:SHOP.pausedItems||{},added:SHOP.added||[],updated:Date.now()
  },{merge:true}).then(()=>{if(msg)toast(msg);}).catch(e=>{console.error(e);toast('Could not save online');});
 }
 function togglePause(){
@@ -591,11 +605,11 @@ function clearAllOffers(){
  saveShop('All offers cleared');
 }
 function restoreOffers(){
- SHOP.cleared=false;SHOP.clearedAt=0;SHOP.hidden={};
+ SHOP.cleared=false;SHOP.clearedAt=0;SHOP.hidden={};SHOP.pausedItems={};
  saveShop('Default offers restored');
 }
-function savePrice(id){
- const inp=document.getElementById('price-'+id);if(!inp)return;
+function savePrice(id,inputId){
+ const inp=document.getElementById(inputId||('price-'+id));if(!inp)return;
  const v=parseFloat(inp.value);
  if(!(v>0)){toast('Enter a valid price');inp.focus();return;}
  SHOP.prices[id]=Math.round(v*100)/100;
@@ -604,7 +618,13 @@ function savePrice(id){
 function removeOffer(id){
  if(id.indexOf('added-')===0){SHOP.added=(SHOP.added||[]).filter(o=>o.id!==id);delete SHOP.prices[id];}
  else SHOP.hidden[id]=true;
+ if(SHOP.pausedItems)delete SHOP.pausedItems[id];
  saveShop('Item removed');
+}
+function toggleItemPause(id){
+ if(!SHOP.pausedItems)SHOP.pausedItems={};
+ if(SHOP.pausedItems[id]){delete SHOP.pausedItems[id];saveShop('Item resumed');}
+ else{SHOP.pausedItems[id]=true;saveShop('Item paused');}
 }
 let NEW_IMG='';
 function onNewImg(input){
@@ -668,8 +688,10 @@ function renderManage(){
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(o.name)+'</div>'
   +'<div class="flex items-center gap-1.5 mt-1.5"><span class="text-xs font-black text-slate-500">AED</span>'
   +'<input id="price-'+o.id+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+Number(o.price).toFixed(2)+'" class="w-24 border-2 border-sky-100 rounded-lg px-2 py-1 font-black outline-none">'
-  +'<button class="add-btn" style="padding:6px 12px" onclick="savePrice(\''+o.id+'\')">SAVE</button></div></div>'
-  +'<button class="shrink-0 font-black text-red-600 bg-red-50 rounded-full px-3 py-2 text-sm" onclick="removeOffer(\''+o.id+'\')">REMOVE</button>'
+  +'<button class="add-btn" style="padding:6px 12px" onclick="savePrice(\''+o.id+'\')">SAVE</button></div>'
+  +(o.paused?'<div class="text-[11px] font-black text-slate-500 mt-1">⏸️ PAUSED — hidden from customers</div>':'')+'</div>'
+  +'<div class="shrink-0 flex flex-col gap-1.5"><button class="font-black rounded-full px-3 py-2 text-sm '+(o.paused?'bg-green-600 text-white':'bg-amber-100 text-amber-800')+'" onclick="toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶️ RESUME':'⏸️ PAUSE')+'</button>'
+  +'<button class="font-black text-red-600 bg-red-50 rounded-full px-3 py-2 text-sm" onclick="removeOffer(\''+o.id+'\')">REMOVE</button></div>'
   +'</div>').join('')
  :'<div class="text-center py-8 text-slate-500 font-bold">No offer items</div>';
 }
@@ -679,7 +701,7 @@ function startShopSync(){
   if(doc.exists){
    const d=doc.data()||{};
    SHOP={paused:!!d.paused,cleared:!!d.cleared,clearedAt:d.clearedAt||0,
-    prices:d.prices||{},hidden:d.hidden||{},added:Array.isArray(d.added)?d.added:[]};
+    prices:d.prices||{},hidden:d.hidden||{},pausedItems:d.pausedItems||{},added:Array.isArray(d.added)?d.added:[]};
   }
   applyShop();
  },e=>console.error(e));
