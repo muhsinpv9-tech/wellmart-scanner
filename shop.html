@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z9';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z10';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -126,7 +126,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z9"></script>
+  <script async src="winter-banner.js?v=20261221z10"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -1471,23 +1471,27 @@ function renderItems(force){
   const inOffer=offerForMaster(m);
   const lib=LIBRARY[m.id]||{};
   const dispApp=lib.appName||m.appName;
-  const dispPrice=(lib.sellingPrice>0)?lib.sellingPrice:m.price;
+  const dispPrice=(inOffer&&inOffer.sellingPrice>0)?inOffer.sellingPrice:((lib.sellingPrice>0)?lib.sellingPrice:m.price);
+  const dispOffer=(inOffer&&inOffer.offerPrice>0)?inOffer.offerPrice:((lib.offerPrice>0&&lib.offerPrice<dispPrice)?lib.offerPrice:0);
   const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||'';
-  return '<div class="bg-sky-50 border-2 border-sky-100 rounded-xl px-3 py-2.5 flex items-center gap-2 cursor-pointer" onclick="openOfferItem(\''+esc(m.barcode)+'\')">'
+  const btnCls='font-black text-[10px] leading-tight rounded-full w-full';
+  const btnStyle='padding:7px 2px;min-height:36px';
+  return '<div class="bg-sky-50 border-2 border-sky-100 rounded-xl px-3 py-2.5 cursor-pointer" onclick="openOfferItem(\''+esc(m.barcode)+'\')">'
+  +'<div class="flex items-center gap-2.5">'
   +(img?'<img src="'+esc(img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">📦</div>')
-  +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(m.name)
-  +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">IN APP</span>':'')+(m.isMain?'':' <span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">CF</span>')+'</div>'
-  +((dispApp&&dispApp!==m.name)?'<div class="text-[11px] font-black text-green-700">App Name: '+esc(dispApp)+'</div>':'')
-  +'<div class="text-[11px] font-bold text-slate-400">'+esc(m.barcode)+(m.group?' • '+esc(displayGroup(m.group)):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
-  +(dispPrice>0?'<div class="text-xs font-black text-sky-800 mt-0.5">'+money(dispPrice)+'</div>':'')
-  +'</div>'
-  +'<div class="flex flex-col gap-1.5 shrink-0">'
+  +'<div class="flex-1 min-w-0"><div class="font-bold text-[15px] leading-tight break-words">'+esc(m.name)
+  +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle whitespace-nowrap">IN APP</span>':'')+(m.isMain?'':' <span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">CF</span>')+'</div>'
+  +((dispApp&&dispApp!==m.name)?'<div class="text-[11px] font-black text-green-700 break-words">App Name: '+esc(dispApp)+'</div>':'')
+  +'<div class="text-[11px] font-bold text-slate-400 break-words">'+esc(m.barcode)+(m.group?' • '+esc(displayGroup(m.group)):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
+  +(dispPrice>0?'<div class="text-xs font-black text-sky-800 mt-0.5">Selling price: '+money(dispPrice)+(dispOffer>0?' <span class="text-red-600">• Offer: '+money(dispOffer)+'</span>':'')+'</div>':'<div class="text-xs font-black text-slate-400 mt-0.5">Selling price: not set</div>')
+  +'</div></div>'
+  +'<div class="grid grid-cols-4 gap-1.5 mt-2">'
   +(inOffer
-   ?'<button class="bg-green-600 text-white font-black text-xs rounded-full" style="padding:8px 14px" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">✅ IN APP</button>'
-   :'<button class="bg-white text-slate-500 border-2 border-slate-300 font-black text-xs rounded-full" style="padding:6px 12px" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">OUT OF APP</button>')
-  +'<button class="add-btn" style="padding:8px 14px" onclick="event.stopPropagation();openOfferItem(\''+esc(m.barcode)+'\')">'+(inOffer?'✏️ EDIT':'➕ SELECT')+'</button>'
-  +'<button '+(ITEM_MODAL_OPEN?'disabled ':'')+'class="add-photo-btn shrink-0 '+(ITEM_MODAL_OPEN?'bg-slate-300 text-slate-500':'bg-green-600 text-white')+' font-black text-xs rounded-full" style="padding:8px 14px'+(ITEM_MODAL_OPEN?';opacity:.35;filter:grayscale(1);pointer-events:none':'')+'" onclick="event.stopPropagation();openPhotoUtility(\''+esc(m.barcode)+'\')">'+((img||lib.hasImg)?'📷 CHANGE PHOTO':'📷 ADD PHOTO')+'</button>'
-  +'<button class="bg-white text-red-600 border-2 border-red-200 font-black text-xs rounded-full" style="padding:6px 12px" onclick="event.stopPropagation();deactivateItem(\''+esc(m.barcode)+'\')">🚫 DEACTIVATE</button></div>'
+   ?'<button class="'+btnCls+' bg-green-600 text-white" style="'+btnStyle+'" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">✅ IN APP</button>'
+   :'<button class="'+btnCls+' bg-white text-slate-500 border-2 border-slate-300" style="'+btnStyle+'" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">OUT OF APP</button>')
+  +'<button class="'+btnCls+' bg-[#0F7AB9] text-white" style="'+btnStyle+'" onclick="event.stopPropagation();openOfferItem(\''+esc(m.barcode)+'\')">'+(inOffer?'✏️ EDIT':'➕ SELECT')+'</button>'
+  +'<button '+(ITEM_MODAL_OPEN?'disabled ':'')+'class="add-photo-btn '+btnCls+' '+(ITEM_MODAL_OPEN?'bg-slate-300 text-slate-500':'bg-green-600 text-white')+'" style="'+btnStyle+(ITEM_MODAL_OPEN?';opacity:.35;filter:grayscale(1);pointer-events:none':'')+'" onclick="event.stopPropagation();openPhotoUtility(\''+esc(m.barcode)+'\')">'+((img||lib.hasImg)?'📷 CHANGE PHOTO':'📷 ADD PHOTO')+'</button>'
+  +'<button class="'+btnCls+' bg-white text-red-600 border-2 border-red-200" style="'+btnStyle+'" onclick="event.stopPropagation();deactivateItem(\''+esc(m.barcode)+'\')">🚫 DEACTIVATE</button></div>'
   +'</div>';
  }).join('')
  ensureLibImages(list.map(m=>m.id));
