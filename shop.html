@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z15';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z16';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -126,7 +126,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z15"></script>
+  <script async src="winter-banner.js?v=20261221z16"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -785,7 +785,7 @@ function renderOffers(){
   +(o.endsAt&&!o.expired?'<div class="bg-red-50 border border-red-200 text-red-700 font-black text-[11px] rounded-full px-2 py-1 text-center" data-countdown-end="'+o.endsAt+'">'+countdownText(o.endsAt)+'</div>':'')
   +(ADMIN
      ?'<div class="flex items-center gap-1.5">'+(o.offerPrice&&o.sellingPrice>o.price?'<span class="text-slate-400 line-through font-bold text-xs">'+money(o.sellingPrice)+'</span>':'')+'<span class="font-black text-base text-sky-800">'+money(o.price)+'</span>'
-       +'<button class="w-8 h-8 rounded-full bg-sky-100 text-base leading-none" title="Edit price" aria-label="Edit price" onclick="event.stopPropagation();openPriceEdit(\''+o.id+'\')">✏️</button></div>'
+       +'</div>'
      :'<div class="flex items-center justify-between gap-1"><span>'+(o.offerPrice&&o.sellingPrice>o.price?'<span class="text-slate-400 line-through font-bold text-xs mr-1">'+money(o.sellingPrice)+'</span>':'')+'<span class="price-tag text-sm">'+money(o.price)+'</span></span>'+qtyControl(o.id)+'</div>')
   +adminControls+'</div></div>';
  }).join('');
