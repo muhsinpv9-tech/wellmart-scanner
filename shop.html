@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z17';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261222z1';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -128,7 +128,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z17"></script>
+  <script async src="winter-banner.js?v=20261222z1"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -267,13 +267,16 @@ button:active{transform:scale(.94)}
    <div class="w-12 h-12 rounded-full bg-sky-100 text-2xl flex items-center justify-center">👤</div>
    <div>
     <div class="font-black text-xl text-sky-800 leading-tight">Customer Details</div>
-    <div class="text-xs font-bold text-slate-500">Change your name or mobile number</div>
+    <div class="text-xs font-bold text-slate-500">Name, mobile number and delivery address</div>
    </div>
    <button type="button" aria-label="Close" class="ml-auto w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-black" onclick="closeProfile()">✕</button>
   </div>
   <div class="space-y-2 mt-4">
    <input id="profileName" placeholder="Your name *" autocomplete="name" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none">
-   <input id="profileMobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="Mobile number *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none" onkeydown="if(event.key==='Enter')saveProfile()">
+   <input id="profileMobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="Mobile number *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none">
+   <div class="font-black text-sky-800 text-sm pt-1">📍 Delivery Address</div>
+   <input id="profileBuilding" placeholder="Building name" autocomplete="address-line1" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none">
+   <input id="profileFlat" placeholder="Flat number" autocomplete="address-line2" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none" onkeydown="if(event.key==='Enter')saveProfile()">
    <div id="profileErr" class="text-red-600 text-sm font-bold"></div>
    <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5" onclick="saveProfile()">✅ SAVE</button>
    <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3" onclick="logoutCustomer()">LOGOUT</button>
@@ -479,6 +482,48 @@ if(ADMIN){
 let CUSTOMER=null; try{ CUSTOMER=JSON.parse(localStorage.getItem('wellmart_customer')||'null'); }catch(e){ CUSTOMER=null; }
 function mobileKey(m){let d=String(m||'').replace(/\D/g,'');if(d.indexOf('00971')===0)d=d.slice(5);else if(d.indexOf('971')===0&&d.length>=12)d=d.slice(3);if(d.length===10&&d[0]==='0')d=d.slice(1);return d;}
 let CART={};
+let PROFILE_KEY='',PROFILE_LOADED_KEY='';
+function localProfiles(){try{return JSON.parse(localStorage.getItem('wellmart_customer_profiles')||'{}');}catch(e){return {};}}
+function storeLocalProfile(p){try{const all=localProfiles();all[p.mobileKey]=p;localStorage.setItem('wellmart_customer_profiles',JSON.stringify(all));}catch(e){}}
+function applyProfileToFields(p,force){
+ if(!p)return;
+ const b=document.getElementById('custBuilding'),f=document.getElementById('custFlat');
+ if(b&&(force||!b.value.trim()))b.value=p.building||'';
+ if(f&&(force||!f.value.trim()))f.value=p.flat||'';
+ const pb=document.getElementById('profileBuilding'),pf=document.getElementById('profileFlat');
+ const modal=document.getElementById('profileModal');
+ if(modal&&!modal.classList.contains('hidden')){if(pb&&(force||!pb.value.trim()))pb.value=p.building||'';if(pf&&(force||!pf.value.trim()))pf.value=p.flat||'';}
+}
+function saveCustomerProfile(building,flat){
+ if(ADMIN||!CUSTOMER)return Promise.resolve();
+ const key=mobileKey(CUSTOMER.mobile);if(!key)return Promise.resolve();
+ const p={name:CUSTOMER.name,mobile:CUSTOMER.mobile,mobileKey:key,building:String(building||'').trim(),flat:String(flat||'').trim(),address:(building&&flat)?String(building).trim()+', Flat '+String(flat).trim():'',updated:Date.now()};
+ CUSTOMER=Object.assign({},CUSTOMER,{building:p.building,flat:p.flat});
+ try{localStorage.setItem('wellmart_customer',JSON.stringify(CUSTOMER));}catch(e){}
+ storeLocalProfile(p);PROFILE_LOADED_KEY=key;
+ if(DB)return DB.collection('pettycash').doc('customer-profile-'+key).set(p,{merge:true}).catch(e=>console.error('profile save',e));
+ return Promise.resolve();
+}
+function loadCustomerProfile(force){
+ if(ADMIN||!CUSTOMER)return;
+ const key=mobileKey(CUSTOMER.mobile);if(!key)return;
+ const local=localProfiles()[key];
+ const cached=(CUSTOMER.building||CUSTOMER.flat)?{building:CUSTOMER.building||'',flat:CUSTOMER.flat||''}:local;
+ if(cached)applyProfileToFields(cached,force);
+ if(!DB||PROFILE_LOADED_KEY===key)return;
+ PROFILE_LOADED_KEY=key;
+ DB.collection('pettycash').doc('customer-profile-'+key).get().then(doc=>{
+  if(!CUSTOMER||mobileKey(CUSTOMER.mobile)!==key)return;
+  if(doc.exists){const p=doc.data()||{};storeLocalProfile(Object.assign({mobileKey:key},p));
+   CUSTOMER=Object.assign({},CUSTOMER,{building:p.building||'',flat:p.flat||''});
+   try{localStorage.setItem('wellmart_customer',JSON.stringify(CUSTOMER));}catch(e){}
+   applyProfileToFields(p,false);
+  }else if(cached&&(cached.building||cached.flat)){
+   /* first time online: push the locally saved address up, keyed by mobile */
+   saveCustomerProfile(cached.building,cached.flat);
+  }
+ }).catch(e=>{PROFILE_LOADED_KEY='';console.error('profile load',e);});
+}
 function loadCartForCustomer(){
  CART={};
  if(ADMIN||!CUSTOMER)return;
@@ -499,6 +544,8 @@ function updateCustomerUI(){
  if(!ADMIN&&CUSTOMER){
   document.getElementById('custName').value=CUSTOMER.name;
   document.getElementById('custPhone').value=CUSTOMER.mobile;
+  const key=mobileKey(CUSTOMER.mobile);
+  if(PROFILE_KEY!==key){PROFILE_KEY=key;document.getElementById('custBuilding').value='';document.getElementById('custFlat').value='';loadCustomerProfile(true);}
  }
  const nav=document.getElementById('mainNav');
  if(nav)nav.classList.toggle('hidden',!ADMIN&&!CUSTOMER);
@@ -507,6 +554,10 @@ function openProfile(){
  if(ADMIN||!CUSTOMER)return;
  document.getElementById('profileName').value=CUSTOMER.name;
  document.getElementById('profileMobile').value=CUSTOMER.mobile;
+ const local=localProfiles()[mobileKey(CUSTOMER.mobile)]||{};
+ document.getElementById('profileBuilding').value=CUSTOMER.building||local.building||'';
+ document.getElementById('profileFlat').value=CUSTOMER.flat||local.flat||'';
+ loadCustomerProfile(false);
  document.getElementById('profileErr').textContent='';
  document.getElementById('profileModal').classList.remove('hidden');
 }
@@ -514,13 +565,21 @@ function closeProfile(){document.getElementById('profileModal').classList.add('h
 function saveProfile(){
  const name=document.getElementById('profileName').value.trim();
  const mobile=document.getElementById('profileMobile').value.trim();
+ let building=document.getElementById('profileBuilding').value.trim();
+ let flat=document.getElementById('profileFlat').value.trim();
  const err=document.getElementById('profileErr');
  if(appOff()){STAFF_LOGIN=false;updateAppLiveUI();return;}
  if(name.length<2){err.textContent='Please enter your name';return;}
  if(mobileKey(mobile).length<7){err.textContent='Please enter a valid mobile number';return;}
+ if((building&&!flat)||(!building&&flat)){err.textContent='Please fill both building name and flat number';return;}
  err.textContent='';
- CUSTOMER={name:name,mobile:mobile};
+ const sameMobile=mobileKey(mobile)===mobileKey(CUSTOMER.mobile);
+ if(!building&&!flat&&!sameMobile){const saved=localProfiles()[mobileKey(mobile)]||{};building=saved.building||'';flat=saved.flat||'';}
+ CUSTOMER={name:name,mobile:mobile,building:building,flat:flat};
+ PROFILE_KEY=mobileKey(mobile);PROFILE_LOADED_KEY=sameMobile?PROFILE_LOADED_KEY:'';
  try{localStorage.setItem('wellmart_customer',JSON.stringify(CUSTOMER));}catch(e){}
+ saveCustomerProfile(building,flat);
+ applyProfileToFields({building:building,flat:flat},true);
  loadCartForCustomer();updateCustomerUI();updateBadge();refreshLists();startTracking(true);closeProfile();
  toast('Customer details saved');
 }
@@ -536,7 +595,9 @@ function loginCustomer(){
  if(name.length<2){err.textContent='Please enter your name';return;}
  if(mobileKey(mobile).length<7){err.textContent='Please enter a valid mobile number';return;}
  err.textContent='';
- CUSTOMER={name:name,mobile:mobile};
+ const saved=localProfiles()[mobileKey(mobile)]||{};
+ CUSTOMER={name:name,mobile:mobile,building:saved.building||'',flat:saved.flat||''};
+ PROFILE_KEY='';PROFILE_LOADED_KEY='';
  try{localStorage.setItem('wellmart_customer',JSON.stringify(CUSTOMER));}catch(e){}
  loadCartForCustomer();updateCustomerUI();updateBadge();refreshLists();startTracking(true);
  toast('Welcome '+name+'!');
@@ -545,7 +606,7 @@ function loginCustomer(){
 function logoutCustomer(){
  closeProfile();
  try{localStorage.removeItem('wellmart_customer');}catch(e){}
- CUSTOMER=null;CART={};updateCustomerUI();updateBadge();refreshLists();startTracking(true);
+ CUSTOMER=null;CART={};PROFILE_KEY='';PROFILE_LOADED_KEY='';document.getElementById('custBuilding').value='';document.getElementById('custFlat').value='';updateCustomerUI();updateBadge();refreshLists();startTracking(true);
  document.getElementById('loginName').value='';document.getElementById('loginMobile').value='';
  setTab('login');
 }
@@ -807,6 +868,7 @@ function renderCart(){
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(i.name)+'</div>'
   +'<div class="text-xs text-slate-500 font-bold">'+money(i.price)+' × '+i.qty+' = <span class="text-sky-700">'+money(i.price*i.qty)+'</span></div></div>'
   +qtyControl(k)+'</div>';}).join('');
+ loadCustomerProfile(false);
  document.getElementById('cartTotal').textContent=money(cartTotal());
  const btn=document.getElementById('placeBtn');
  btn.disabled=!!SHOP.paused;
@@ -828,6 +890,7 @@ function placeOrder(){
  if(!building||!flat){err.textContent='Please fill building name and flat number';return;}
  err.textContent='';
  const remarks=document.getElementById('custRemarks').value.trim().slice(0,300);
+ saveCustomerProfile(building,flat);
  const candidate={name:CUSTOMER.name,phone:phone,mobile:phone,mobileKey:mobileKey(phone),building:building,flat:flat,payment:PAYMENT,remarks:remarks,address:building+', Flat '+flat,
   items:Object.values(CART).map(i=>({name:i.name,price:i.price,qty:i.qty})),
   total:Math.round(cartTotal()*100)/100};
