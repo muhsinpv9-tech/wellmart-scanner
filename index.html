@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z7';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z8';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -124,7 +124,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z7"></script>
+  <script async src="winter-banner.js?v=20261221z8"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -345,6 +345,8 @@ button:active{transform:scale(.94)}
   </label>
   <div id="offerItemErr" class="text-red-600 text-sm font-bold mt-1"></div>
   <button id="offerItemSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveOfferItem()">➕ ADD ITEM TO APP</button>
+  <button id="offerItemLibrarySaveBtn" class="w-full bg-sky-700 text-white font-black text-lg rounded-full py-3.5 mt-2" onclick="saveOfferItemLibraryOnly()">💾 SAVE — NOT IN APP</button>
+  <div id="offerItemSaveNote" class="text-xs font-bold text-slate-500 text-center mt-1.5">SAVE keeps App Name, price and picture for later. Item is not added to the app.</div>
   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeOfferItem()">Cancel</button>
  </div>
 </div>
@@ -1068,7 +1070,7 @@ function renderManage(){
 }
 /* ---------- ITEMS: item-master main-item selection (admin) ---------- */
 let LIBRARY={},ITEMS_LOADED=false,SHOP_LOADED=false,LEGACY_CLEANED=false;
-let ITEMS_LIMIT=30,ITEMS_FILTER_SEEN=null,PHOTO_TARGET=null,PHOTO_PIC='';
+let ITEMS_LIMIT=30,ITEMS_FILTER_SEEN=null,PHOTO_TARGET=null,PHOTO_PIC='',ITEM_MODAL_OPEN=false;
 function resolveLibImg(lib){return (lib&&lib.img)||'';}
 function saveLibrary(msg){
  if(!DB){toast('No connection');return;}
@@ -1076,18 +1078,35 @@ function saveLibrary(msg){
   .then(()=>{if(msg)toast(msg);}).catch(e=>{console.error(e);toast('Could not save items online');});
 }
 
-function saveLibraryItem(m,pic,appName){
- /* Transaction merge: never overwrite other items' pictures with a stale copy. */
- const entry={id:m.id,name:appName||m.appName||m.name,appName:appName||m.appName||m.name,masterName:m.name,barcode:m.barcode,img:pic,t:Date.now()};
+function saveLibraryItem(m,pic,appName,extra){
+ /* Transaction merge: never overwrite other items' pictures with a stale copy.
+    A save without a new picture keeps the existing picture. */
+ extra=extra||{};
+ const prevLocal=LIBRARY[m.id]||{};
+ const entry=Object.assign({},prevLocal,{id:m.id,name:appName||m.appName||m.name,appName:appName||m.appName||m.name,masterName:m.name,barcode:m.barcode,img:pic||prevLocal.img||'',t:Date.now()});
+ if(extra.sellingPrice!==undefined)entry.sellingPrice=extra.sellingPrice;
+ if(extra.offerPrice!==undefined)entry.offerPrice=extra.offerPrice;
+ if(appName)m.appName=appName;
  LIBRARY[m.id]=entry;
  if(!DB)return Promise.reject(new Error('No connection'));
  const ref=DB.collection('pettycash').doc('shop-items');
+ let merged=entry;
  return DB.runTransaction(tx=>tx.get(ref).then(doc=>{
   const d=(doc.exists&&doc.data())||{};
   const items=(d.version===2&&d.items)?Object.assign({},d.items):{};
-  items[m.id]=entry;
+  const prev=items[m.id]||{};
+  merged=Object.assign({},prev,entry,{img:entry.img||prev.img||''});
+  items[m.id]=merged;
   tx.set(ref,{version:2,items:items,updated:Date.now()});
- })).then(()=>{LIBRARY[m.id]=entry;});
+ })).then(()=>{LIBRARY[m.id]=merged;});
+}
+function setOutsidePhotoDisabled(dis){
+ document.querySelectorAll('.add-photo-btn').forEach(b=>{
+  b.disabled=dis;
+  b.style.opacity=dis?'0.35':'1';
+  b.style.filter=dis?'grayscale(1)':'none';
+  b.style.pointerEvents=dis?'none':'auto';
+ });
 }
 function showMoreItems(){ITEMS_LIMIT+=100;renderItems(true);}
 function showAllItems(){ITEMS_LIMIT=100000;renderItems(true);}
@@ -1158,13 +1177,15 @@ function openOfferItem(barcode){
  if(!m){toast('Item not found');return;}
  SELECTED_MASTER=m;MODAL_PIC='';
  const existing=offerForMaster(m);
+ const lib=LIBRARY[m.id]||{};
  document.getElementById('offerItemTitle').textContent=existing?'✏️ Edit Item':'➕ Add Item to App';
  document.getElementById('offerItemName').value=m.name;
- document.getElementById('offerItemAppName').value=existing?(existing.appName||existing.name):(m.appName||m.name);
+ document.getElementById('offerItemAppName').value=existing?(existing.appName||existing.name):(lib.appName||m.appName||m.name);
  document.getElementById('offerItemBarcode').value=m.barcode;
- const selling=(existing&&existing.sellingPrice>0)?existing.sellingPrice:m.price;
+ const selling=(existing&&existing.sellingPrice>0)?existing.sellingPrice:((lib.sellingPrice>0)?lib.sellingPrice:m.price);
  document.getElementById('offerItemSelling').value=selling>0?Number(selling).toFixed(2):'';
- document.getElementById('offerItemOffer').value=(existing&&existing.offerPrice>0)?Number(existing.offerPrice).toFixed(2):'';
+ const offerSaved=(existing&&existing.offerPrice>0)?existing.offerPrice:((lib.offerPrice>0)?lib.offerPrice:0);
+ document.getElementById('offerItemOffer').value=offerSaved>0?Number(offerSaved).toFixed(2):'';
  document.querySelectorAll('input[name="offerDuration"]').forEach(r=>r.checked=false);
  toggleOfferDuration();
  const img=(existing&&existing.img)||resolveLibImg(LIBRARY[m.id])||'';
@@ -1174,6 +1195,10 @@ function openOfferItem(barcode){
  document.getElementById('offerItemImg').value='';
  document.getElementById('offerItemErr').textContent='';
  document.getElementById('offerItemSaveBtn').textContent=existing?'✅ UPDATE ITEM':'➕ ADD ITEM TO APP';
+ const libBtn=document.getElementById('offerItemLibrarySaveBtn');
+ libBtn.disabled=false;libBtn.textContent='💾 SAVE — NOT IN APP';
+ document.getElementById('offerItemSaveNote').textContent=existing?'SAVE keeps App Name, price and picture for later — the live item in the app is not changed. Use UPDATE ITEM to change the live item.':'SAVE keeps App Name, price and picture for later. Item is not added to the app.';
+ ITEM_MODAL_OPEN=true;setOutsidePhotoDisabled(true);
  document.getElementById('offerItemModal').classList.remove('hidden');
 }
 function toggleOfferDuration(){
@@ -1182,7 +1207,38 @@ function toggleOfferDuration(){
 }
 function closeOfferItem(){
  SELECTED_MASTER=null;MODAL_PIC='';
+ ITEM_MODAL_OPEN=false;setOutsidePhotoDisabled(false);
  document.getElementById('offerItemModal').classList.add('hidden');
+}
+function saveOfferItemLibraryOnly(){
+ /* SAVE: keep App Name / price / picture in the library for later.
+    The item is NOT added to the app and a live item is not changed. */
+ const m=SELECTED_MASTER;if(!m)return;
+ const appName=document.getElementById('offerItemAppName').value.trim().toUpperCase();
+ const sellingVal=document.getElementById('offerItemSelling').value.trim();
+ const offerVal=document.getElementById('offerItemOffer').value.trim();
+ const selling=sellingVal?parseFloat(sellingVal):0;
+ const offer=offerVal?parseFloat(offerVal):0;
+ const err=document.getElementById('offerItemErr');
+ if(!appName){err.textContent='Enter App Name';return;}
+ if(sellingVal&&!(selling>0)){err.textContent='Enter a valid selling price, or leave it empty';return;}
+ if(offerVal&&!(offer>0)){err.textContent='Enter a valid offer price, or leave it empty';return;}
+ if(offer>0&&!(selling>0)){err.textContent='Enter selling price also, or clear offer price';return;}
+ if(offer>0&&offer>=selling){err.textContent='Offer price must be less than selling price';return;}
+ err.textContent='';
+ const btn=document.getElementById('offerItemLibrarySaveBtn');
+ btn.disabled=true;btn.textContent='⏳ SAVING...';
+ const existing=offerForMaster(m);
+ const pic=MODAL_PIC||resolveLibImg(LIBRARY[m.id])||'';
+ saveLibraryItem(m,pic,appName,{sellingPrice:Math.round(selling*100)/100,offerPrice:Math.round(offer*100)/100}).then(()=>{
+  closeOfferItem();
+  toast(existing?('💾 Saved for later — live item not changed'):('💾 Saved — '+appName+' (not added to app)'));
+  renderItems(true);
+ }).catch(e=>{
+  console.error(e);
+  btn.disabled=false;btn.textContent='💾 SAVE — NOT IN APP';
+  err.textContent='Could not save online. Check connection and tap SAVE again.';
+ });
 }
 function onOfferItemPic(input){
  const f=input.files&&input.files[0];if(!f)return;
@@ -1288,7 +1344,7 @@ function renderItems(force){
   return [5,0,0,name.length]; /* barcode/group-only match */
  };
  const matched=MASTER.filter(o=>{
-  const hay=(o.name+' '+(o.appName||'')+' '+o.barcode+' '+o.group).toUpperCase();
+  const hay=(o.name+' '+(o.appName||'')+' '+((LIBRARY[o.id]&&LIBRARY[o.id].appName)||'')+' '+o.barcode+' '+o.group).toUpperCase();
   return words.every(w=>hay.indexOf(w)>=0);
  }).sort((a,b)=>{
   const ra=rank(a),rb=rank(b);
@@ -1299,17 +1355,20 @@ function renderItems(force){
  countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length.toLocaleString()+' matching item'+(matched.length===1?'':'s')):'No matching item';
  listEl.innerHTML=list.map(m=>{
   const inOffer=offerForMaster(m);
+  const lib=LIBRARY[m.id]||{};
+  const dispApp=lib.appName||m.appName;
+  const dispPrice=(lib.sellingPrice>0)?lib.sellingPrice:m.price;
   const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||'';
   return '<div class="bg-sky-50 border-2 border-sky-100 rounded-xl px-3 py-2.5 flex items-center gap-2 cursor-pointer" onclick="openOfferItem(\''+esc(m.barcode)+'\')">'
   +(img?'<img src="'+esc(img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">📦</div>')
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(m.name)
   +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">IN APP</span>':'')+(m.isMain?'':' <span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">CF</span>')+'</div>'
-  +((m.appName&&m.appName!==m.name)?'<div class="text-[11px] font-black text-green-700">App Name: '+esc(m.appName)+'</div>':'')
+  +((dispApp&&dispApp!==m.name)?'<div class="text-[11px] font-black text-green-700">App Name: '+esc(dispApp)+'</div>':'')
   +'<div class="text-[11px] font-bold text-slate-400">'+esc(m.barcode)+(m.group?' • '+esc(displayGroup(m.group)):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
-  +(m.price>0?'<div class="text-xs font-black text-sky-800 mt-0.5">'+money(m.price)+'</div>':'')
+  +(dispPrice>0?'<div class="text-xs font-black text-sky-800 mt-0.5">'+money(dispPrice)+'</div>':'')
   +'</div>'
   +'<div class="flex flex-col gap-1.5 shrink-0"><button class="add-btn" style="padding:8px 14px" onclick="event.stopPropagation();openOfferItem(\''+esc(m.barcode)+'\')">'+(inOffer?'✏️ EDIT':'➕ SELECT')+'</button>'
-  +'<button class="shrink-0 bg-green-600 text-white font-black text-xs rounded-full" style="padding:8px 14px" onclick="event.stopPropagation();openPhotoUtility(\''+esc(m.barcode)+'\')">'+(img?'📷 CHANGE PHOTO':'📷 ADD PHOTO')+'</button></div>'
+  +'<button '+(ITEM_MODAL_OPEN?'disabled ':'')+'class="add-photo-btn shrink-0 '+(ITEM_MODAL_OPEN?'bg-slate-300 text-slate-500':'bg-green-600 text-white')+' font-black text-xs rounded-full" style="padding:8px 14px'+(ITEM_MODAL_OPEN?';opacity:.35;filter:grayscale(1);pointer-events:none':'')+'" onclick="event.stopPropagation();openPhotoUtility(\''+esc(m.barcode)+'\')">'+(img?'📷 CHANGE PHOTO':'📷 ADD PHOTO')+'</button></div>'
   +'</div>';
  }).join('')
  +(matched.length>list.length?'<div class="flex gap-2 pt-1"><button class="flex-1 bg-sky-700 text-white font-black rounded-full py-3" onclick="showMoreItems()">⬇ SHOW MORE ('+Math.min(100,matched.length-list.length)+' more)</button><button class="flex-1 bg-green-600 text-white font-black rounded-full py-3" onclick="showAllItems()">SHOW ALL '+matched.length.toLocaleString()+'</button></div>':'');
