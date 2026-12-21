@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z11';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z12';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -126,7 +126,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z11"></script>
+  <script async src="winter-banner.js?v=20261221z12"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -348,9 +348,9 @@ button:active{transform:scale(.94)}
    <input id="offerItemImg" type="file" accept="image/*" class="hidden" onchange="onOfferItemPic(this)">
   </label>
   <div id="offerItemErr" class="text-red-600 text-sm font-bold mt-1"></div>
-  <button id="offerItemSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveOfferItem()">➕ ADD ITEM TO APP</button>
-  <button id="offerItemLibrarySaveBtn" class="w-full bg-sky-700 text-white font-black text-lg rounded-full py-3.5 mt-2" onclick="saveOfferItemLibraryOnly()">💾 SAVE — NOT IN APP</button>
-  <div id="offerItemSaveNote" class="text-xs font-bold text-slate-500 text-center mt-1.5">SAVE keeps App Name, price and picture for later. Item is not added to the app.</div>
+  <button id="offerItemSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveOfferItemLibraryOnly()">✅ UPDATE ITEM</button>
+  <button id="offerItemLibrarySaveBtn" class="w-full bg-sky-700 text-white font-black text-lg rounded-full py-3.5 mt-2" onclick="saveOfferItem()">🔄 UPDATE AND ADD TO APP</button>
+  <div id="offerItemSaveNote" class="text-xs font-bold text-slate-500 text-center mt-1.5">UPDATE ITEM updates master only. UPDATE AND ADD TO APP updates and makes it live.</div>
   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeOfferItem()">Cancel</button>
  </div>
 </div>
@@ -1306,10 +1306,10 @@ function openOfferItem(barcode){
  document.getElementById('offerItemImgLabel').textContent=img?'✅ Picture added — tap to change':'📷 Add picture (optional)';
  document.getElementById('offerItemImg').value='';
  document.getElementById('offerItemErr').textContent='';
- document.getElementById('offerItemSaveBtn').textContent=existing?'✅ UPDATE ITEM':'➕ ADD ITEM TO APP';
+ const updBtn=document.getElementById('offerItemSaveBtn');updBtn.disabled=false;updBtn.textContent='✅ UPDATE ITEM';
  const libBtn=document.getElementById('offerItemLibrarySaveBtn');
- libBtn.disabled=false;libBtn.textContent='💾 SAVE — NOT IN APP';
- document.getElementById('offerItemSaveNote').textContent=existing?'SAVE keeps App Name, price and picture for later — the live item in the app is not changed. Use UPDATE ITEM to change the live item.':'SAVE keeps App Name, price and picture for later. Item is not added to the app.';
+ libBtn.disabled=false;libBtn.textContent='🔄 UPDATE AND ADD TO APP';
+ document.getElementById('offerItemSaveNote').textContent=existing?'UPDATE ITEM updates master only — live item is not changed. UPDATE AND ADD TO APP updates and keeps it live.':'UPDATE ITEM updates master only — item is not added to the app. UPDATE AND ADD TO APP updates and makes it live.';
  ITEM_MODAL_OPEN=true;setOutsidePhotoDisabled(true);
  document.getElementById('offerItemModal').classList.remove('hidden');
 }
@@ -1323,7 +1323,7 @@ function closeOfferItem(){
  document.getElementById('offerItemModal').classList.add('hidden');
 }
 function saveOfferItemLibraryOnly(){
- /* SAVE: keep App Name / price / picture in the library for later.
+ /* UPDATE ITEM: update App Name / price / picture in master/library only.
     The item is NOT added to the app and a live item is not changed. */
  const m=SELECTED_MASTER;if(!m)return;
  const appName=document.getElementById('offerItemAppName').value.trim().toUpperCase();
@@ -1338,18 +1338,18 @@ function saveOfferItemLibraryOnly(){
  if(offer>0&&!(selling>0)){err.textContent='Enter selling price also, or clear offer price';return;}
  if(offer>0&&offer>=selling){err.textContent='Offer price must be less than selling price';return;}
  err.textContent='';
- const btn=document.getElementById('offerItemLibrarySaveBtn');
- btn.disabled=true;btn.textContent='⏳ SAVING...';
+ const btn=document.getElementById('offerItemSaveBtn');
+ btn.disabled=true;btn.textContent='⏳ UPDATING...';
  const existing=offerForMaster(m);
  const pic=MODAL_PIC||resolveLibImg(LIBRARY[m.id])||'';
  saveLibraryItem(m,pic,appName,{sellingPrice:Math.round(selling*100)/100,offerPrice:Math.round(offer*100)/100}).then(()=>{
   closeOfferItem();
-  toast(existing?('💾 Saved for later — live item not changed'):('💾 Saved — '+appName+' (not added to app)'));
+  toast(existing?('✅ Updated master only — live item not changed'):('✅ Updated — '+appName+' (not added to app)'));
   renderItems(true);
  }).catch(e=>{
   console.error(e);
-  btn.disabled=false;btn.textContent='💾 SAVE — NOT IN APP';
-  err.textContent='Could not save online. Check connection and tap SAVE again.';
+  btn.disabled=false;btn.textContent='✅ UPDATE ITEM';
+  err.textContent='Could not update online. Check connection and tap UPDATE ITEM again.';
  });
 }
 function onOfferItemPic(input){
@@ -1390,9 +1390,8 @@ function saveOfferItem(){
   else if(existing0&&existing0.rawEndsAt>Date.now())endsAt=existing0.rawEndsAt;
  }
  const pic=MODAL_PIC;
- if(pic){
-  saveLibraryItem(m,pic,appName).catch(e=>console.error(e));
- }
+ /* UPDATE AND ADD TO APP: update master/library, then make/update live item. */
+ saveLibraryItem(m,pic,appName,{sellingPrice:roundedSelling,offerPrice:roundedOffer}).catch(e=>console.error(e));
  const existing=offerForMaster(m);
  if(existing){
   const added=(SHOP.added||[]).find(o=>o.id===existing.id);
