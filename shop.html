@@ -38,6 +38,11 @@ button:active{transform:scale(.94)}
 .delivery-bike .bike-inner{display:inline-block;animation:bikeBob .45s ease-in-out infinite}
 .delivery-bike.done .bike-inner{animation:none}
 .status-now{animation:statusPulse 1.4s ease-in-out infinite}
+@keyframes statusSwap{0%{opacity:0;transform:translateY(18px) scale(.96)}60%{opacity:1;transform:translateY(-3px) scale(1.02)}100%{opacity:1;transform:none}}
+.status-swap{animation:statusSwap .5s cubic-bezier(.22,.9,.3,1) both}
+@keyframes floatIn{from{opacity:0;transform:translate(-50%,24px)}to{opacity:1;transform:translate(-50%,0)}}
+#floatOrder{animation:floatIn .35s cubic-bezier(.22,.9,.3,1) both;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+#floatOrder:active{transform:translate(-50%,0) scale(.97)}
 </style></head>
 <body class="text-slate-800">
 <header id="appHeader" class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
@@ -64,7 +69,7 @@ button:active{transform:scale(.94)}
   </div>
  </div>
 </header>
-<main class="max-w-3xl mx-auto px-3 py-3 pb-24">
+<main class="max-w-3xl mx-auto px-3 py-3 pb-32">
  <div id="status" class="text-center text-xs font-bold text-slate-500 min-h-[16px]"></div>
  <section id="tab-login" class="hidden">
   <div class="bg-white rounded-3xl shadow p-6 mt-4 max-w-md mx-auto page-anim">
@@ -171,7 +176,8 @@ button:active{transform:scale(.94)}
   <div id="ordersList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">Loading orders...</div></div>
  </section>
 </main>
-<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-6 bg-slate-900 text-white font-bold px-4 py-2.5 rounded-full shadow-lg hidden z-50 text-sm"></div>
+<button id="floatOrder" class="hidden fixed left-1/2 -translate-x-1/2 bottom-4 z-40 w-[calc(100%-24px)] max-w-3xl bg-green-600 text-white font-black text-lg rounded-full py-4 px-5" onclick="goPlaceOrder()"></button>
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 bg-slate-900 text-white font-bold px-4 py-2.5 rounded-full shadow-lg hidden z-50 text-sm"></div>
 <script>
 const firebaseConfig = {
   apiKey: "AIzaSyDQjoUeDuHPZ6l9zrqCqiqEySB4YEDWgMA",
@@ -255,7 +261,21 @@ function saveCart(pop){
 function cartCount(){return Object.values(CART).reduce((s,i)=>s+i.qty,0);}
 function cartTotal(){return Object.values(CART).reduce((s,i)=>s+i.qty*i.price,0);}
 function updateBadge(pop){const b=document.getElementById('cartBadge'),n=cartCount();b.textContent=n;b.classList.toggle('hidden',!n);
- if(pop&&n){b.classList.remove('badge-pop');void b.offsetWidth;b.classList.add('badge-pop');}}
+ if(pop&&n){b.classList.remove('badge-pop');void b.offsetWidth;b.classList.add('badge-pop');}
+ updateFloatOrder();}
+function updateFloatOrder(){
+ const btn=document.getElementById('floatOrder');if(!btn)return;
+ const show=!ADMIN&&!!CUSTOMER&&cartCount()>0&&!SHOP.paused&&['offers','item','cart'].indexOf(TAB)>=0;
+ btn.classList.toggle('hidden',!show);
+ if(show)btn.innerHTML='🧺 '+cartCount()+' item'+(cartCount()>1?'s':'')+' • '+money(cartTotal())+' &nbsp;•&nbsp; ✅ PLACE ORDER →';
+}
+function goPlaceOrder(){
+ if(TAB!=='cart')setTab('cart');
+ setTimeout(()=>{const f=document.getElementById('cartForm');
+  if(f)f.scrollIntoView({behavior:'smooth',block:'start'});
+  const b=document.getElementById('custBuilding');
+  if(b&&!b.value)setTimeout(()=>b.focus({preventScroll:true}),450);},60);
+}
 function setTab(t){
  if(!ADMIN&&!CUSTOMER)t='login';
  if(ADMIN&&t==='login')t='offers';
@@ -271,6 +291,7 @@ function setTab(t){
  sec.classList.remove('page-anim','page-slide');void sec.offsetWidth;
  sec.classList.add(t==='item'?'page-slide':'page-anim');
  if(t==='cart')renderCart(); if(t==='orders')loadOrders(); if(t==='manage')renderManage();
+ updateFloatOrder();
  window.scrollTo(0,0);
 }
 function qtyControl(key){
@@ -330,7 +351,7 @@ function applyShop(){
  OFFERS=computeOffers();
  Object.keys(CATALOG).forEach(k=>delete CATALOG[k]);
  OFFERS.forEach(o=>{CATALOG[o.id]={name:o.name,price:o.price};});
- renderOffers();
+ renderOffers();updateFloatOrder();
  if(TAB==='cart')renderCart();
  if(TAB==='manage')renderManage();
  if(TAB==='item'&&ITEM_ID&&!findOffer(ITEM_ID))setTab('offers');
@@ -520,7 +541,7 @@ function startShopSync(){
 const ORDER_STEPS=['PLACED','WAITING','ACCEPTED','PROCESSING','SHIPPED','DELIVERED'];
 const STEP_LABEL={NEW:'⏳ Waiting for confirmation',ACCEPTED:'👍 Accepted',PROCESSING:'📦 Processing',SHIPPED:'🚚 Shipped / Out for delivery',DONE:'✅ Delivered'};
 const STEP_TEXT={PLACED:'🧾 Order placed',WAITING:'⏳ Waiting for confirmation',ACCEPTED:'👍 Accepted',PROCESSING:'📦 Processing',SHIPPED:'🚚 Shipped',DELIVERED:'✅ Delivered'};
-let TRACK_TIMER=null;
+let TRACK_TIMER=null,TRACK_UNSUB=null;const LAST_STATUS={};
 function effectiveStatus(o){
  if(o.status==='ACCEPTED'&&o.acceptedAt&&Date.now()-o.acceptedAt>6000)return 'PROCESSING';
  return o.status||'NEW';
@@ -545,18 +566,14 @@ function renderTrackOrders(list){
   +'<span class="absolute right-2 bottom-6 text-2xl">🏠</span>'
   +'<div class="delivery-road"></div>'
   +'<div class="delivery-bike'+(st==='DONE'?' done':'')+'" style="left:'+pct+'%"><span class="bike-inner">🛵</span></div></div>'
-  +'<div class="text-center font-black text-lg text-sky-800 mt-2">'+STEP_TEXT[ORDER_STEPS[idx]]+'</div>'
+  +'<div class="text-center mt-3 mb-1"><div class="'+(LAST_STATUS[o.id]!==idx?'status-swap ':'')+'inline-block font-black text-2xl sm:text-3xl text-sky-800 bg-yellow-300 rounded-full px-5 py-2 shadow">'+STEP_TEXT[ORDER_STEPS[idx]]+'</div></div>'
   +'<div class="mt-2 space-y-0.5">'+(o.items||[]).map(i=>'<div class="flex justify-between text-sm"><span>'+esc(i.name)+' × '+i.qty+'</span><span class="font-bold">'+money(i.price*i.qty)+'</span></div>').join('')+'</div>'
   +'<div class="flex justify-between font-black border-t border-sky-200 mt-2 pt-2"><span>TOTAL</span><span class="text-sky-700">'+money(o.total)+'</span></div>'
   +'<div class="text-xs text-slate-500 font-bold mt-1">'+when+(o.payment?' • '+esc(o.payment):'')+(o.building?' • 📍 '+esc(o.building)+', Flat '+esc(o.flat):'')+'</div>'
-  +'<div class="mt-3">'+ORDER_STEPS.map((step,i)=>{
-    const done=i<idx||st==='DONE',cur=i===idx&&st!=='DONE';
-    return '<div class="flex items-center gap-3 py-1"><span class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs shrink-0 '+(cur?'status-now':'')+'" style="background:'+(done?'#16a34a':cur?'#FFD400':'#e2e8f0')+';color:'+(done?'#fff':'#334155')+'">'+(done?'✓':i+1)+'</span>'
-    +'<span class="'+(cur?'font-black text-sky-800':done?'font-bold text-green-700':'font-bold text-slate-400')+'">'+STEP_TEXT[step]+(cur?' ← now':'')+'</span></div>';
-  }).join('')+'</div>'
-  +(st==='DONE'?'<div class="font-black text-green-700 mt-1 text-center">✅ Delivered. Thank you!</div>':'')
+  +(st==='DONE'?'<div class="font-bold text-green-700 mt-2 text-center text-sm">Thank you for ordering!</div>':'')
   +'</div>';
  }).join('');
+ list.forEach(o=>{const st2=effectiveStatus(o);LAST_STATUS[o.id]=st2==='NEW'?1:st2==='ACCEPTED'?2:st2==='PROCESSING'?3:st2==='SHIPPED'?4:5;});
 }
 function startTracking(restart){
  if(restart&&TRACK_UNSUB){TRACK_UNSUB();TRACK_UNSUB=null;}
