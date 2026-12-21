@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z1';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z2';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -80,6 +80,10 @@ button:active{transform:scale(.94)}
 .cat-tab{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:72px;padding:9px 10px 8px;border-radius:18px;background:#fff;border:2px solid #e2eef6;box-shadow:0 2px 8px rgba(15,122,185,.10);font-weight:900;font-size:11px;line-height:1.15;color:#155e86;text-align:center}
 .cat-tab .cat-ico{font-size:26px;line-height:1}
 .cat-tab.active{background:#0F7AB9;border-color:#0F7AB9;color:#fff;box-shadow:0 6px 16px rgba(15,122,185,.35)}
+.group-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.group-tabs::-webkit-scrollbar{display:none}
+.group-tab{flex:0 0 auto;padding:7px 12px;border-radius:999px;background:#eef6fb;border:1.5px solid #cfe6f3;font-weight:900;font-size:11px;line-height:1.15;color:#155e86;white-space:nowrap}
+.group-tab.active{background:#f59e0b;border-color:#f59e0b;color:#fff;box-shadow:0 4px 12px rgba(245,158,11,.35)}
 </style></head>
 <body class="text-slate-800">
 <header id="appHeader" class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
@@ -120,8 +124,9 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z1"></script>
+  <script async src="winter-banner.js?v=20261221z2"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
+  <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
    <input id="offerSearch" placeholder="🔍 Search offers..." autocomplete="off" class="w-full border-2 border-sky-100 bg-white rounded-full pl-4 pr-12 py-3 outline-none font-bold shadow-sm" oninput="onOfferSearch(this.value)">
    <button id="offerSearchClear" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-black" onclick="clearOfferSearch()">✕</button>
@@ -371,6 +376,8 @@ let STAFF_LOGIN=false;
 let SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{}};
 let OFFER_SEARCH='';
 let OFFER_CAT='all';
+let OFFER_GROUP='';
+let CURRENT_GROUPS=[];
 const CATEGORIES=[
  {id:'all',icon:'🛒',label:'All'},
  {id:'veg',icon:'🥦',label:'Fresh Veg'},
@@ -413,7 +420,19 @@ function renderCatTabs(){
  const el=document.getElementById('catTabs');if(!el)return;
  el.innerHTML=CATEGORIES.map(c=>'<button type="button" role="tab" aria-selected="'+(OFFER_CAT===c.id)+'" class="cat-tab'+(OFFER_CAT===c.id?' active':'')+'" onclick="setOfferCat(\''+c.id+'\')"><span class="cat-ico">'+c.icon+'</span><span>'+c.label+'</span></button>').join('');
 }
-function setOfferCat(id){OFFER_CAT=id;renderCatTabs();renderOffers();}
+function setOfferCat(id){OFFER_CAT=id;if(id!=='all')OFFER_GROUP='';renderCatTabs();renderOffers();}
+function listedGroups(){const seen={},out=[];(OFFERS||[]).forEach(o=>{const g=String(o.group||'').trim();if(g&&!seen[g]){seen[g]=1;out.push(g);}});out.sort((a,b)=>a.localeCompare(b));return out;}
+function renderGroupTabs(){
+ const el=document.getElementById('groupTabs');if(!el)return;
+ if(OFFER_CAT!=='all'){el.classList.add('hidden');el.innerHTML='';CURRENT_GROUPS=[];return;}
+ CURRENT_GROUPS=listedGroups();
+ if(OFFER_GROUP&&CURRENT_GROUPS.indexOf(OFFER_GROUP)<0)OFFER_GROUP='';
+ if(!CURRENT_GROUPS.length){el.classList.add('hidden');el.innerHTML='';return;}
+ el.classList.remove('hidden');
+ el.innerHTML='<button type="button" role="tab" aria-selected="'+(!OFFER_GROUP)+'" class="group-tab'+(!OFFER_GROUP?' active':'')+'" onclick="setOfferGroup(-1)">All Groups</button>'
+  +CURRENT_GROUPS.map((g,i)=>'<button type="button" role="tab" aria-selected="'+(OFFER_GROUP===g)+'" class="group-tab'+(OFFER_GROUP===g?' active':'')+'" onclick="setOfferGroup('+i+')">'+esc(g)+'</button>').join('');
+}
+function setOfferGroup(i){OFFER_GROUP=(i>=0&&CURRENT_GROUPS[i])?CURRENT_GROUPS[i]:'';renderOffers();}
 
 let MASTER=[],MASTER_BY_KEY={},MASTER_LOADED=false,MASTER_LOADING=false,MASTER_ERROR=false,SELECTED_MASTER=null,MODAL_PIC='',ITEM_BACK='offers';
 const ADMIN=false; /* customer root: shop side is not available here */
@@ -696,6 +715,7 @@ function renderOffers(){
  document.getElementById('offerSearchWrap').classList.toggle('hidden',paused);
  document.getElementById('winterBanner').classList.toggle('hidden',paused);
  document.getElementById('catTabs').classList.toggle('hidden',paused);
+ document.getElementById('groupTabs').classList.toggle('hidden',paused||OFFER_CAT!=='all');
  document.getElementById('adminPausedNote').classList.toggle('hidden',!(SHOP.paused&&ADMIN));
  if(paused&&ended&&!SHOP.paused){
   document.getElementById('pausedTitle').textContent='⏰ Offer Ended';
@@ -707,7 +727,8 @@ function renderOffers(){
  if(paused)return;
  const words=OFFER_SEARCH.split(/\s+/).filter(Boolean);
  renderCatTabs();
- const catList=OFFER_CAT==='all'?OFFERS:OFFERS.filter(o=>itemCategory(o)===OFFER_CAT);
+ renderGroupTabs();
+ const catList=OFFER_CAT==='all'?(OFFER_GROUP?OFFERS.filter(o=>String(o.group||'').trim()===OFFER_GROUP):OFFERS):OFFERS.filter(o=>itemCategory(o)===OFFER_CAT);
  const list=words.length?catList.filter(o=>{const hay=(o.name+' '+(o.barcode||'')).toUpperCase();return words.every(w=>hay.indexOf(w)>=0);}):catList;
  if(!list.length&&words.length){
   document.getElementById('offerGrid').innerHTML='<div class="col-span-2 sm:col-span-3 text-center py-10 text-slate-500 font-bold">🔍 No offer found for &quot;'+esc(OFFER_SEARCH)+'&quot;<br><span class="text-sm">Try another name, or call <a class="text-sky-700" href="tel:0562393777">056 239 3777</a></span></div>';
