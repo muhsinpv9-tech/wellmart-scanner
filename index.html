@@ -3,15 +3,20 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WELL MART">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221v';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221w';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;background:#eef6fb}
 .price-tag{background:#FFD400;color:#111;font-weight:900;border-radius:8px;padding:2px 8px;display:inline-block;box-shadow:0 1px 3px rgba(0,0,0,.25)}
@@ -86,7 +91,7 @@ button:active{transform:scale(.94)}
   <button class="tab-btn active" data-tab="offers" onclick="setTab('offers')">🔥 OFFERS</button>
   <button id="cartTab" class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="manageTab" class="tab-btn hidden" data-tab="manage" onclick="setTab('manage')">🛠️ MANAGE</button>
-  <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS</button>
+  <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS <span id="ordersBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="deliveredTab" class="tab-btn hidden" data-tab="delivered" onclick="setTab('delivered')" style="font-size:9px">✅ DELIVERED ORDERS <span id="deliveredBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="historyTab" class="tab-btn" data-tab="history" onclick="setTab('history')">🕘 HISTORY</button>
  </nav>
@@ -181,6 +186,13 @@ button:active{transform:scale(.94)}
      <div id="appLiveLabel" class="font-black text-sm mt-1 text-green-600">ON</div>
     </div>
    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-4 mb-3">
+   <div class="font-black text-sky-800 text-lg">🔔 NEW ORDER NOTIFICATIONS</div>
+   <div id="notifyState" class="text-xs font-bold text-slate-500 mt-0.5">Checking notification status...</div>
+   <button id="notifyBtn" class="w-full bg-sky-700 text-white font-black rounded-full py-3 mt-2" onclick="enableOrderNotifications()">🔔 ENABLE NOTIFICATIONS + SOUND</button>
+   <button id="installBtn" class="hidden w-full bg-green-600 text-white font-black rounded-full py-3 mt-2" onclick="installApp()">📲 INSTALL APP ON THIS PHONE</button>
+   <div class="text-xs font-bold text-slate-500 mt-1.5">Install this page on the home screen (Share → Add to Home Screen on iPhone), then enable notifications. New orders ring and show a badge while the shop app is open or in the background.</div>
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div class="font-black text-sky-800 text-lg">📦 ITEMS</div>
@@ -528,7 +540,7 @@ function setTab(t){
  const sec=document.getElementById('tab-'+t);
  sec.classList.remove('page-anim','page-slide');void sec.offsetWidth;
  sec.classList.add(t==='item'?'page-slide':'page-anim');
- if(t==='cart')renderCart(); if(t==='orders')loadOrders(); if(t==='manage'){loadMaster();renderManage();renderItems();}
+ if(t==='cart')renderCart(); if(t==='orders'){loadOrders();NEW_ORDER_COUNT=0;updateOrdersBadge();} if(t==='manage'){loadMaster();renderManage();renderItems();}
  if(t==='history'){if(ADMIN)loadOrders();renderHistory();}
  if(t==='delivered'){loadOrders();renderDelivered();}
  updateFloatOrder();
@@ -1219,7 +1231,7 @@ function loadOrders(){
  if(ORDERS_UNSUB)return;
  if(!DB){document.getElementById('ordersList').innerHTML='<div class="text-red-600 font-bold text-center py-8">No connection</div>';return;}
  ORDERS_UNSUB=DB.collection('pettycash').doc('customer-orders').onSnapshot(doc=>{
-  ORDERS=(doc.exists&&doc.data().orders)||{};renderOrders();renderHistory();renderDelivered();
+  ORDERS=(doc.exists&&doc.data().orders)||{};checkNewOrders();renderOrders();renderHistory();renderDelivered();
  },e=>{console.error(e);document.getElementById('ordersList').innerHTML='<div class="text-red-600 font-bold text-center py-8">Could not load orders</div>';});
 }
 let MERGE_SEL=[];
@@ -1595,6 +1607,78 @@ function loadMaster(force){
   if(TAB==='manage')renderItems(true);
  }).catch(e=>{console.error(e);MASTER_LOADING=false;MASTER_ERROR=true;if(TAB==='manage')renderItems(true);});
 }
+
+/* ---------- New-order notifications (shop side) ---------- */
+/* FCM web push needs a VAPID public key from Firebase Console >
+   Project settings > Cloud Messaging > Web Push certificates, plus a server
+   (Cloud Function) to send. Paste the public key here when available;
+   until then in-app sound/badge + local notifications work while open. */
+const FCM_VAPID_KEY='';
+let SEEN_ORDER_IDS=null,NEW_ORDER_COUNT=0,AUDIO_CTX=null,INSTALL_PROMPT=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL_PROMPT=e;const b=document.getElementById('installBtn');if(b)b.classList.remove('hidden');});
+function installApp(){if(!INSTALL_PROMPT){toast('Use browser menu: Add to Home Screen');return;}INSTALL_PROMPT.prompt();INSTALL_PROMPT.userChoice.then(()=>{INSTALL_PROMPT=null;const b=document.getElementById('installBtn');if(b)b.classList.add('hidden');});}
+function unlockAudio(){try{if(!AUDIO_CTX)AUDIO_CTX=new (window.AudioContext||window.webkitAudioContext)();if(AUDIO_CTX.state==='suspended')AUDIO_CTX.resume();}catch(e){}}
+document.addEventListener('pointerdown',unlockAudio,{once:false});
+function playOrderSound(){
+ unlockAudio();if(!AUDIO_CTX)return;
+ try{const t=AUDIO_CTX.currentTime;[880,1174,880,1174,1568].forEach((f,i)=>{const o=AUDIO_CTX.createOscillator(),g=AUDIO_CTX.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.001,t+i*0.22);g.gain.exponentialRampToValueAtTime(0.35,t+i*0.22+0.03);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.22+0.2);o.connect(g);g.connect(AUDIO_CTX.destination);o.start(t+i*0.22);o.stop(t+i*0.22+0.22);});}catch(e){}
+ if(navigator.vibrate)navigator.vibrate([200,100,200,100,400]);
+}
+function updateOrdersBadge(){
+ const b=document.getElementById('ordersBadge');
+ if(b){b.textContent=NEW_ORDER_COUNT;b.classList.toggle('hidden',!NEW_ORDER_COUNT);}
+ try{if(navigator.setAppBadge){if(NEW_ORDER_COUNT)navigator.setAppBadge(NEW_ORDER_COUNT);else if(navigator.clearAppBadge)navigator.clearAppBadge();}}catch(e){}
+}
+function checkNewOrders(){
+ if(!ADMIN)return;
+ const ids=Object.keys(ORDERS||{});
+ if(SEEN_ORDER_IDS===null){SEEN_ORDER_IDS=new Set(ids);return;} /* first load: no alarm for old orders */
+ const fresh=ids.filter(id=>!SEEN_ORDER_IDS.has(id)).map(id=>ORDERS[id]).filter(o=>o&&o.status==='NEW');
+ ids.forEach(id=>SEEN_ORDER_IDS.add(id));
+ if(!fresh.length)return;
+ NEW_ORDER_COUNT+=fresh.length;updateOrdersBadge();playOrderSound();
+ const o=fresh[0];
+ toast('🔔 NEW ORDER: '+(o.name||o.customer||'Customer')+' • '+money(o.total));
+ showOrderNotification(o);
+}
+function showOrderNotification(o){
+ if(!('Notification' in window)||Notification.permission!=='granted')return;
+ const title='🔔 New Well Mart Order';
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon-192.png',badge:'icon-192.png',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
+ else{try{new Notification(title,opts);}catch(e){}}
+}
+function notifyStateText(){
+ const el=document.getElementById('notifyState');if(!el)return;
+ const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ if(!('Notification' in window))el.textContent='Notifications are not supported in this browser. Sound + badge still work while the app is open.';
+ else if(Notification.permission==='granted')el.textContent='✅ Notifications ON'+(standalone?' • App installed':' • Tip: install on home screen for best alerts');
+ else if(Notification.permission==='denied')el.textContent='⛔ Notifications blocked in browser settings. Sound + badge still work while the app is open.';
+ else el.textContent='Tap the button to allow notifications and sound on this phone.';
+}
+async function enableOrderNotifications(){
+ unlockAudio();playOrderSound();
+ if(!('Notification' in window)){toast('Notifications not supported here');notifyStateText();return;}
+ let perm=Notification.permission;
+ if(perm==='default'){try{perm=await Notification.requestPermission();}catch(e){}}
+ notifyStateText();
+ if(perm!=='granted'){toast('Notification permission not given');return;}
+ toast('✅ Notifications enabled');
+ showOrderNotification({id:'test',name:'Test',total:0,mobile:'Notifications are working'});
+ registerFcmToken();
+}
+async function registerFcmToken(){
+ if(!FCM_VAPID_KEY||!ADMIN||!DB||!firebase.messaging)return; /* needs VAPID key from Firebase Console */
+ try{
+  const messaging=firebase.messaging();
+  const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
+  const token=await messaging.getToken({vapidKey:FCM_VAPID_KEY,serviceWorkerRegistration:reg});
+  if(token){const upd={};upd['tokens.'+token.replace(/[^A-Za-z0-9_-]/g,'_')]={token:token,updated:Date.now(),ua:navigator.userAgent};DB.collection('pettycash').doc('shop-push-tokens').set(upd,{merge:true}).catch(()=>{});}
+  messaging.onMessage(payload=>{const d=(payload&&payload.data)||{};playOrderSound();NEW_ORDER_COUNT++;updateOrdersBadge();toast('🔔 NEW ORDER');});
+ }catch(e){console.error('FCM',e);}
+}
+if(ADMIN){loadOrders();notifyStateText();if('Notification' in window&&Notification.permission==='granted')registerFcmToken();}
+
 startShopSync();startItemsSync();if(ADMIN)loadMaster();
 updateCustomerUI();updateBadge();setPayment('CASH');startTracking();
 if(!ADMIN&&!CUSTOMER)setTab('login');
