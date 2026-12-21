@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z8';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z9';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -124,7 +124,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z8"></script>
+  <script async src="winter-banner.js?v=20261221z9"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -217,6 +217,8 @@ button:active{transform:scale(.94)}
    </div>
    <div id="itemsCount" class="text-slate-500 text-xs font-bold mt-1.5">Loading item master...</div>
    <div id="itemsList" class="space-y-2 mt-2"></div>
+   <button id="deactivatedToggle" class="w-full mt-3 bg-slate-100 text-slate-600 font-black text-sm rounded-full py-2.5" onclick="toggleDeactivated()">🚫 DEACTIVATED ITEMS (0)</button>
+   <div id="deactivatedList" class="hidden space-y-2 mt-2"></div>
   </div>
   <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3 text-sm font-bold text-sky-800">✏️ Price, offer duration, pause and remove are edited on the OFFERS page cards.</div>
   <div class="bg-white rounded-2xl shadow p-4 mt-4">
@@ -702,6 +704,7 @@ function computeOffers(){
  const out=[];
  (SHOP.added||[]).forEach(o=>{
   if(SHOP.hidden[o.id])return;
+  if(LIBRARY[o.libraryId]&&LIBRARY[o.libraryId].deactivated)return;
   const itemPaused=!!(SHOP.pausedItems&&SHOP.pausedItems[o.id]);
   const endsAt=(SHOP.ends&&SHOP.ends[o.id])||o.endsAt||0,expired=!!(endsAt&&Date.now()>endsAt);
   const sellingPrice=(o.sellingPrice>0?o.sellingPrice:0);
@@ -711,7 +714,7 @@ function computeOffers(){
   if(itemPaused&&!ADMIN)return;
   if(expired&&!sellingPrice&&!ADMIN)return;
   const effPrice=offerActive?offerPrice:(sellingPrice||o.price);
-  out.push({id:o.id,name:o.appName||o.name,appName:o.appName||o.name,masterName:o.masterName||o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:effPrice),sellingPrice:sellingPrice,offerPrice:offerActive?offerPrice:0,img:o.img||resolveLibImg(LIBRARY[o.libraryId]),paused:itemPaused,endsAt:offerActive?endsAt:0,rawEndsAt:endsAt,expired:expired,libraryId:o.libraryId||'',masterId:o.masterId||'',barcode:o.barcode||'',group:o.group||'',unit:o.unit||'',category:o.category||'',tag:offerActive?((SHOP.tags&&SHOP.tags[o.id])||o.tag||'OFFER'):''});});
+  out.push({id:o.id,name:o.appName||o.name,appName:o.appName||o.name,masterName:o.masterName||o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:effPrice),sellingPrice:sellingPrice,offerPrice:offerActive?offerPrice:0,img:o.img||resolveLibImg(LIBRARY[o.libraryId])||resolveLibImg(LIBRARY[o.masterId]),paused:itemPaused,endsAt:offerActive?endsAt:0,rawEndsAt:endsAt,expired:expired,libraryId:o.libraryId||'',masterId:o.masterId||'',barcode:o.barcode||'',group:o.group||'',unit:o.unit||'',category:o.category||'',tag:offerActive?((SHOP.tags&&SHOP.tags[o.id])||o.tag||'OFFER'):''});});
  return out;
 }
 function applyShop(){
@@ -911,9 +914,17 @@ function submitSeparateOrder(candidate){
 function saveShop(msg){
  applyShop();
  if(!DB){toast('No connection');return;}
+ /* Images live in per-item library docs — never embed them here.
+    The old single doc passed Firestore's 1 MB limit and saves failed. */
+ const added=(SHOP.added||[]).map(o=>{
+  if(o.img&&!(LIBRARY[o.libraryId]&&LIBRARY[o.libraryId].img)){
+   saveLibraryItem({id:o.libraryId||o.masterId,name:o.masterName||o.name,appName:o.appName||o.name,barcode:o.barcode},o.img,o.appName||o.name).catch(e=>console.error(e));
+  }
+  const c=Object.assign({},o);delete c.img;return c;
+ });
  DB.collection('pettycash').doc('shop-offers').set({
   version:2,paused:!!SHOP.paused,cleared:!!SHOP.cleared,clearedAt:SHOP.clearedAt||0,
-  prices:SHOP.prices||{},hidden:SHOP.hidden||{},pausedItems:SHOP.pausedItems||{},tags:SHOP.tags||{},added:SHOP.added||[],offerEndsAt:SHOP.offerEndsAt||0,ends:SHOP.ends||{},updated:Date.now()
+  prices:SHOP.prices||{},hidden:SHOP.hidden||{},pausedItems:SHOP.pausedItems||{},tags:SHOP.tags||{},added:added,offerEndsAt:SHOP.offerEndsAt||0,ends:SHOP.ends||{},updated:Date.now()
  },{merge:true}).then(()=>{if(msg)toast(msg);}).catch(e=>{console.error(e);toast('Could not save online');});
 }
 function togglePause(){
@@ -1071,11 +1082,108 @@ function renderManage(){
 /* ---------- ITEMS: item-master main-item selection (admin) ---------- */
 let LIBRARY={},ITEMS_LOADED=false,SHOP_LOADED=false,LEGACY_CLEANED=false;
 let ITEMS_LIMIT=30,ITEMS_FILTER_SEEN=null,PHOTO_TARGET=null,PHOTO_PIC='',ITEM_MODAL_OPEN=false;
+let LIB_IMG_LOADING={},LIB_IMG_TRIED={},SHOW_DEACTIVATED=false;
+/* Picture library storage (v3): one Firestore doc per item
+   (pettycash/shop-item-<barcode>) plus a metadata-only index
+   (pettycash/shop-items-index). The old single shop-items doc held every
+   base64 picture, passed Firestore's 1 MB document limit, and every
+   further photo save failed. */
+function libDocId(id){return 'shop-item-'+String(id||'').replace(/^master-/,'').replace(/[^A-Za-z0-9_-]/g,'_');}
 function resolveLibImg(lib){return (lib&&lib.img)||'';}
-function saveLibrary(msg){
- if(!DB){toast('No connection');return;}
- DB.collection('pettycash').doc('shop-items').set({version:2,items:LIBRARY,updated:Date.now()})
-  .then(()=>{if(msg)toast(msg);}).catch(e=>{console.error(e);toast('Could not save items online');});
+function libMeta(entry){const m=Object.assign({},entry);delete m.img;m.hasImg=!!entry.img;return m;}
+function saveLibraryIndex(entry){
+ const ref=DB.collection('pettycash').doc('shop-items-index');
+ return DB.runTransaction(tx=>tx.get(ref).then(doc=>{
+  const d=(doc.exists&&doc.data())||{};
+  const items=(d.version===3&&d.items)?Object.assign({},d.items):{};
+  items[entry.id]=libMeta(entry);
+  tx.set(ref,{version:3,items:items,updated:Date.now()});
+ }));
+}
+function ensureLibImages(ids){
+ if(!DB)return;
+ const want=[...new Set((ids||[]).filter(id=>id&&LIBRARY[id]&&LIBRARY[id].hasImg&&!LIBRARY[id].img&&!LIB_IMG_LOADING[id]&&!LIB_IMG_TRIED[id]))];
+ want.forEach(id=>{
+  LIB_IMG_LOADING[id]=true;LIB_IMG_TRIED[id]=true;
+  DB.collection('pettycash').doc(libDocId(id)).get().then(doc=>{
+   delete LIB_IMG_LOADING[id];
+   const d=(doc.exists&&doc.data())||{};
+   if(d.img){
+    LIBRARY[id]=Object.assign({},LIBRARY[id],{img:d.img});
+    if(SELECTED_MASTER&&SELECTED_MASTER.id===id&&!MODAL_PIC){
+     const prev=document.getElementById('offerItemImgPreview');
+     if(prev){prev.src=d.img;prev.classList.remove('hidden');}
+     const lab=document.getElementById('offerItemImgLabel');
+     if(lab)lab.textContent='✅ Picture added — tap to change';
+    }
+    applyShop();refreshMasterPhotos();
+    if(TAB==='manage')renderItems(true);
+   }
+  }).catch(e=>{delete LIB_IMG_LOADING[id];delete LIB_IMG_TRIED[id];console.error(e);});
+ });
+}
+function ensureOfferImages(){ensureLibImages((SHOP.added||[]).map(o=>o.libraryId||o.masterId));}
+function removeFromApp(existing){
+ SHOP.added=(SHOP.added||[]).filter(o=>o.id!==existing.id);delete SHOP.prices[existing.id];delete SHOP.hidden[existing.id];
+ if(SHOP.pausedItems)delete SHOP.pausedItems[existing.id];
+ if(SHOP.ends)delete SHOP.ends[existing.id];
+ if(SHOP.tags)delete SHOP.tags[existing.id];
+}
+function toggleInApp(barcode){
+ const m=MASTER_BY_KEY['master-'+barcode];if(!m)return;
+ const existing=offerForMaster(m);
+ if(existing){
+  removeFromApp(existing);
+  saveShop('🚫 OUT OF APP — '+(m.appName||m.name));
+  renderItems(true);return;
+ }
+ const lib=LIBRARY[m.id]||{};
+ const selling=(lib.sellingPrice>0)?lib.sellingPrice:m.price;
+ if(!(selling>0)){openOfferItem(barcode);document.getElementById('offerItemErr').textContent='Enter selling price to put this item IN APP';return;}
+ const offer=(lib.offerPrice>0&&lib.offerPrice<selling)?lib.offerPrice:0;
+ const appName=lib.appName||m.appName||m.name;
+ const item={id:'added-'+Date.now(),masterId:m.id,libraryId:m.id,name:appName,appName:appName,masterName:m.name,barcode:m.barcode,group:m.group,category:itemCategory({name:m.name,group:m.group}),unit:m.unit,price:offer||selling,sellingPrice:selling,offerPrice:offer,tag:offer?'OFFER':'',img:'',t:Date.now(),endsAt:0};
+ SHOP.added=(SHOP.added||[]).concat([item]);
+ saveShop('✅ IN APP — '+appName);
+ renderItems(true);
+}
+function deactivateItem(barcode){
+ const m=MASTER_BY_KEY['master-'+barcode];if(!m)return;
+ const existing=offerForMaster(m);
+ if(existing){removeFromApp(existing);saveShop();}
+ const lib=LIBRARY[m.id]||{};
+ saveLibraryItem(m,'',lib.appName||m.appName,{deactivated:true})
+  .then(()=>toast('🚫 Deactivated — '+(m.appName||m.name)))
+  .catch(e=>{console.error(e);toast('Could not deactivate online');});
+ renderItems(true);renderDeactivated();
+}
+function reactivateItem(id){
+ const lib=LIBRARY[id];if(!lib)return;
+ const m={id:id,name:lib.masterName||lib.name,appName:lib.appName,barcode:lib.barcode};
+ saveLibraryItem(m,'',lib.appName,{deactivated:false})
+  .then(()=>toast('✅ Reactivated — '+(lib.appName||lib.name)))
+  .catch(e=>{console.error(e);toast('Could not reactivate online');});
+ renderItems(true);renderDeactivated();
+}
+function toggleDeactivated(){
+ SHOW_DEACTIVATED=!SHOW_DEACTIVATED;
+ document.getElementById('deactivatedList').classList.toggle('hidden',!SHOW_DEACTIVATED);
+ renderDeactivated();
+}
+function renderDeactivated(){
+ const btn=document.getElementById('deactivatedToggle');if(!btn)return;
+ const list=Object.values(LIBRARY).filter(e=>e&&e.deactivated)
+  .sort((a,b)=>String(a.appName||a.name).localeCompare(String(b.appName||b.name)));
+ btn.textContent='🚫 DEACTIVATED ITEMS ('+list.length+')'+(SHOW_DEACTIVATED?' — tap to hide':' — tap to reactivate');
+ const el=document.getElementById('deactivatedList');
+ if(!SHOW_DEACTIVATED)return;
+ el.innerHTML=list.length?list.map(e=>
+  '<div class="bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2.5 flex items-center gap-2">'
+  +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight text-slate-500">'+esc(e.appName||e.name)+'</div>'
+  +'<div class="text-[11px] font-bold text-slate-400">'+esc(e.barcode||'')+((e.masterName&&e.masterName!==(e.appName||e.name))?' • '+esc(e.masterName):'')+'</div></div>'
+  +'<button class="bg-green-600 text-white font-black text-xs rounded-full shrink-0" style="padding:8px 14px" onclick="reactivateItem(\''+esc(e.id)+'\')">✅ REACTIVATE</button>'
+  +'</div>').join('')
+  :'<div class="text-center py-4 text-slate-400 font-bold text-sm">No deactivated items</div>';
 }
 
 function saveLibraryItem(m,pic,appName,extra){
@@ -1086,19 +1194,19 @@ function saveLibraryItem(m,pic,appName,extra){
  const entry=Object.assign({},prevLocal,{id:m.id,name:appName||m.appName||m.name,appName:appName||m.appName||m.name,masterName:m.name,barcode:m.barcode,img:pic||prevLocal.img||'',t:Date.now()});
  if(extra.sellingPrice!==undefined)entry.sellingPrice=extra.sellingPrice;
  if(extra.offerPrice!==undefined)entry.offerPrice=extra.offerPrice;
+ if(extra.deactivated!==undefined)entry.deactivated=!!extra.deactivated;
  if(appName)m.appName=appName;
  LIBRARY[m.id]=entry;
  if(!DB)return Promise.reject(new Error('No connection'));
- const ref=DB.collection('pettycash').doc('shop-items');
+ const ref=DB.collection('pettycash').doc(libDocId(m.id));
  let merged=entry;
  return DB.runTransaction(tx=>tx.get(ref).then(doc=>{
-  const d=(doc.exists&&doc.data())||{};
-  const items=(d.version===2&&d.items)?Object.assign({},d.items):{};
-  const prev=items[m.id]||{};
-  merged=Object.assign({},prev,entry,{img:entry.img||prev.img||''});
-  items[m.id]=merged;
-  tx.set(ref,{version:2,items:items,updated:Date.now()});
- })).then(()=>{LIBRARY[m.id]=merged;});
+  const prev=(doc.exists&&doc.data())||{};
+  merged=Object.assign({},prev,entry,{kind:'shop-item',version:3,img:entry.img||prev.img||''});
+  merged.hasImg=!!merged.img;
+  tx.set(ref,merged);
+ })).then(()=>{LIBRARY[m.id]=merged;return saveLibraryIndex(merged);})
+   .then(()=>{LIBRARY[m.id]=merged;});
 }
 function setOutsidePhotoDisabled(dis){
  document.querySelectorAll('.add-photo-btn').forEach(b=>{
@@ -1138,11 +1246,7 @@ function savePhotoUtility(){
  const btn=document.getElementById('photoSaveBtn');
  btn.disabled=true;btn.textContent='⏳ SAVING PHOTO...';
  saveLibraryItem(m,pic).then(()=>{
-  const existing=offerForMaster(m);
-  if(existing){
-   const added=(SHOP.added||[]).find(o=>o.id===existing.id);
-   if(added){added.img=pic;saveShop();}
-  }
+  applyShop(); /* live item picture resolves from the library */
   closePhotoUtility();
   toast('✅ Photo saved — '+(m.appName||m.name));
   renderItems(true);
@@ -1154,17 +1258,22 @@ function savePhotoUtility(){
 }
 function startItemsSync(){
  if(!DB)return;
- DB.collection('pettycash').doc('shop-items').onSnapshot(doc=>{
+ DB.collection('pettycash').doc('shop-items-index').onSnapshot(doc=>{
   const d=(doc.exists&&doc.data())||{};
-  if(d.version===2){LIBRARY=d.items||{};}
-  else{
-   /* Legacy 62 offer items/pictures removed — ignore, admin clears the doc once. */
-   LIBRARY={};
-   if(ADMIN&&!LEGACY_CLEANED){LEGACY_CLEANED=true;saveLibrary();}
+  if(d.version===3&&d.items){
+   const next={};
+   Object.keys(d.items).forEach(id=>{
+    next[id]=Object.assign({},d.items[id],(LIBRARY[id]&&LIBRARY[id].img)?{img:LIBRARY[id].img}:{});
+   });
+   /* keep locally-known entries not in the index yet (just saved) */
+   Object.keys(LIBRARY).forEach(id=>{if(!next[id])next[id]=LIBRARY[id];});
+   LIBRARY=next;
   }
   ITEMS_LOADED=true;
   applyShop(); /* offer images may resolve from library */
   refreshMasterPhotos();
+  ensureOfferImages();
+  renderDeactivated();
   if(TAB==='manage')renderItems();
  },e=>console.error(e));
 }
@@ -1189,6 +1298,7 @@ function openOfferItem(barcode){
  document.querySelectorAll('input[name="offerDuration"]').forEach(r=>r.checked=false);
  toggleOfferDuration();
  const img=(existing&&existing.img)||resolveLibImg(LIBRARY[m.id])||'';
+ if(!img&&LIBRARY[m.id]&&LIBRARY[m.id].hasImg)ensureLibImages([m.id]);
  const prev=document.getElementById('offerItemImgPreview');
  if(img){prev.src=img;prev.classList.remove('hidden');}else{prev.removeAttribute('src');prev.classList.add('hidden');}
  document.getElementById('offerItemImgLabel').textContent=img?'✅ Picture added — tap to change':'📷 Add picture (optional)';
@@ -1301,6 +1411,7 @@ function saveOfferItem(){
 }
 function renderItems(force){
  if(!ADMIN)return;
+ renderDeactivated();
  const listEl=document.getElementById('itemsList');if(!listEl)return;
  const ae=document.activeElement;
  if(!force&&ae&&ae.closest&&ae.closest('#itemsList'))return; /* don't wipe typing on sync echo */
@@ -1344,6 +1455,7 @@ function renderItems(force){
   return [5,0,0,name.length]; /* barcode/group-only match */
  };
  const matched=MASTER.filter(o=>{
+  if(LIBRARY[o.id]&&LIBRARY[o.id].deactivated)return false;
   const hay=(o.name+' '+(o.appName||'')+' '+((LIBRARY[o.id]&&LIBRARY[o.id].appName)||'')+' '+o.barcode+' '+o.group).toUpperCase();
   return words.every(w=>hay.indexOf(w)>=0);
  }).sort((a,b)=>{
@@ -1367,11 +1479,17 @@ function renderItems(force){
   +'<div class="text-[11px] font-bold text-slate-400">'+esc(m.barcode)+(m.group?' • '+esc(displayGroup(m.group)):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
   +(dispPrice>0?'<div class="text-xs font-black text-sky-800 mt-0.5">'+money(dispPrice)+'</div>':'')
   +'</div>'
-  +'<div class="flex flex-col gap-1.5 shrink-0"><button class="add-btn" style="padding:8px 14px" onclick="event.stopPropagation();openOfferItem(\''+esc(m.barcode)+'\')">'+(inOffer?'✏️ EDIT':'➕ SELECT')+'</button>'
-  +'<button '+(ITEM_MODAL_OPEN?'disabled ':'')+'class="add-photo-btn shrink-0 '+(ITEM_MODAL_OPEN?'bg-slate-300 text-slate-500':'bg-green-600 text-white')+' font-black text-xs rounded-full" style="padding:8px 14px'+(ITEM_MODAL_OPEN?';opacity:.35;filter:grayscale(1);pointer-events:none':'')+'" onclick="event.stopPropagation();openPhotoUtility(\''+esc(m.barcode)+'\')">'+(img?'📷 CHANGE PHOTO':'📷 ADD PHOTO')+'</button></div>'
+  +'<div class="flex flex-col gap-1.5 shrink-0">'
+  +(inOffer
+   ?'<button class="bg-green-600 text-white font-black text-xs rounded-full" style="padding:8px 14px" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">✅ IN APP</button>'
+   :'<button class="bg-white text-slate-500 border-2 border-slate-300 font-black text-xs rounded-full" style="padding:6px 12px" onclick="event.stopPropagation();toggleInApp(\''+esc(m.barcode)+'\')">OUT OF APP</button>')
+  +'<button class="add-btn" style="padding:8px 14px" onclick="event.stopPropagation();openOfferItem(\''+esc(m.barcode)+'\')">'+(inOffer?'✏️ EDIT':'➕ SELECT')+'</button>'
+  +'<button '+(ITEM_MODAL_OPEN?'disabled ':'')+'class="add-photo-btn shrink-0 '+(ITEM_MODAL_OPEN?'bg-slate-300 text-slate-500':'bg-green-600 text-white')+' font-black text-xs rounded-full" style="padding:8px 14px'+(ITEM_MODAL_OPEN?';opacity:.35;filter:grayscale(1);pointer-events:none':'')+'" onclick="event.stopPropagation();openPhotoUtility(\''+esc(m.barcode)+'\')">'+((img||lib.hasImg)?'📷 CHANGE PHOTO':'📷 ADD PHOTO')+'</button>'
+  +'<button class="bg-white text-red-600 border-2 border-red-200 font-black text-xs rounded-full" style="padding:6px 12px" onclick="event.stopPropagation();deactivateItem(\''+esc(m.barcode)+'\')">🚫 DEACTIVATE</button></div>'
   +'</div>';
  }).join('')
- +(matched.length>list.length?'<div class="flex gap-2 pt-1"><button class="flex-1 bg-sky-700 text-white font-black rounded-full py-3" onclick="showMoreItems()">⬇ SHOW MORE ('+Math.min(100,matched.length-list.length)+' more)</button><button class="flex-1 bg-green-600 text-white font-black rounded-full py-3" onclick="showAllItems()">SHOW ALL '+matched.length.toLocaleString()+'</button></div>':'');
+ ensureLibImages(list.map(m=>m.id));
+ listEl.innerHTML+=(matched.length>list.length?'<div class="flex gap-2 pt-1"><button class="flex-1 bg-sky-700 text-white font-black rounded-full py-3" onclick="showMoreItems()">⬇ SHOW MORE ('+Math.min(100,matched.length-list.length)+' more)</button><button class="flex-1 bg-green-600 text-white font-black rounded-full py-3" onclick="showAllItems()">SHOW ALL '+matched.length.toLocaleString()+'</button></div>':'');
 }
 function startShopSync(){
  if(!DB)return;
@@ -1387,6 +1505,7 @@ function startShopSync(){
   }
   SHOP_LOADED=true;
   applyShop();
+  ensureOfferImages();
  },e=>console.error(e));
 }
 /* ---------- Orders / tracking ---------- */
