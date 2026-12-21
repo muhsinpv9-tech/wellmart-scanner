@@ -6,7 +6,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221o';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221p';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -193,47 +193,17 @@ button:active{transform:scale(.94)}
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div class="font-black text-sky-800 text-lg">📦 ITEMS</div>
-   <div class="flex items-center gap-2 mt-2">
-    <div class="relative flex-1">
-     <input id="itemsFilter" placeholder="Search item name / barcode..." class="w-full border-2 border-sky-100 rounded-full pl-4 pr-12 py-3 outline-none" oninput="renderItems()">
-     <button type="button" aria-label="Add item" title="Add item" class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-green-600 text-white font-black text-2xl leading-none" onclick="toggleAddItem()">+</button>
-    </div>
+   <div class="text-xs font-bold text-slate-500 mt-0.5">Item master — main items only. Search, set the offer price, add to offers. Picture is optional, can add later.</div>
+   <div class="relative mt-2">
+    <input id="itemsFilter" placeholder="🔍 Search main item name / barcode / group..." autocomplete="off" class="w-full border-2 border-sky-100 rounded-full pl-4 pr-12 py-3 outline-none font-bold" oninput="renderItems()">
+    <button id="itemsFilterClear" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-black" onclick="clearItemsFilter()">✕</button>
    </div>
-   <div id="itemsCount" class="text-slate-500 text-xs font-bold mt-1.5"></div>
-   <div id="addItemForm" class="hidden border-t-2 border-sky-50 mt-3 pt-3">
-    <div class="font-black text-sky-800">➕ Add Item</div>
-    <div class="text-xs font-bold text-slate-500 mt-0.5">Items added here stay in ITEMS always — even if removed or cleared from offers.</div>
-    <input id="libName" placeholder="Item name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2 uppercase">
-    <input id="libBarcode" placeholder="Barcode" inputmode="numeric" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2">
-    <label class="flex items-center gap-3 border-2 border-dashed border-sky-200 rounded-xl px-3 py-3 mt-2 cursor-pointer">
-     <img id="libImgPreview" class="hidden w-14 h-14 object-contain rounded-lg" alt="">
-     <span id="libImgLabel" class="font-black text-sky-800">📷 Add picture</span>
-     <input id="libImg" type="file" accept="image/*" class="hidden" onchange="onLibImg(this)">
-    </label>
-    <div id="libErr" class="text-red-600 text-sm font-bold mt-1"></div>
-    <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-2" onclick="addLibraryItem()">➕ ADD TO ITEMS</button>
-   </div>
+   <div id="itemsCount" class="text-slate-500 text-xs font-bold mt-1.5">Loading item master...</div>
    <div id="itemsList" class="space-y-2 mt-2"></div>
-  </div>
-  <div class="bg-white rounded-2xl shadow p-4 mb-3">
-   <div class="font-black text-sky-800 text-lg">➕ Add New Offer Item</div>
-   <input id="newName" placeholder="Item name *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2 uppercase">
-   <input id="newBarcode" placeholder="Barcode (optional)" inputmode="numeric" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2">
-   <input id="newPrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Price AED *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-2">
-   <div class="font-black text-sky-800 text-sm mt-2">⏰ Offer ends <span class="text-slate-400 text-xs">(optional — countdown for this item)</span></div>
-   <input id="newEndsAt" type="datetime-local" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-1 font-bold">
-   <label class="flex items-center gap-3 border-2 border-dashed border-sky-200 rounded-xl px-3 py-3 mt-2 cursor-pointer">
-    <img id="newImgPreview" class="hidden w-14 h-14 object-contain rounded-lg" alt="">
-    <span id="newImgLabel" class="font-black text-sky-800">📷 Add picture</span>
-    <input id="newImg" type="file" accept="image/*" class="hidden" onchange="onNewImg(this)">
-   </label>
-   <div id="manageErr" class="text-red-600 text-sm font-bold mt-1"></div>
-   <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-2" onclick="addOfferItem()">➕ ADD ITEM</button>
   </div>
   <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3 text-sm font-bold text-sky-800">✏️ Price, tag, offer end time (⏰), pause and remove are edited on the OFFERS page cards.</div>
   <div class="bg-white rounded-2xl shadow p-4 mt-4">
    <button id="clearAllBtn" class="w-full bg-red-600 text-white font-black rounded-full py-3.5" onclick="clearAllOffers()">🗑️ CLEAR ALL OFFERS</button>
-   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="restoreOffers()">↩️ RESTORE DEFAULT OFFERS</button>
   </div>
  </section>
  <section id="tab-orders" class="hidden">
@@ -337,10 +307,10 @@ const firebaseConfig = {
   appId: "1:995388994039:web:8c3705dac324fe3ecc3ef2"
 };
 let DB=null; try{ firebase.initializeApp(firebaseConfig); DB=firebase.firestore(); }catch(e){ console.error(e); }
-let BASE_OFFERS=[],OFFERS=[],TAB='offers',ITEM_ID=null,ITEM_QTY=1,PAYMENT='CASH',LAST_QTY_KEY=null;
-let SHOP={paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{}};
+let OFFERS=[],TAB='offers',ITEM_ID=null,ITEM_QTY=1,PAYMENT='CASH',LAST_QTY_KEY=null;
+let SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{}};
 let OFFER_SEARCH='';
-let MASTER=[],MASTER_BY_KEY={},MASTER_LOADED=false,MASTER_LOADING=false,SHOP_SEARCH='',SHOP_GROUP='',SHOP_LIMIT=60,ITEM_BACK='offers';
+let MASTER=[],MASTER_BY_KEY={},MASTER_LOADED=false,MASTER_LOADING=false,MASTER_ERROR=false,PENDING_PICS={},SHOP_SEARCH='',SHOP_GROUP='',SHOP_LIMIT=60,ITEM_BACK='offers';
 const ADMIN=new URLSearchParams(location.search).get('admin')==='1';
 if(ADMIN){
  document.getElementById('ordersTab').classList.remove('hidden');
@@ -502,7 +472,7 @@ function setTab(t){
  sec.classList.remove('page-anim','page-slide');void sec.offsetWidth;
  sec.classList.add(t==='item'?'page-slide':'page-anim');
  if(t==='shopping'){loadMaster();renderShopping();}
- if(t==='cart')renderCart(); if(t==='orders')loadOrders(); if(t==='manage'){renderManage();renderItems();}
+ if(t==='cart')renderCart(); if(t==='orders')loadOrders(); if(t==='manage'){loadMaster();renderManage();renderItems();}
  if(t==='history'){if(ADMIN)loadOrders();renderHistory();}
  if(t==='delivered'){loadOrders();renderDelivered();}
  updateFloatOrder();
@@ -511,7 +481,7 @@ function setTab(t){
 function qtyControl(key){
  const q=CART[key]?CART[key].qty:0;
  if(ADMIN) return '';
- if(key.indexOf('offer-')===0&&(SHOP.paused||promoEnded())) return '';
+ if(key.indexOf('master-')!==0&&(SHOP.paused||promoEnded())) return '';
  if(!q) return '<button class="add-btn" onclick="event.stopPropagation();addItem(\''+key+'\')">+ ADD</button>';
  return '<div class="flex items-center gap-2"><button class="qty-btn" onclick="event.stopPropagation();changeQty(\''+key+'\',-1)">−</button><span class="font-black text-lg min-w-[24px] text-center '+(LAST_QTY_KEY===key?'qty-pop':'')+'">'+q+'</span><button class="qty-btn" onclick="event.stopPropagation();changeQty(\''+key+'\',1)">+</button></div>';
 }
@@ -563,21 +533,12 @@ function setPayment(p){PAYMENT=p;
 function refreshLists(){renderOffers();if(TAB==='shopping')renderShopping();if(TAB==='cart')renderCart();}
 function computeOffers(){
  const out=[];
- if(!SHOP.cleared){
-  BASE_OFFERS.forEach((o,i)=>{const id='offer-'+i;
-   if(SHOP.hidden[id])return;
-   const itemPaused=!!(SHOP.pausedItems&&SHOP.pausedItems[id]);
-   const endsAt=(SHOP.ends&&SHOP.ends[id])||0,expired=!!(endsAt&&Date.now()>endsAt);
-   if((itemPaused||expired)&&!ADMIN)return;
-   out.push({id:id,name:o.name,price:(SHOP.prices[id]!=null?SHOP.prices[id]:o.price),img:o.img,paused:itemPaused,endsAt:endsAt,expired:expired,libraryId:'lib-'+id,tag:(SHOP.tags&&SHOP.tags[id])||o.tag||'OFFER'});});
- }
  (SHOP.added||[]).forEach(o=>{
-  if(SHOP.clearedAt&&o.t&&o.t<=SHOP.clearedAt)return;
   if(SHOP.hidden[o.id])return;
   const itemPaused=!!(SHOP.pausedItems&&SHOP.pausedItems[o.id]);
   const endsAt=(SHOP.ends&&SHOP.ends[o.id])||o.endsAt||0,expired=!!(endsAt&&Date.now()>endsAt);
   if((itemPaused||expired)&&!ADMIN)return;
-  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:o.price),img:o.img||resolveLibImg(LIBRARY[o.libraryId]),paused:itemPaused,endsAt:endsAt,expired:expired,libraryId:o.libraryId||'',barcode:o.barcode||'',tag:(SHOP.tags&&SHOP.tags[o.id])||o.tag||'OFFER'});});
+  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:o.price),img:o.img||resolveLibImg(LIBRARY[o.libraryId]),paused:itemPaused,endsAt:endsAt,expired:expired,libraryId:o.libraryId||'',masterId:o.masterId||'',barcode:o.barcode||'',group:o.group||'',tag:(SHOP.tags&&SHOP.tags[o.id])||o.tag||'OFFER'});});
  return out;
 }
 function applyShop(){
@@ -771,7 +732,7 @@ function saveShop(msg){
  applyShop();
  if(!DB){toast('No connection');return;}
  DB.collection('pettycash').doc('shop-offers').set({
-  paused:!!SHOP.paused,cleared:!!SHOP.cleared,clearedAt:SHOP.clearedAt||0,
+  version:2,paused:!!SHOP.paused,cleared:!!SHOP.cleared,clearedAt:SHOP.clearedAt||0,
   prices:SHOP.prices||{},hidden:SHOP.hidden||{},pausedItems:SHOP.pausedItems||{},tags:SHOP.tags||{},added:SHOP.added||[],offerEndsAt:SHOP.offerEndsAt||0,ends:SHOP.ends||{},updated:Date.now()
  },{merge:true}).then(()=>{if(msg)toast(msg);}).catch(e=>{console.error(e);toast('Could not save online');});
 }
@@ -827,12 +788,8 @@ function clearAllOffers(){
  if(!CLEAR_ARMED){CLEAR_ARMED=true;btn.textContent='⚠️ TAP AGAIN TO CLEAR ALL OFFERS';
   setTimeout(()=>{CLEAR_ARMED=false;btn.textContent='🗑️ CLEAR ALL OFFERS';},4000);return;}
  CLEAR_ARMED=false;btn.textContent='🗑️ CLEAR ALL OFFERS';
- SHOP.cleared=true;SHOP.clearedAt=Date.now();
+ SHOP.added=[];SHOP.prices={};SHOP.hidden={};SHOP.pausedItems={};SHOP.tags={};SHOP.ends={};SHOP.offerEndsAt=0;SHOP.cleared=false;SHOP.clearedAt=Date.now();
  saveShop('All offers cleared');
-}
-function restoreOffers(){
- SHOP.cleared=false;SHOP.clearedAt=0;SHOP.hidden={};SHOP.pausedItems={};SHOP.ends={};SHOP.offerEndsAt=0;
- saveShop('Default offers restored');
 }
 function savePrice(id,inputId){
  const inp=document.getElementById(inputId||('price-'+id));if(!inp)return;
@@ -882,10 +839,10 @@ function saveTagEdit(){
  saveShop('Tag updated');
 }
 function removeOffer(id){
- if(id.indexOf('added-')===0){SHOP.added=(SHOP.added||[]).filter(o=>o.id!==id);delete SHOP.prices[id];}
- else SHOP.hidden[id]=true;
+ SHOP.added=(SHOP.added||[]).filter(o=>o.id!==id);delete SHOP.prices[id];delete SHOP.hidden[id];
  if(SHOP.pausedItems)delete SHOP.pausedItems[id];
  if(SHOP.ends)delete SHOP.ends[id];
+ if(SHOP.tags)delete SHOP.tags[id];
  saveShop('Item removed');
 }
 function toggleItemPause(id){
@@ -893,7 +850,6 @@ function toggleItemPause(id){
  if(SHOP.pausedItems[id]){delete SHOP.pausedItems[id];saveShop('Item resumed');}
  else{SHOP.pausedItems[id]=true;saveShop('Item paused');}
 }
-let NEW_IMG='',NEW_LIB_IMG='';
 function compressImageFile(file,cb){
  const reader=new FileReader();
  reader.onload=()=>{
@@ -916,47 +872,6 @@ function compressImageFile(file,cb){
  };
  reader.readAsDataURL(file);
 }
-function onNewImg(input){
- const f=input.files&&input.files[0];if(!f)return;
- compressImageFile(f,out=>{
-  NEW_IMG=out;
-  const prev=document.getElementById('newImgPreview');
-  prev.src=out;prev.classList.remove('hidden');
-  document.getElementById('newImgLabel').textContent='✅ Picture ready — tap to change';
- });
-}
-function onLibImg(input){
- const f=input.files&&input.files[0];if(!f)return;
- compressImageFile(f,out=>{
-  NEW_LIB_IMG=out;
-  const prev=document.getElementById('libImgPreview');
-  prev.src=out;prev.classList.remove('hidden');
-  document.getElementById('libImgLabel').textContent='✅ Picture ready — tap to change';
- });
-}
-function addOfferItem(){
- const name=document.getElementById('newName').value.trim().toUpperCase();
- const barcode=document.getElementById('newBarcode').value.trim();
- const price=parseFloat(document.getElementById('newPrice').value);
- const err=document.getElementById('manageErr');
- if(!name){err.textContent='Enter item name';return;}
- if(!(price>0)){err.textContent='Enter a valid price';return;}
- const endsVal=document.getElementById('newEndsAt').value;
- const endsAt=endsVal?new Date(endsVal).getTime():0;
- if(endsVal&&(!endsAt||endsAt<=Date.now())){err.textContent='Offer end time must be in the future';return;}
- err.textContent='';
- const libId='lib-'+Date.now();
- LIBRARY[libId]={id:libId,name:name,barcode:barcode,img:NEW_IMG,lastPrice:Math.round(price*100)/100,t:Date.now()};
- saveLibrary();
- const item={id:'added-'+Date.now(),libraryId:libId,name:name,barcode:barcode,price:Math.round(price*100)/100,img:'',t:Date.now(),endsAt:endsAt||0};
- if(endsAt){if(!SHOP.ends)SHOP.ends={};SHOP.ends[item.id]=endsAt;}
- SHOP.added=(SHOP.added||[]).concat([item]);
- document.getElementById('newName').value='';document.getElementById('newPrice').value='';document.getElementById('newBarcode').value='';document.getElementById('newEndsAt').value='';
- document.getElementById('newImg').value='';NEW_IMG='';
- document.getElementById('newImgPreview').classList.add('hidden');
- document.getElementById('newImgLabel').textContent='📷 Add picture';
- saveShop('Offer item added — saved in ITEMS');
-}
 function renderManage(){
  if(!ADMIN)return;
  const st=document.getElementById('promoState');
@@ -975,168 +890,132 @@ function renderManage(){
   if(document.activeElement!==pi)pi.value=SHOP.offerEndsAt?toLocalInput(SHOP.offerEndsAt):'';
  }
 }
-/* ---------- ITEMS library (admin, permanent) ---------- */
-let LIBRARY={},ITEMS_LOADED=false,BASE_LOADED=false,SHOP_LOADED=false;
-function resolveLibImg(lib){
- if(!lib)return '';
- if(lib.img)return lib.img;
- if(lib.imgRef&&lib.imgRef.indexOf('offer-')===0){
-  const base=BASE_OFFERS[parseInt(lib.imgRef.slice(6),10)];
-  return base?base.img||'':'';
- }
- return '';
-}
+/* ---------- ITEMS: item-master main-item selection (admin) ---------- */
+let LIBRARY={},ITEMS_LOADED=false,SHOP_LOADED=false,LEGACY_CLEANED=false;
+function resolveLibImg(lib){return (lib&&lib.img)||'';}
 function saveLibrary(msg){
  if(!DB){toast('No connection');return;}
- DB.collection('pettycash').doc('shop-items').set({items:LIBRARY,updated:Date.now()},{merge:true})
+ DB.collection('pettycash').doc('shop-items').set({version:2,items:LIBRARY,updated:Date.now()})
   .then(()=>{if(msg)toast(msg);}).catch(e=>{console.error(e);toast('Could not save items online');});
-}
-function maybeSeedLibrary(){
- if(!ADMIN||!ITEMS_LOADED||!BASE_LOADED||!SHOP_LOADED)return;
- if(Object.keys(LIBRARY).length)return;
- /* First time: current offer items enter the permanent library.
-    Base pictures are referenced (imgRef), not copied, to keep the doc small. */
- BASE_OFFERS.forEach((o,i)=>{
-  const id='lib-offer-'+i;
-  LIBRARY[id]={id:id,name:o.name,barcode:'',img:'',imgRef:'offer-'+i,lastPrice:o.price,t:Date.now()};
- });
- (SHOP.added||[]).forEach(o=>{
-  const id=o.libraryId||('lib-'+o.id);
-  if(!LIBRARY[id])LIBRARY[id]={id:id,name:o.name,barcode:o.barcode||'',img:o.img||'',lastPrice:o.price,t:o.t||Date.now()};
- });
- if(Object.keys(LIBRARY).length)saveLibrary();
- renderItems();
 }
 function startItemsSync(){
  if(!DB)return;
  DB.collection('pettycash').doc('shop-items').onSnapshot(doc=>{
-  LIBRARY=(doc.exists&&doc.data()&&doc.data().items)||{};
+  const d=(doc.exists&&doc.data())||{};
+  if(d.version===2){LIBRARY=d.items||{};}
+  else{
+   /* Legacy 62 offer items/pictures removed — ignore, admin clears the doc once. */
+   LIBRARY={};
+   if(ADMIN&&!LEGACY_CLEANED){LEGACY_CLEANED=true;saveLibrary();}
+  }
   ITEMS_LOADED=true;
-  maybeSeedLibrary();
   applyShop(); /* offer images may resolve from library */
   refreshMasterPhotos();if(TAB==='shopping')renderShopping();
   if(TAB==='manage')renderItems();
  },e=>console.error(e));
 }
-function toggleAddItem(){
- const f=document.getElementById('addItemForm');if(!f)return;
- f.classList.toggle('hidden');
- if(!f.classList.contains('hidden'))setTimeout(()=>document.getElementById('libName').focus(),60);
+function clearItemsFilter(){const i=document.getElementById('itemsFilter');i.value='';renderItems();i.focus();}
+function offerForMaster(m){
+ return OFFERS.find(o=>o.masterId===m.id||(o.barcode&&o.barcode===m.barcode));
 }
-function addLibraryItem(){
- const name=document.getElementById('libName').value.trim().toUpperCase();
- const barcode=document.getElementById('libBarcode').value.trim();
- const err=document.getElementById('libErr');
- if(!name){err.textContent='Enter item name';return;}
- if(barcode&&Object.values(LIBRARY).some(i=>i.barcode&&i.barcode===barcode)){
-  err.textContent='This barcode is already in ITEMS';return;
- }
- err.textContent='';
- const id='lib-'+Date.now();
- LIBRARY[id]={id:id,name:name,barcode:barcode,img:NEW_LIB_IMG,t:Date.now()};
- document.getElementById('libName').value='';document.getElementById('libBarcode').value='';
- document.getElementById('libImg').value='';NEW_LIB_IMG='';
- document.getElementById('libImgPreview').classList.add('hidden');
- document.getElementById('libImgLabel').textContent='📷 Add picture';
- saveLibrary('Item saved in ITEMS');
- document.getElementById('addItemForm').classList.add('hidden');
- document.getElementById('itemsFilter').value=name;
- renderItems();
+function onMasterPic(input,barcode){
+ const f=input.files&&input.files[0];if(!f)return;
+ compressImageFile(f,out=>{
+  PENDING_PICS[barcode]=out;
+  const lbl=document.getElementById('pic-label-'+barcode);
+  if(lbl)lbl.textContent='✅ Picture ready';
+  toast('Picture ready — tap ADD TO OFFERS');
+ });
 }
-function saveLibraryBarcode(id,value){
- const lib=LIBRARY[id];if(!lib)return;
- const barcode=String(value||'').trim();
- if(barcode&&Object.values(LIBRARY).some(i=>i.id!==id&&i.barcode&&i.barcode===barcode)){
-  toast('This barcode is already in ITEMS');renderItems();return;
- }
- lib.barcode=barcode;lib.updated=Date.now();
- saveLibrary('Barcode saved');
-}
-function offerForLibrary(lib){
- return OFFERS.find(o=>o.libraryId===lib.id||(lib.imgRef&&o.id===lib.imgRef));
-}
-function addLibraryToOffers(id){
- const lib=LIBRARY[id];if(!lib)return;
- const inp=document.getElementById('lib-price-'+id);
+function addMasterToOffers(barcode){
+ const m=MASTER_BY_KEY['master-'+barcode];
+ if(!m||!m.isMain){toast('Main item not found');return;}
+ const inp=document.getElementById('lib-price-'+barcode);
  const price=parseFloat(inp?inp.value:'');
  if(!(price>0)){toast('Enter a price');if(inp)inp.focus();return;}
  const rounded=Math.round(price*100)/100;
- lib.lastPrice=rounded;saveLibrary();
- const existing=offerForLibrary(lib);
+ const pic=PENDING_PICS[barcode]||'';
+ if(pic){
+  LIBRARY[m.id]={id:m.id,name:m.name,barcode:m.barcode,img:pic,t:Date.now()};
+  saveLibrary();delete PENDING_PICS[barcode];
+ }
+ const existing=offerForMaster(m);
  if(existing){
-  /* already in offers: update price, unpause */
-  SHOP.prices[existing.id]=rounded;
+  const added=(SHOP.added||[]).find(o=>o.id===existing.id);
+  if(added){added.price=rounded;if(pic)added.img=pic;}
+  delete SHOP.prices[existing.id];
   if(SHOP.pausedItems)delete SHOP.pausedItems[existing.id];
   saveShop('Offer price updated');
-  return;
- }
- if(lib.imgRef&&!SHOP.cleared){
-  /* base offer that was removed/paused: bring it back */
-  delete SHOP.hidden[lib.imgRef];
-  if(SHOP.pausedItems)delete SHOP.pausedItems[lib.imgRef];
-  SHOP.prices[lib.imgRef]=rounded;
+ }else{
+  const item={id:'added-'+Date.now(),masterId:m.id,libraryId:m.id,name:m.name,barcode:m.barcode,group:m.group,unit:m.unit,price:rounded,img:pic,t:Date.now()};
+  SHOP.added=(SHOP.added||[]).concat([item]);
   saveShop('Added to offers');
-  return;
  }
- const prevAdded=(SHOP.added||[]).find(o=>o.libraryId===lib.id);
- if(prevAdded){ /* revive the same offer entry after remove/clear */
-  prevAdded.price=rounded;prevAdded.t=Date.now();
-  delete SHOP.hidden[prevAdded.id];delete SHOP.prices[prevAdded.id];
-  if(SHOP.pausedItems)delete SHOP.pausedItems[prevAdded.id];
-  saveShop('Added to offers');
-  return;
- }
- const item={id:'added-'+Date.now(),libraryId:lib.id,name:lib.name,barcode:lib.barcode||'',price:rounded,img:'',t:Date.now()};
- SHOP.added=(SHOP.added||[]).concat([item]);
- delete SHOP.hidden[item.id];
- saveShop('Added to offers');
+ renderItems(true);
 }
-function renderItems(){
+function renderItems(force){
  if(!ADMIN)return;
  const listEl=document.getElementById('itemsList');if(!listEl)return;
  const ae=document.activeElement;
- if(ae&&ae.closest&&ae.closest('#itemsList'))return; /* don't wipe typing on sync echo */
- const filter=(document.getElementById('itemsFilter').value||'').trim().toUpperCase();
- const all=Object.values(LIBRARY);
+ if(!force&&ae&&ae.closest&&ae.closest('#itemsList'))return; /* don't wipe typing on sync echo */
  const countEl=document.getElementById('itemsCount');
+ const filterEl=document.getElementById('itemsFilter');
+ const filter=(filterEl.value||'').trim().toUpperCase();
+ document.getElementById('itemsFilterClear').classList.toggle('hidden',!filter);
+ if(!MASTER_LOADED){
+  if(MASTER_ERROR){
+   countEl.textContent='Item master failed to load.';
+   listEl.innerHTML='<button class="w-full bg-sky-700 text-white font-black rounded-full py-3" onclick="loadMaster(true);renderItems(true)">↻ RETRY LOADING ITEMS</button>';
+  }else{
+   countEl.textContent='Loading item master...';
+   listEl.innerHTML='<div class="text-center py-6 text-slate-500 font-bold">Loading items...</div>';
+  }
+  return;
+ }
+ const mains=MASTER.filter(o=>o.isMain);
  if(!filter){
-  countEl.textContent=all.length+' items saved — search to find one, or tap + to add';
+  countEl.textContent=mains.length.toLocaleString()+' main items ('+MASTER.length.toLocaleString()+' total) — search name / barcode / group to select';
   listEl.innerHTML='';
   return;
  }
- const words=filter.split(/\s+/);
- const matched=all.filter(i=>{
-  const hay=(i.name+' '+(i.barcode||'')).toUpperCase();
+ const words=filter.split(/\s+/).filter(Boolean);
+ const matched=mains.filter(o=>{
+  const hay=(o.name+' '+o.barcode+' '+o.group).toUpperCase();
   return words.every(w=>hay.indexOf(w)>=0);
  }).sort((a,b)=>a.name.localeCompare(b.name));
  const list=matched.slice(0,30);
- countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length+' matching item'+(matched.length===1?'':'s')):'No matching item — tap + to add it';
- listEl.innerHTML=list.map(lib=>{
-  const img=resolveLibImg(lib);
-  const inOffer=offerForLibrary(lib);
-  const priceVal=inOffer?Number(inOffer.price).toFixed(2):(lib.lastPrice?Number(lib.lastPrice).toFixed(2):'');
+ countEl.textContent=matched.length?('Showing '+list.length+' of '+matched.length.toLocaleString()+' matching main item'+(matched.length===1?'':'s')):'No matching main item';
+ listEl.innerHTML=list.map(m=>{
+  const inOffer=offerForMaster(m);
+  const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||PENDING_PICS[m.barcode]||'';
+  const priceVal=inOffer?Number(inOffer.price).toFixed(2):(m.price>0?Number(m.price).toFixed(2):'');
   return '<div class="bg-sky-50 border-2 border-sky-100 rounded-xl px-3 py-2.5 flex items-center gap-2">'
   +(img?'<img src="'+esc(img)+'" alt="" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-3xl shrink-0">📦</div>')
-  +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(lib.name)
+  +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(m.name)
   +(inOffer?' <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full align-middle">IN OFFERS</span>':'')+'</div>'
-  +'<div class="flex items-center gap-1.5 mt-1"><span class="text-[11px] font-black text-slate-500">BARCODE</span>'
-  +'<input value="'+esc(lib.barcode||'')+'" placeholder="Add barcode" inputmode="numeric" onchange="saveLibraryBarcode(\''+lib.id+'\',this.value)" class="w-36 border-2 border-sky-100 rounded-lg px-2 py-1 text-sm font-bold outline-none bg-white"></div>'
-  +'<div class="flex items-center gap-1.5 mt-1.5"><span class="text-xs font-black text-slate-500">AED</span>'
-  +'<input id="lib-price-'+lib.id+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+priceVal+'" placeholder="Price" class="w-24 border-2 border-sky-100 rounded-lg px-2 py-1 font-black outline-none bg-white">'
-  +'<button class="add-btn" style="padding:6px 12px" onclick="addLibraryToOffers(\''+lib.id+'\')">'+(inOffer?'UPDATE PRICE':'➕ ADD TO OFFERS')+'</button></div>'
+  +'<div class="text-[11px] font-bold text-slate-400">'+esc(m.barcode)+(m.group?' • '+esc(m.group):'')+(m.unit?' • '+esc(m.unit):'')+'</div>'
+  +'<div class="flex items-center gap-1.5 mt-1.5 flex-wrap"><span class="text-xs font-black text-slate-500">AED</span>'
+  +'<input id="lib-price-'+esc(m.barcode)+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+priceVal+'" placeholder="Price" class="w-24 border-2 border-sky-100 rounded-lg px-2 py-1 font-black outline-none bg-white">'
+  +'<label class="font-black text-xs text-sky-800 bg-white border-2 border-sky-100 rounded-full px-2.5 py-1.5 cursor-pointer"><span id="pic-label-'+esc(m.barcode)+'">📷 Picture (optional)</span>'
+  +'<input type="file" accept="image/*" class="hidden" onchange="onMasterPic(this,\''+esc(m.barcode)+'\')"></label>'
+  +'<button class="add-btn" style="padding:6px 12px" onclick="addMasterToOffers(\''+esc(m.barcode)+'\')">'+(inOffer?'UPDATE PRICE':'➕ ADD TO OFFERS')+'</button></div>'
   +'</div></div>';
  }).join('');
 }
 function startShopSync(){
  if(!DB)return;
  DB.collection('pettycash').doc('shop-offers').onSnapshot(doc=>{
-  if(doc.exists){
-   const d=doc.data()||{};
-   SHOP={paused:!!d.paused,cleared:!!d.cleared,clearedAt:d.clearedAt||0,
+  const d=(doc.exists&&doc.data())||{};
+  if(d.version===2){
+   SHOP={version:2,paused:!!d.paused,cleared:!!d.cleared,clearedAt:d.clearedAt||0,
     prices:d.prices||{},hidden:d.hidden||{},pausedItems:d.pausedItems||{},tags:d.tags||{},added:Array.isArray(d.added)?d.added:[],offerEndsAt:d.offerEndsAt||0,ends:d.ends||{}};
+  }else{
+   /* Legacy default offers removed — start clean; admin persists the cleanup. */
+   if(!(SHOP.added&&SHOP.added.length))SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{}};
+   if(ADMIN&&doc.exists)saveShop();
   }
   SHOP_LOADED=true;
-  applyShop();maybeSeedLibrary();
+  applyShop();
  },e=>console.error(e));
 }
 /* ---------- Orders / tracking ---------- */
@@ -1568,7 +1447,6 @@ function normName(t){return String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'')
 function masterPhotoMaps(){
  const byBarcode={},byName={};
  const put=(barcode,name,img)=>{if(!img)return;if(barcode)byBarcode[String(barcode)]=img;const n=normName(name);if(n&&!byName[n])byName[n]=img;};
- BASE_OFFERS.forEach(o=>put(o.barcode,o.name,o.img));
  OFFERS.forEach(o=>put(o.barcode,o.name,o.img));
  try{Object.values(LIBRARY||{}).forEach(lib=>put(lib.barcode,lib.name,resolveLibImg(lib)));}catch(e){}
  return {byBarcode:byBarcode,byName:byName};
@@ -1578,9 +1456,9 @@ function refreshMasterPhotos(){
  const maps=masterPhotoMaps();
  MASTER.forEach(o=>{o.img=maps.byBarcode[o.barcode]||maps.byName[normName(o.name)]||o.img||'';});
 }
-function loadMaster(){
- if(MASTER_LOADED||MASTER_LOADING)return;
- MASTER_LOADING=true;
+function loadMaster(force){
+ if(MASTER_LOADING||(MASTER_LOADED&&!force))return;
+ MASTER_LOADING=true;MASTER_ERROR=false;
  const grid=document.getElementById('shopGrid');
  if(grid&&!MASTER.length)grid.innerHTML='<div class="col-span-2 sm:col-span-3 text-center py-10 text-slate-500 font-bold">Loading catalogue...</div>';
  fetch('item-master.json?v=143').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(rows=>{
@@ -1591,8 +1469,8 @@ function loadMaster(){
   const sel=document.getElementById('shopGroup');
   if(sel)sel.innerHTML='<option value="">All groups ('+groups.length+')</option>'+groups.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join('');
   MASTER_LOADED=true;MASTER_LOADING=false;
-  renderShopping();if(TAB==='cart')renderCart();
- }).catch(e=>{console.error(e);MASTER_LOADING=false;
+  renderShopping();if(TAB==='cart')renderCart();if(TAB==='manage')renderItems(true);
+ }).catch(e=>{console.error(e);MASTER_LOADING=false;MASTER_ERROR=true;if(TAB==='manage')renderItems(true);
   if(grid)grid.innerHTML='<div class="col-span-2 sm:col-span-3 text-center py-10 text-red-600 font-bold">Catalogue failed to load.<br><span class="text-sm">Please refresh, or call <a class="text-sky-700" href="tel:0562393777">056 239 3777</a></span></div>';});
 }
 function onShopSearch(v){SHOP_SEARCH=String(v||'').trim().toUpperCase();SHOP_LIMIT=60;
@@ -1624,10 +1502,7 @@ function renderShopping(){
   +'</div></div>').join('');
 }
 
-fetch('shop-data.json?v=3').then(r=>r.json()).then(d=>{
- BASE_OFFERS=d.offers||[];BASE_LOADED=true;
- applyShop();updateBadge();startShopSync();startItemsSync();maybeSeedLibrary();
-}).catch(e=>{console.error(e);document.getElementById('status').textContent='Could not load items. Please refresh.';startShopSync();startItemsSync();});
+startShopSync();startItemsSync();if(ADMIN)loadMaster();
 updateCustomerUI();updateBadge();setPayment('CASH');startTracking();
 if(!ADMIN&&!CUSTOMER)setTab('login');
 </script></body></html>

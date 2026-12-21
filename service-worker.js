@@ -1,4 +1,4 @@
-const CACHE_NAME = "wellmart-cache-v132";
+const CACHE_NAME = "wellmart-cache-v133";
 const ASSETS = ["style.css","app.js","manifest.json","icon.svg","banner.jpg"];
 self.addEventListener("install", (e) => {
   self.skipWaiting();
