@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261221z';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261221z1';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -122,7 +122,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261221z"></script>
+  <script async src="winter-banner.js?v=20261221z1"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="offerSearchWrap" class="relative mb-3">
    <input id="offerSearch" placeholder="🔍 Search offers..." autocomplete="off" class="w-full border-2 border-sky-100 bg-white rounded-full pl-4 pr-12 py-3 outline-none font-bold shadow-sm" oninput="onOfferSearch(this.value)">
@@ -386,6 +386,7 @@ const CATEGORIES=[
 ];
 const FRUIT_WORDS=['ANAR','ANJEER','APPLE','APRICOT','AVOCADO','BANANA','BERRY','BLUEBERRY','CHERRY','CHIKKU','COCONUT','CRANBERRY','CUSTARD APPLE','DATES FRESH','DRAGON FRUIT','FIG','GRAPE','GUAVA','JACKFRUIT','KIWI','LEMON','LITCHI','LONGAN','MANGO','MANGOSTEEN','MELON','ORANGE','PAPAYA','PASSION FRUIT','PEACH','PEARS','PINEAPPLE','PLUM','POMELO','QUM QAT','RAMBUTAN','RASPBERRY','SHAMAM','STRAWBERRY','TAMARIND','WATERMELON','CITRUS','GOOSEBERRY','AMLA','PANEER'];
 function itemCategory(o){
+ if(o.category&&CATEGORIES.some(c=>c.id===o.category&&c.id!=='all'))return o.category;
  const g=String(o.group||'').toUpperCase().trim(),n=String(o.name||'').toUpperCase();
  const has=(arr)=>arr.some(w=>n.indexOf(w)>=0);
  if(g==='VEGETABLE & FRUITS SCALE'||g==='VEGETABLES & FRUITS'||g==='FRESH VEGETABLES'||g==='FRESH FRUITS'){
@@ -673,7 +674,7 @@ function computeOffers(){
   if(itemPaused&&!ADMIN)return;
   if(expired&&!sellingPrice&&!ADMIN)return;
   const effPrice=offerActive?offerPrice:(sellingPrice||o.price);
-  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:effPrice),sellingPrice:sellingPrice,offerPrice:offerActive?offerPrice:0,img:o.img||resolveLibImg(LIBRARY[o.libraryId]),paused:itemPaused,endsAt:offerActive?endsAt:0,rawEndsAt:endsAt,expired:expired,libraryId:o.libraryId||'',masterId:o.masterId||'',barcode:o.barcode||'',group:o.group||'',tag:offerActive?((SHOP.tags&&SHOP.tags[o.id])||o.tag||'OFFER'):''});});
+  out.push({id:o.id,name:o.name,price:(SHOP.prices[o.id]!=null?SHOP.prices[o.id]:effPrice),sellingPrice:sellingPrice,offerPrice:offerActive?offerPrice:0,img:o.img||resolveLibImg(LIBRARY[o.libraryId]),paused:itemPaused,endsAt:offerActive?endsAt:0,rawEndsAt:endsAt,expired:expired,libraryId:o.libraryId||'',masterId:o.masterId||'',barcode:o.barcode||'',group:o.group||'',category:o.category||'',tag:offerActive?((SHOP.tags&&SHOP.tags[o.id])||o.tag||'OFFER'):''});});
  return out;
 }
 function applyShop(){
@@ -1125,14 +1126,14 @@ function saveOfferItem(){
  const existing=offerForMaster(m);
  if(existing){
   const added=(SHOP.added||[]).find(o=>o.id===existing.id);
-  if(added){added.name=name;added.price=rounded;added.sellingPrice=roundedSelling;added.offerPrice=roundedOffer;added.tag=roundedOffer?'OFFER':'';added.endsAt=endsAt||0;if(pic)added.img=pic;}
+  if(added){added.name=name;added.price=rounded;added.sellingPrice=roundedSelling;added.offerPrice=roundedOffer;added.tag=roundedOffer?'OFFER':'';added.endsAt=endsAt||0;added.group=m.group;added.category=itemCategory({name:name,group:m.group});if(pic)added.img=pic;}
   delete SHOP.prices[existing.id];
   if(SHOP.pausedItems)delete SHOP.pausedItems[existing.id];
   if(!SHOP.ends)SHOP.ends={};
   if(endsAt)SHOP.ends[existing.id]=endsAt;else delete SHOP.ends[existing.id];
   saveShop('Item updated');
  }else{
-  const item={id:'added-'+Date.now(),masterId:m.id,libraryId:m.id,name:name,barcode:m.barcode,group:m.group,unit:m.unit,price:rounded,sellingPrice:roundedSelling,offerPrice:roundedOffer,tag:roundedOffer?'OFFER':'',img:pic,t:Date.now(),endsAt:endsAt||0};
+  const item={id:'added-'+Date.now(),masterId:m.id,libraryId:m.id,name:name,barcode:m.barcode,group:m.group,category:itemCategory({name:name,group:m.group}),unit:m.unit,price:rounded,sellingPrice:roundedSelling,offerPrice:roundedOffer,tag:roundedOffer?'OFFER':'',img:pic,t:Date.now(),endsAt:endsAt||0};
   if(endsAt){if(!SHOP.ends)SHOP.ends={};SHOP.ends[item.id]=endsAt;}
   SHOP.added=(SHOP.added||[]).concat([item]);
   saveShop('Added to app');
