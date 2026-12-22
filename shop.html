@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261222z14';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261222z15';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -126,6 +126,15 @@ body.cust .img-tile img{width:100%;height:104px;object-fit:contain;padding:4px;d
 #winterBanner.collapsed{max-height:0!important;opacity:0;margin-bottom:0!important;pointer-events:none}
 html,body{overscroll-behavior-y:none}
 #winterBanner{overflow-anchor:none}
+#winterBanner{position:relative}
+#winterBanner.banner-none{display:none!important}
+.banner-slide{display:none}
+.banner-slide.active{display:block}
+.banner-slide img,.banner-slide video{display:block;width:100%;height:auto}
+#bannerDots{position:absolute;left:0;right:0;bottom:7px;display:flex;justify-content:center;gap:6px;z-index:2}
+#bannerDots:empty{display:none}
+#bannerDots button{width:8px;height:8px;border-radius:999px;border:none;padding:0;cursor:pointer;background:rgba(255,255,255,.55);box-shadow:0 1px 3px rgba(0,0,0,.45)}
+#bannerDots button.active{background:#fff;width:20px}
 body.cust #offerSearchWrap{position:sticky;top:118px;z-index:30}
 .item-back-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .item-back-btn{width:40px;height:40px;border-radius:999px;background:#fff;color:#155e86;font-weight:900;font-size:20px;box-shadow:0 2px 8px rgba(15,60,90,.18);border:1px solid #d7e7f3;flex:0 0 auto}
@@ -191,8 +200,8 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
   </div>
  </section>
  <section id="tab-offers">
-  <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261222z14"></script>
+  <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><div id="bannerSlides"><div class="banner-slide active" data-banner-type="builtin"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div></div><div id="bannerDots"></div><div id="bannerBuiltinHolder" style="display:none"></div></div>
+  <script async src="winter-banner.js?v=20261222z15"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -832,7 +841,7 @@ function updateCountdowns(){
 setInterval(updateCountdowns,1000);
 /* Christmas banner collapses fully once item scrolling starts; search stays sticky. */
 (function(){if(ADMIN)return;let collapsed=false,lockUntil=0;
-function setC(c){collapsed=c;const b=document.getElementById('winterBanner');if(b)b.classList.toggle('collapsed',c);const v=document.getElementById('winterBannerVideo');if(v){if(c&&v.pause)v.pause();else if(!c&&v.play)v.play().catch(function(){});}}
+function setC(c){collapsed=c;const b=document.getElementById('winterBanner');if(b){b.classList.toggle('collapsed',c);b.querySelectorAll('video').forEach(function(v){const s=v.closest?v.closest('.banner-slide'):null;if(!c&&s&&s.classList.contains('active')&&v.play)v.play().catch(function(){});else if(v.pause)v.pause();});}}
 window.resetWinterBanner=function(){lockUntil=Date.now()+400;if(collapsed)setC(false);};
 window.addEventListener('scroll',function(){
  if(TAB!=='offers'||Date.now()<lockUntil)return;
@@ -848,6 +857,74 @@ window.addEventListener('scroll',function(){
  }
  else if(collapsed&&y<=2){lockUntil=Date.now()+350;setC(false);}
 },{passive:true});})();
+/* Customer banners managed in MANAGE (shared schema):
+   pettycash/shop-banners-index {version:1,banners:[{id,title,type:"builtin|image|video",mime,enabled,order,chunks,updatedAt}]}
+   media base64 chunked in pettycash/shop-banner-<id>-0... {data}.
+   Index missing = existing winter banner; index present = enabled banners
+   sorted by order (none enabled = banner hidden); multiple = 5s carousel. */
+(function(){
+ const wrap=document.getElementById('winterBanner');if(!wrap||!DB)return;
+ const slidesEl=document.getElementById('bannerSlides'),dotsEl=document.getElementById('bannerDots'),holder=document.getElementById('bannerBuiltinHolder');
+ const builtinVideo=document.getElementById('winterBannerVideo');
+ const mediaCache={};let slides=[],active=0,timer=null,gen=0;
+ function bannerVisible(){return !wrap.classList.contains('collapsed')&&!wrap.classList.contains('hidden')&&!wrap.classList.contains('banner-none');}
+ function syncVideos(){slides.forEach(function(s,i){const v=s.querySelector('video');if(!v)return;if(i===active&&bannerVisible()){const p=v.play&&v.play();if(p&&p.catch)p.catch(function(){});}else if(v.pause)v.pause();});}
+ function show(i){if(!slides.length)return;active=((i%slides.length)+slides.length)%slides.length;slides.forEach(function(s,j){s.classList.toggle('active',j===active);});if(dotsEl)Array.prototype.forEach.call(dotsEl.children,function(d,j){d.classList.toggle('active',j===active);});syncVideos();}
+ function startTimer(){if(timer)clearInterval(timer);timer=null;if(slides.length>1)timer=setInterval(function(){if(bannerVisible())show(active+1);},5000);}
+ /* winter-banner.js (async) sets the builtin video src and plays it whenever
+    it loads; keep that element in the DOM (holder when not enabled) so it can
+    always be found, and never let it play while not the active slide. */
+ if(builtinVideo)builtinVideo.addEventListener('play',function(){const s=builtinVideo.closest?builtinVideo.closest('.banner-slide'):null;if(!s||!s.classList.contains('active')||wrap.classList.contains('collapsed')||wrap.classList.contains('banner-none'))builtinVideo.pause();});
+ function fetchMedia(b){
+  const key=b.id+'|'+(b.updatedAt||'');
+  if(mediaCache[key])return mediaCache[key];
+  const n=Math.max(0,parseInt(b.chunks,10)||0),jobs=[];
+  for(let i=0;i<n;i++)jobs.push(DB.collection('pettycash').doc('shop-banner-'+b.id+'-'+i).get());
+  mediaCache[key]=Promise.all(jobs).then(function(docs){
+   let data=docs.map(function(d){return d.exists?String((d.data()||{}).data||''):'';}).join('');
+   data=data.replace(/\s+/g,'').replace(/^data:[^,]*,/,'');
+   if(!data)throw new Error('empty banner media '+b.id);
+   return 'data:'+(b.mime||(b.type==='video'?'video/mp4':'image/jpeg'))+';base64,'+data;
+  }).catch(function(e){delete mediaCache[key];throw e;});
+  return mediaCache[key];
+ }
+ function makeSlide(b,src){
+  const s=document.createElement('div');s.className='banner-slide';s.setAttribute('data-banner-id',b.id||'');s.setAttribute('data-banner-type',b.type||'');
+  if(b.type==='builtin'){
+   if(builtinVideo){builtinVideo.setAttribute('aria-label',b.title||'Well Mart offers');s.appendChild(builtinVideo);}
+  }else if(b.type==='video'){
+   const v=document.createElement('video');v.autoplay=true;v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.setAttribute('aria-label',b.title||'Well Mart offers');v.style.cssText='aspect-ratio:720/268;object-fit:contain;background:#111';
+   v.addEventListener('play',function(){if(!s.classList.contains('active')||wrap.classList.contains('collapsed')||wrap.classList.contains('banner-none'))v.pause();});
+   v.src=src;s.appendChild(v);
+  }else{
+   const img=document.createElement('img');img.alt=b.title||'Well Mart offers';img.src=src;s.appendChild(img);
+  }
+  return s;
+ }
+ function render(list){
+  if(builtinVideo&&holder)holder.appendChild(builtinVideo);
+  slidesEl.innerHTML='';if(dotsEl)dotsEl.innerHTML='';
+  slides=list.map(function(x){return makeSlide(x.banner,x.src);});
+  slides.forEach(function(s){slidesEl.appendChild(s);});
+  if(dotsEl&&slides.length>1)slides.forEach(function(s,i){const d=document.createElement('button');d.type='button';d.setAttribute('aria-label','Show banner '+(i+1));d.onclick=function(){show(i);startTimer();};dotsEl.appendChild(d);});
+  wrap.classList.toggle('banner-none',!slides.length);
+  wrap.style.background=(slides.length&&list[0].banner.type==='builtin')?'#7d0a1e':'';
+  if(builtinVideo&&holder&&builtinVideo.parentNode===holder&&builtinVideo.pause)builtinVideo.pause();
+  active=0;if(slides.length)show(0);startTimer();
+ }
+ DB.collection('pettycash').doc('shop-banners-index').onSnapshot(function(doc){
+  const myGen=++gen;
+  if(!doc.exists){render([{banner:{id:'builtin',type:'builtin',title:'Merry Christmas offers'},src:''}]);return;}
+  const data=doc.data()||{};
+  const enabled=(Array.isArray(data.banners)?data.banners:[]).filter(function(b){return b&&b.enabled&&b.id;})
+   .sort(function(a,b){const oa=(a.order==null?1e9:Number(a.order)),ob=(b.order==null?1e9:Number(b.order));return (oa-ob)||String(a.id).localeCompare(String(b.id));});
+  if(!enabled.length){render([]);return;}
+  Promise.all(enabled.map(function(b){
+   if(b.type==='builtin')return Promise.resolve({banner:b,src:''});
+   return fetchMedia(b).then(function(src){return {banner:b,src:src};}).catch(function(e){console.error('banner media',b.id,e);return null;});
+  })).then(function(list){if(myGen===gen)render(list.filter(Boolean));});
+ },function(e){console.error('shop-banners-index',e);});
+})();
 
 function remarksHtml(o){
  if(!o||!o.remarks)return '';
