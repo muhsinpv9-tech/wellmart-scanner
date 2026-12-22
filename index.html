@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z23';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z24';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -187,6 +187,16 @@ body.admin #offerSearch{border:1px solid #cfe3f2;padding-top:10px;padding-bottom
 .fs-opts{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;align-content:flex-start;min-width:0}
 .fs-chip{flex:0 1 auto;display:inline-flex;align-items:center;min-height:40px;border:1.5px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px;line-height:1.25;text-align:left;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .fs-chip.sel{border-color:#0284c7;color:#0369a1;background:#f0f9ff;box-shadow:inset 0 0 0 1px #0284c7}
+.fs-search{width:100%;min-width:0;height:44px;border:1.5px solid #cbd5e1;border-radius:999px;padding:0 16px;font-weight:800;font-size:13px;outline:none;margin-bottom:10px;background:#fff;color:#1e293b}
+.fs-search:focus{border-color:#0284c7}
+.fs-custom{margin-top:16px;border-top:1px solid #e2e8f0;padding-top:14px;min-width:0}
+.fs-custom-title{font-weight:900;font-size:13px;color:#0f172a;margin-bottom:8px}
+.fs-custom-row{display:flex;gap:8px;align-items:center;min-width:0}
+.fs-custom-row label{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;font-weight:800;font-size:11px;color:#64748b}
+.fs-custom-row input{width:100%;min-width:0;height:44px;border:1.5px solid #cbd5e1;border-radius:999px;padding:0 14px;font-weight:900;font-size:14px;outline:none;background:#fff;color:#1e293b}
+.fs-custom-row input:focus{border-color:#0284c7}
+.fs-custom-clear{flex:0 0 auto;align-self:flex-end;height:44px;border-radius:999px;padding:0 14px;font-weight:900;font-size:12px;border:1px solid #cfe3f2;background:#e0f2fe;color:#155e86}
+.fs-custom-err{min-height:16px;margin-top:6px;font-size:12px;font-weight:800;color:#dc2626}
 #adminFsFoot{flex:0 0 auto;display:flex;gap:10px;align-items:stretch;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #e2e8f0;background:#fff;position:relative;z-index:1}
 .fs-clear{flex:1 1 0;min-width:0;min-height:52px;display:flex;align-items:center;justify-content:center;border-radius:16px;padding:12px 8px;font-weight:900;line-height:1.2;text-align:center;background:#fff;color:#0f172a;border:1.5px solid #cbd5e1}
 .fs-show{flex:1.7 1 0;min-width:0;min-height:52px;display:flex;align-items:center;justify-content:center;border-radius:16px;padding:12px 8px;font-weight:900;line-height:1.2;text-align:center;background:#0284c7;color:#fff;border:1.5px solid #0284c7}
@@ -253,7 +263,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:#111"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z23"></script>
+  <script async src="default-banner.js?v=20261223z24"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -1408,8 +1418,8 @@ function submitSeparateOrder(candidate){
 }
 
 /* ===== Manage-app parity helpers ===== */
-let ADMIN_FILTER={offer:'',status:'',photo:'',price:'',discount:'',group:'',unit:'',category:'',barcode:'',combo:''},ADMIN_SORT='default',ITEMS_FIND=false,ITEM_SAVING=false,DELETE_ARM='',DELETE_ARM_AT=0;
-function adminFilterCount(){return Object.values(ADMIN_FILTER).filter(Boolean).length;}
+let ADMIN_FILTER={offer:'',status:'',photo:'',price:'',priceMin:'',priceMax:'',discount:'',group:'',unit:'',category:'',barcode:'',combo:''},ADMIN_SORT='default',ITEMS_FIND=false,ITEM_SAVING=false,DELETE_ARM='',DELETE_ARM_AT=0;
+function adminFilterCount(){return Object.keys(ADMIN_FILTER).filter(k=>k!=='priceMin'&&k!=='priceMax'&&ADMIN_FILTER[k]).length+((ADMIN_FILTER.priceMin||ADMIN_FILTER.priceMax)?1:0);}
 function adminDiscount(o){return o.offerPrice>0&&o.sellingPrice>o.price&&o.sellingPrice>0?(o.sellingPrice-o.price)/o.sellingPrice*100:0;}
 function adminMatchesFilters(o){
  const f=ADMIN_FILTER,k=dealKind(o);
@@ -1426,6 +1436,8 @@ function adminMatchesFilters(o){
  if(f.price==='5to10'&&!(p>=5&&p<10))return false;
  if(f.price==='10to25'&&!(p>=10&&p<25))return false;
  if(f.price==='25plus'&&!(p>=25))return false;
+ if(f.priceMin!==''&&f.priceMin!=null&&p<Number(f.priceMin))return false;
+ if(f.priceMax!==''&&f.priceMax!=null&&p>Number(f.priceMax))return false;
  if(f.discount&&adminDiscount(o)<Number(f.discount))return false;
  if(f.group&&String(o.group||'')!==f.group)return false;
  if(f.unit&&String(o.unit||'')!==f.unit)return false;
@@ -1478,15 +1490,42 @@ function adminFsResultCount(){
  const words=String(OFFER_SEARCH||'').trim().toUpperCase().split(/\s+/).filter(Boolean);
  return OFFERS.filter(o=>bizOf(o)===CURRENT_BIZ&&adminMatchesFilters(o)&&words.every(w=>(o.name+' '+(o.masterName||'')+' '+(o.barcode||'')).toUpperCase().indexOf(w)>=0)).length;
 }
-function adminFsActive(key){return key==='sort'?ADMIN_SORT!=='default':!!ADMIN_FILTER[key];}
+function adminFsActive(key){if(key==='sort')return ADMIN_SORT!=='default';if(key==='price')return !!(ADMIN_FILTER.price||ADMIN_FILTER.priceMin||ADMIN_FILTER.priceMax);return !!ADMIN_FILTER[key];}
 function renderAdminFs(){
  const g=ADMIN_FS_GROUPS.find(x=>x[0]===ADMIN_FS_GROUP)||ADMIN_FS_GROUPS[1];
  const cur=ADMIN_FS_GROUP==='sort'?ADMIN_SORT:ADMIN_FILTER[ADMIN_FS_GROUP];
- const rail=ADMIN_FS_GROUPS.map(x=>'<button type="button" class="fs-rail-btn'+(x[0]===ADMIN_FS_GROUP?' sel':'')+'" onclick="setAdminFsGroup(\''+x[0]+'\')"><span>'+x[1]+'</span>'+(adminFsActive(x[0])?'<span class="fs-dot"></span>':'')+'</button>').join('');
- const opts=adminFsOptions(ADMIN_FS_GROUP).map(x=>'<button type="button" class="fs-chip'+(cur===x[1]?' sel':'')+'" onclick="setAdminFsValue(\''+ADMIN_FS_GROUP+'\',this.dataset.v)" data-v="'+esc(x[1])+'">'+esc(x[0])+'</button>').join('');
+ const rail=ADMIN_FS_GROUPS.map(x=>'<button type="button" data-g="'+x[0]+'" class="fs-rail-btn'+(x[0]===ADMIN_FS_GROUP?' sel':'')+'" onclick="setAdminFsGroup(\''+x[0]+'\')"><span>'+x[1]+'</span>'+(adminFsActive(x[0])?'<span class="fs-dot"></span>':'')+'</button>').join('');
+ const opts=adminFsOptions(ADMIN_FS_GROUP).map(x=>'<button type="button" class="fs-chip'+(cur===x[1]?' sel':'')+'" onclick="setAdminFsValue(\''+ADMIN_FS_GROUP+'\',this.dataset.v)" data-v="'+esc(x[1])+'" data-label="'+esc(String(x[0]).toLowerCase())+'">'+esc(x[0])+'</button>').join('');
+ const groupSearch=ADMIN_FS_GROUP==='group'?'<input id="fsGroupSearch" class="fs-search" placeholder="🔍 Search group..." autocomplete="off" oninput="filterFsGroupChips(this.value)">':'';
+ const priceCustom=ADMIN_FS_GROUP==='price'?'<div class="fs-custom"><div class="fs-custom-title">Custom price range (AED)</div><div class="fs-custom-row"><label>Min AED<input id="fsPriceMin" type="number" inputmode="decimal" step="any" min="0" placeholder="e.g. 2" value="'+esc(ADMIN_FILTER.priceMin)+'" oninput="onAdminPriceCustom()"></label><label>Max AED<input id="fsPriceMax" type="number" inputmode="decimal" step="any" min="0" placeholder="e.g. 20" value="'+esc(ADMIN_FILTER.priceMax)+'" oninput="onAdminPriceCustom()"></label><button type="button" class="fs-custom-clear" onclick="clearAdminPriceCustom()">✕ Clear</button></div><div id="fsPriceErr" class="fs-custom-err"></div></div>':'';
  document.getElementById('adminFsTitle').textContent='Filters';
- document.getElementById('adminFsBody').innerHTML='<div class="fs-rail">'+rail+'</div><div class="fs-pane"><div class="fs-pane-title">'+g[1]+'</div><div class="fs-opts">'+opts+'</div></div>';
- document.getElementById('adminFsFoot').innerHTML='<button type="button" class="fs-clear" onclick="clearAdminFilters()">Clear All</button><button type="button" class="fs-show" onclick="closeAdminFs();EXPANDED.live=true;renderOffers()">Show '+adminFsResultCount()+' results</button>';
+ document.getElementById('adminFsBody').innerHTML='<div class="fs-rail">'+rail+'</div><div class="fs-pane"><div class="fs-pane-title">'+g[1]+'</div>'+groupSearch+'<div class="fs-opts" id="fsOpts">'+opts+'</div>'+priceCustom+'</div>';
+ document.getElementById('adminFsFoot').innerHTML=adminFsFootHtml();
+}
+function adminFsFootHtml(){return '<button type="button" class="fs-clear" onclick="clearAdminFilters()">Clear All</button><button type="button" class="fs-show" onclick="closeAdminFs();EXPANDED.live=true;renderOffers()">Show '+adminFsResultCount()+' results</button>';}
+function filterFsGroupChips(v){const q=String(v||'').trim().toLowerCase();document.querySelectorAll('#fsOpts .fs-chip').forEach(c=>{c.style.display=(!q||c.dataset.v===''||String(c.dataset.label||'').indexOf(q)>=0)?'':'none';});}
+function onAdminPriceCustom(){
+ const minEl=document.getElementById('fsPriceMin'),maxEl=document.getElementById('fsPriceMax'),err=document.getElementById('fsPriceErr');
+ if(!minEl||!maxEl)return;
+ const min=String(minEl.value||'').trim(),max=String(maxEl.value||'').trim();
+ const minN=min===''?null:Number(min),maxN=max===''?null:Number(max);
+ if((minN!==null&&(!(minN>=0)))||(maxN!==null&&(!(maxN>=0)))){if(err)err.textContent='Enter a valid price (0 or more).';return;}
+ if(minN!==null&&maxN!==null&&minN>maxN){if(err)err.textContent='Min price must be less than or equal to Max price.';return;}
+ if(err)err.textContent='';
+ ADMIN_FILTER.priceMin=min;ADMIN_FILTER.priceMax=max;
+ renderOffers();
+ const foot=document.getElementById('adminFsFoot');if(foot)foot.innerHTML=adminFsFootHtml();
+ const railBtn=document.querySelector('.fs-rail-btn[data-g="price"]');
+ if(railBtn){const dot=railBtn.querySelector('.fs-dot');if(adminFsActive('price')&&!dot){const d=document.createElement('span');d.className='fs-dot';railBtn.appendChild(d);}else if(!adminFsActive('price')&&dot)dot.remove();}
+}
+function clearAdminPriceCustom(){
+ ADMIN_FILTER.priceMin='';ADMIN_FILTER.priceMax='';
+ const minEl=document.getElementById('fsPriceMin'),maxEl=document.getElementById('fsPriceMax'),err=document.getElementById('fsPriceErr');
+ if(minEl)minEl.value='';if(maxEl)maxEl.value='';if(err)err.textContent='';
+ renderOffers();
+ const foot=document.getElementById('adminFsFoot');if(foot)foot.innerHTML=adminFsFootHtml();
+ const railBtn=document.querySelector('.fs-rail-btn[data-g="price"]');
+ if(railBtn&&!adminFsActive('price')){const dot=railBtn.querySelector('.fs-dot');if(dot)dot.remove();}
 }
 function openAdminFs(group){ADMIN_FS_GROUP=group||'offer';renderAdminFs();const m=document.getElementById('adminFsModal');m.classList.remove('hidden');m.classList.add('flex');}
 function setAdminFsGroup(g){ADMIN_FS_GROUP=g;renderAdminFs();}
