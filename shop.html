@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z20';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z21';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -173,7 +173,22 @@ body.admin #offerSearch{border:1px solid #cfe3f2;padding-top:10px;padding-bottom
 .admin-card .ac-meta{height:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px}
 .admin-card .ac-offer{height:14px;overflow:hidden;white-space:nowrap;font-size:10px}
 .round-icon{width:34px;height:34px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:15px;flex:0 0 auto;border:1px solid #d7e7f3;background:#fff}
-.fs-btn{height:38px;border-radius:999px;font-weight:900;font-size:13px;border:1px solid #cfe3f2;background:#fff;color:#155e86;flex:0 0 auto;padding:0 14px}.fs-btn.active{background:#0284c7;border-color:#0284c7;color:#fff}.fs-chip{border:1px solid #cfe3f2;background:#fff;color:#334155;border-radius:999px;padding:8px 10px;font-weight:800;font-size:12px;text-align:left}.fs-chip.sel{background:#0284c7;color:#fff;border-color:#0284c7}.fs-sec{font-weight:900;color:#075985;margin:14px 0 6px}.fs-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fs-btn{height:38px;border-radius:999px;font-weight:900;font-size:13px;border:1px solid #cfe3f2;background:#fff;color:#155e86;flex:0 0 auto;padding:0 14px}.fs-btn.active{background:#0284c7;border-color:#0284c7;color:#fff}
+#adminFsModal .fs-sheet{display:flex;flex-direction:column;width:100%;height:92dvh;max-height:92dvh;background:#fff;border-radius:24px 24px 0 0;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+@media(min-width:640px){#adminFsModal .fs-sheet{max-width:560px;height:min(92dvh,760px);border-radius:24px}}
+#adminFsBody{flex:1;min-height:0;display:flex}
+.fs-rail{flex:0 0 112px;overflow-y:auto;-webkit-overflow-scrolling:touch;border-right:1px solid #e2e8f0;background:#f8fafc;padding:6px 0}
+.fs-rail-btn{display:flex;align-items:center;gap:4px;width:100%;text-align:left;padding:13px 10px;font-weight:800;font-size:13px;color:#334155;border-left:4px solid transparent;background:transparent}
+.fs-rail-btn.sel{background:#e0f2fe;color:#075985;border-left-color:#0284c7}
+.fs-rail-btn .fs-dot{margin-left:auto;width:8px;height:8px;border-radius:999px;background:#0284c7;flex:0 0 auto}
+.fs-pane{flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px;background:#fff}
+.fs-pane-title{font-weight:900;font-size:17px;color:#0f172a;margin-bottom:10px}
+.fs-opts{display:flex;flex-wrap:wrap;gap:8px}
+.fs-chip{border:1.5px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:14px;padding:10px 14px;font-weight:800;font-size:13px;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.fs-chip.sel{border-color:#0284c7;color:#0369a1;background:#f0f9ff;box-shadow:inset 0 0 0 1px #0284c7}
+#adminFsFoot{flex:0 0 auto;display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #e2e8f0;background:#fff}
+.fs-clear{flex:1;border-radius:16px;padding:14px 8px;font-weight:900;background:#fff;color:#0f172a;border:1.5px solid #cbd5e1}
+.fs-show{flex:1.7;border-radius:16px;padding:14px 8px;font-weight:900;background:#0284c7;color:#fff;border:1.5px solid #0284c7}
 
 .manage-biz-tab{height:44px;white-space:nowrap;overflow:hidden;border:1px solid #cfe3f2;padding:4px 2px}
 .manage-card{border:1px solid #d7e7f3;height:176px}
@@ -237,7 +252,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><div id="bannerSlides"><div class="banner-slide active" data-banner-type="builtin"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div></div><div id="bannerDots"></div><div id="bannerBuiltinHolder" style="display:none"></div></div>
-  <script async src="winter-banner.js?v=20261223z20"></script>
+  <script async src="winter-banner.js?v=20261223z21"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -253,7 +268,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
    <a href="tel:0562393777" class="inline-block mt-4 bg-yellow-400 text-slate-900 font-black rounded-full px-5 py-3">📞 Call 056 239 3777</a>
   </div>
   <div id="adminLiveBar" class="hidden items-center gap-2 mb-2"><div id="adminLiveTitle" class="font-black text-sky-800 flex-1 min-w-0">Live Items</div><button type="button" id="adminFilterBtn" class="fs-btn" onclick="openAdminFilter()">🔍 Filter</button><button type="button" id="adminSortBtn" class="fs-btn" onclick="openAdminSort()">↕️ Sort</button></div>
-  <div id="adminFsModal" class="hidden fixed inset-0 z-[90] bg-black/50 items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeAdminFs()"><div class="bg-white w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-4 shadow-xl"><div class="flex items-center gap-2"><div id="adminFsTitle" class="font-black text-lg text-sky-900 flex-1"></div><button type="button" class="w-9 h-9 rounded-full bg-slate-100 font-black" onclick="closeAdminFs()">✕</button></div><div id="adminFsBody"></div><div id="adminFsFoot" class="flex gap-2 mt-4"></div></div></div>
+  <div id="adminFsModal" class="hidden fixed inset-0 z-[90] bg-black/50 items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeAdminFs()"><div class="fs-sheet"><div class="flex items-center gap-2 px-4 pt-4 pb-2" style="flex:0 0 auto"><div id="adminFsTitle" class="font-black text-xl text-slate-900 flex-1">Filters</div><button type="button" class="w-9 h-9 rounded-full bg-slate-100 font-black" onclick="closeAdminFs()">✕</button></div><div id="adminFsBody"></div><div id="adminFsFoot"></div></div></div>
   <div id="offerGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
  </section>
  <section id="tab-deals" class="hidden">
@@ -1425,33 +1440,45 @@ function adminSortList(list){
   }return d||byName(a,b);});
 }
 function closeAdminFs(){const m=document.getElementById('adminFsModal');m.classList.add('hidden');m.classList.remove('flex');}
-function showAdminFs(title,body,foot){document.getElementById('adminFsTitle').textContent=title;document.getElementById('adminFsBody').innerHTML=body;document.getElementById('adminFsFoot').innerHTML=foot;const m=document.getElementById('adminFsModal');m.classList.remove('hidden');m.classList.add('flex');}
-function fsSection(title,key,opts){
- return '<div class="fs-sec">'+title+'</div><div class="fs-grid">'+opts.map(x=>'<button type="button" class="fs-chip'+(ADMIN_FILTER[key]===x[1]?' sel':'')+'" onclick="setAdminFilter(\''+key+'\',\''+x[1]+'\')">'+(ADMIN_FILTER[key]===x[1]?'✅ ':'')+x[0]+'</button>').join('')+'</div>';
+
+let ADMIN_FS_GROUP='offer';
+const ADMIN_FS_GROUPS=[['sort','Sort By'],['offer','Offer'],['status','Status'],['photo','Photo'],['price','Price'],['discount','Discount'],['group','Group'],['unit','Unit'],['category','Category'],['barcode','Barcode'],['combo','Combo']];
+function adminFsOptions(key){
+ const dyn=k=>[['All','']].concat([...new Set(OFFERS.filter(o=>bizOf(o)===CURRENT_BIZ).map(o=>String(o[k]||'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).map(v=>[v,v]));
+ switch(key){
+  case 'sort':return [['Recommended','default'],['Name A → Z','nameAsc'],['Name Z → A','nameDesc'],['Price: Low to High','priceAsc'],['Price: High to Low','priceDesc'],['Selling price low → high','sellingAsc'],['Selling price high → low','sellingDesc'],['Discount % high → low','discountDesc'],['Discount % low → high','discountAsc'],['Offer ending soon','endingSoon'],['Offer ending late','endingLate'],['Offer items first','offerFirst'],['Group A → Z','groupAsc'],['Barcode','barcodeAsc'],['Unit A → Z','unitAsc'],['With photo first','photoFirst'],['No photo first','noPhotoFirst'],['Paused first','pausedFirst']];
+  case 'offer':return [['All',''],['Any offer','any'],['🟠 Happy Hour','happy'],['🔴 Today','today'],['Today 1 day','today1'],['Today 2 days','today2'],['🟡 Weekend','weekend'],['No offer','none'],['Expired offer','expired']];
+  case 'status':return [['All',''],['Enabled','enabled'],['Paused','paused']];
+  case 'photo':return [['All',''],['With photo','with'],['No photo','without']];
+  case 'price':return [['All',''],['AED 1.00 only','one'],['Under AED 5','u5'],['AED 5 – 10','5to10'],['AED 10 – 25','10to25'],['AED 25+','25plus']];
+  case 'discount':return [['All',''],['10%+ OFF','10'],['25%+ OFF','25'],['50%+ OFF','50']];
+  case 'group':return dyn('group');case 'unit':return dyn('unit');case 'category':return dyn('category');
+  case 'barcode':return [['All',''],['9900 scale items','9900'],['Other barcodes','other']];
+  case 'combo':return [['All',''],['Combo offers','combo'],['Combo items','comboItem'],['Normal items','normal']];
+ }return [];
 }
-function fsPicker(title,key){
- const vals=[...new Set(OFFERS.filter(o=>bizOf(o)===CURRENT_BIZ).map(o=>String(o[key]||'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
- return '<div class="fs-sec">'+title+'</div><select class="w-full border-2 border-sky-100 rounded-full px-4 py-2.5 font-bold bg-white" onchange="setAdminFilter(\''+key+'\',this.value)"><option value="">All</option>'+vals.map(v=>'<option value="'+esc(v)+'"'+(ADMIN_FILTER[key]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
+function adminFsResultCount(){
+ const words=String(OFFER_SEARCH||'').trim().toUpperCase().split(/\s+/).filter(Boolean);
+ return OFFERS.filter(o=>bizOf(o)===CURRENT_BIZ&&adminMatchesFilters(o)&&words.every(w=>(o.name+' '+(o.masterName||'')+' '+(o.barcode||'')).toUpperCase().indexOf(w)>=0)).length;
 }
-function openAdminFilter(){
- const body=
-  fsSection('🏷️ Offer','offer',[['All',''],['Any offer','any'],['🟠 Happy Hour','happy'],['🔴 Today','today'],['Today 1 day','today1'],['Today 2 days','today2'],['🟡 Weekend','weekend'],['No offer','none'],['Expired offer','expired']])
- +fsSection('🟢 Status','status',[['All',''],['Enabled','enabled'],['Paused','paused']])
- +fsSection('📷 Photo','photo',[['All',''],['With photo','with'],['No photo','without']])
- +fsSection('💰 Price','price',[['All',''],['AED 1.00 only','one'],['Under AED 5','u5'],['AED 5 – 10','5to10'],['AED 10 – 25','10to25'],['AED 25+','25plus']])
- +fsSection('📉 Discount','discount',[['All',''],['10%+ OFF','10'],['25%+ OFF','25'],['50%+ OFF','50']])
- +fsPicker('📦 Group','group')+fsPicker('⚖️ Unit','unit')+fsPicker('🗂️ Category','category')
- +fsSection('🔢 Barcode','barcode',[['All',''],['9900 scale items','9900'],['Other barcodes','other']])
- +fsSection('🍔 Combo (Cafe)','combo',[['All',''],['Combo offers','combo'],['Combo items','comboItem'],['Normal items','normal']]);
- showAdminFs('🔍 Filter live items',body,'<button type="button" class="flex-1 rounded-full py-3 font-black bg-slate-100 text-slate-700" onclick="clearAdminFilters()">Clear all</button><button type="button" class="flex-1 rounded-full py-3 font-black bg-sky-700 text-white" onclick="closeAdminFs()">Done</button>');
+function adminFsActive(key){return key==='sort'?ADMIN_SORT!=='default':!!ADMIN_FILTER[key];}
+function renderAdminFs(){
+ const g=ADMIN_FS_GROUPS.find(x=>x[0]===ADMIN_FS_GROUP)||ADMIN_FS_GROUPS[1];
+ const cur=ADMIN_FS_GROUP==='sort'?ADMIN_SORT:ADMIN_FILTER[ADMIN_FS_GROUP];
+ const rail=ADMIN_FS_GROUPS.map(x=>'<button type="button" class="fs-rail-btn'+(x[0]===ADMIN_FS_GROUP?' sel':'')+'" onclick="setAdminFsGroup(\''+x[0]+'\')"><span>'+x[1]+'</span>'+(adminFsActive(x[0])?'<span class="fs-dot"></span>':'')+'</button>').join('');
+ const opts=adminFsOptions(ADMIN_FS_GROUP).map(x=>'<button type="button" class="fs-chip'+(cur===x[1]?' sel':'')+'" onclick="setAdminFsValue(\''+ADMIN_FS_GROUP+'\',this.dataset.v)" data-v="'+esc(x[1])+'">'+esc(x[0])+'</button>').join('');
+ document.getElementById('adminFsTitle').textContent='Filters';
+ document.getElementById('adminFsBody').innerHTML='<div class="fs-rail">'+rail+'</div><div class="fs-pane"><div class="fs-pane-title">'+g[1]+'</div><div class="fs-opts">'+opts+'</div></div>';
+ document.getElementById('adminFsFoot').innerHTML='<button type="button" class="fs-clear" onclick="clearAdminFilters()">Clear All</button><button type="button" class="fs-show" onclick="closeAdminFs();renderOffers()">Show '+adminFsResultCount()+' results</button>';
 }
-function setAdminFilter(k,v){ADMIN_FILTER[k]=v;renderOffers();openAdminFilter();}
-function clearAdminFilters(){Object.keys(ADMIN_FILTER).forEach(k=>ADMIN_FILTER[k]='');renderOffers();closeAdminFs();}
-function openAdminSort(){
- const opts=[['Default order','default'],['Name A → Z','nameAsc'],['Name Z → A','nameDesc'],['Price low → high','priceAsc'],['Price high → low','priceDesc'],['Selling price low → high','sellingAsc'],['Selling price high → low','sellingDesc'],['Discount % high → low','discountDesc'],['Discount % low → high','discountAsc'],['Offer ending soon first','endingSoon'],['Offer ending late first','endingLate'],['Offer items first','offerFirst'],['Group A → Z','groupAsc'],['Barcode','barcodeAsc'],['Unit A → Z','unitAsc'],['With photo first','photoFirst'],['No photo first','noPhotoFirst'],['Paused first','pausedFirst']];
- showAdminFs('↕️ Sort live items','<div class="grid gap-2 mt-2">'+opts.map(x=>'<button type="button" class="fs-chip'+(ADMIN_SORT===x[1]?' sel':'')+'" onclick="setAdminSort(\''+x[1]+'\')">'+(ADMIN_SORT===x[1]?'✅ ':'')+x[0]+'</button>').join('')+'</div>','<button type="button" class="flex-1 rounded-full py-3 font-black bg-slate-100 text-slate-700" onclick="closeAdminFs()">Cancel</button>');
-}
-function setAdminSort(v){ADMIN_SORT=v;renderOffers();closeAdminFs();}
+function openAdminFs(group){ADMIN_FS_GROUP=group||'offer';renderAdminFs();const m=document.getElementById('adminFsModal');m.classList.remove('hidden');m.classList.add('flex');}
+function setAdminFsGroup(g){ADMIN_FS_GROUP=g;renderAdminFs();}
+function setAdminFsValue(k,v){if(k==='sort')ADMIN_SORT=v;else ADMIN_FILTER[k]=v;renderOffers();renderAdminFs();}
+function openAdminFilter(){openAdminFs('offer');}
+function setAdminFilter(k,v){setAdminFsValue(k,v);}
+function clearAdminFilters(){Object.keys(ADMIN_FILTER).forEach(k=>ADMIN_FILTER[k]='');ADMIN_SORT='default';renderOffers();renderAdminFs();}
+function openAdminSort(){openAdminFs('sort');}
+function setAdminSort(v){setAdminFsValue('sort',v);}
 function toggleFindItems(){ITEMS_FIND=!ITEMS_FIND;renderItems(true);}
 function syncItemNames(src){
  if(!SELECTED_MASTER||(SELECTED_MASTER.biz||MANAGE_BIZ)==='market')return;
