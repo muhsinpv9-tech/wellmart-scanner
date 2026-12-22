@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z26';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z27';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -234,10 +234,23 @@ body.admin .biz-tab,body.admin .manage-biz-tab{text-transform:uppercase}
 .biz-live-card.on .biz-switch i{transform:translateX(22px)}
 .biz-live-card .bl-state{font-weight:900;font-size:11px;margin-top:5px;color:#94a3b8}
 .biz-live-card.on .bl-state{color:#15803d}
-.offer-biz-box{border:1px solid #dbeafe;background:#f8fcff;border-radius:16px;padding:10px;margin-top:10px}
-.offer-biz-head{font-weight:900;color:#155e86;text-transform:uppercase;letter-spacing:.02em}
-.offer-act-row{display:flex;gap:6px;margin-top:8px}
-.offer-act{flex:1;min-width:0;border-radius:999px;padding:9px 2px;font-weight:900;font-size:10px;line-height:1.15;color:#fff;white-space:normal}
+.offer-act-row{display:flex;gap:8px;margin-top:8px}
+.offer-act{flex:1;min-width:0}
+.std-btn{height:44px;border-radius:999px;font-weight:900;font-size:12px;border:1px solid;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;white-space:nowrap;overflow:hidden}
+.btn-green{background:#dcfce7;color:#15803d;border-color:#86efac}
+.btn-red{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+.btn-neutral{background:#e0f2fe;color:#155e86;border-color:#bae6fd}
+.btn-amber{background:#fef3c7;color:#b45309;border-color:#fcd34d}
+body.admin button.bg-green-600{background:#dcfce7!important;color:#15803d!important;border:1px solid #86efac}
+body.admin button.bg-red-600{background:#fee2e2!important;color:#b91c1c!important;border:1px solid #fca5a5}
+body.admin button.bg-sky-700,body.admin button.bg-sky-600,body.admin button.bg-purple-600{background:#e0f2fe!important;color:#155e86!important;border:1px solid #bae6fd}
+body.admin button.bg-amber-500{background:#fef3c7!important;color:#b45309!important;border:1px solid #fcd34d}
+body.admin button.bg-slate-700{background:#f1f5f9!important;color:#334155!important;border:1px solid #cbd5e1}
+body.admin .manage-biz-tab.active,body.admin .biz-tab.active{background:#dcfce7;color:#15803d;border-color:#86efac}
+body.admin .fs-btn.active{background:#dcfce7;border-color:#86efac;color:#15803d}
+body.admin .fs-show{background:#dcfce7;color:#15803d;border-color:#86efac}
+body.admin .fs-chip.sel{border-color:#86efac;color:#15803d;background:#f0fdf4;box-shadow:inset 0 0 0 1px #86efac}
+body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#22c55e}
 </style></head>
 <body class="text-slate-800">
 <header id="appHeader" class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
@@ -282,7 +295,7 @@ body.admin .biz-tab,body.admin .manage-biz-tab{text-transform:uppercase}
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:#111"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z26"></script>
+  <script async src="default-banner.js?v=20261223z27"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -388,7 +401,7 @@ body.admin .biz-tab,body.admin .manage-biz-tab{text-transform:uppercase}
    </div>
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
-   <div class="flex items-center justify-between gap-2 mb-2"><div class="font-black text-sky-800 text-lg">📦 ITEM MASTER <span id="itemsSecCount" class="text-slate-500 text-sm"></span></div><button type="button" id="secItemsBtn" class="expand-btn" onclick="toggleSection('items')">👁 VIEW</button></div>
+   <div class="flex items-center justify-between gap-2 mb-2"><div class="font-black text-sky-800 text-lg">📦 ITEM MASTER</div><button type="button" id="secItemsBtn" class="expand-btn" onclick="toggleSection('items')">👁 VIEW</button></div>
    <div id="secItemsBody" class="hidden">
    <div id="manageBizTabs" class="flex gap-2 mb-2"></div>
    <div class="flex items-center gap-2">
@@ -397,7 +410,7 @@ body.admin .biz-tab,body.admin .manage-biz-tab{text-transform:uppercase}
      <button id="itemsFilterClear" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-black" onclick="clearItemsFilter()">✕</button>
     </div>
     <button id="addNewBizItemBtn" class="hidden bg-green-600 text-white font-black text-sm rounded-full px-3 py-2.5 shrink-0" onclick="openNewBizItem()">➕ ADD</button>
-    <button id="findItemsBtn" type="button" class="bg-[#0F7AB9] text-white font-black text-sm rounded-full px-3 py-2.5 shrink-0" onclick="toggleFindItems()">🔍 FIND</button>
+    <button id="findItemsBtn" type="button" class="std-btn btn-neutral shrink-0" style="height:44px" onclick="toggleFindItems()">🔍 FIND</button>
    </div>
    <div id="itemsCount" class="text-slate-500 text-xs font-bold mt-1.5">Loading item master...</div>
    <div id="itemsList" class="mt-2"></div>
@@ -408,8 +421,7 @@ body.admin .biz-tab,body.admin .manage-biz-tab{text-transform:uppercase}
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div class="flex items-center justify-between gap-2"><div class="font-black text-sky-800 text-lg sec-head">🔥 OFFERS <span id="offersSecCount" class="text-slate-500 text-sm"></span></div><button type="button" id="secOffersBtn" class="expand-btn" onclick="toggleSection('offers')">👁 VIEW</button></div>
    <div id="secOffersBody" class="hidden">
-    <button id="clearAllBtn" class="w-full bg-red-600 text-white font-black rounded-full py-3.5 mt-3" onclick="clearAllOffers()">🧹 CLEAR ALL OFFERS</button>
-    <button id="addComboBtn" class="w-full bg-amber-500 text-white font-black rounded-full py-3.5 mt-2" onclick="openComboOffer()">➕ ADD COMBO OFFER</button>
+    <div id="offersBizTabs" class="flex gap-2 mt-3"></div>
     <div id="offersBizActions"></div>
    </div>
   </div>
@@ -1579,7 +1591,7 @@ function adminOfferCardHtml(o,i){
  +(tagImg?'<img src="'+tagImg+'" alt="" class="absolute top-0 left-0 pointer-events-none" style="width:44px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))">':'')
  +(o.paused?'<span class="absolute bottom-0 left-0 bg-slate-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">⏸ PAUSED</span>':'')
  +'</div><div class="flex flex-col gap-1">'
- +'<button type="button" class="round-icon" aria-label="'+(o.paused?'Enable':'Pause')+'" title="'+(o.paused?'Enable':'Pause')+'" style="background:'+(o.paused?'#f59e0b':'#fff')+';color:'+(o.paused?'#fff':'#334155')+'" onclick="toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶':'⏸')+'</button>'
+ +'<button type="button" class="round-icon" aria-label="'+(o.paused?'Enable':'Pause')+'" title="'+(o.paused?'Enable':'Pause')+'" style="background:'+(o.paused?'#fee2e2':'#fff')+';color:'+(o.paused?'#b91c1c':'#334155')+'" onclick="toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶':'⏸')+'</button>'
  +'<button type="button" class="round-icon" aria-label="Disable" title="Disable" style="color:#dc2626" onclick="removeOffer(\''+o.id+'\')">✕</button>'
  +'</div></div>'
  +'<div class="px-2 pb-2 pt-1 flex flex-col flex-1"><div class="ac-name font-bold">'+esc(o.name)+'</div>'
@@ -1834,22 +1846,21 @@ function runningOfferCount(){
   return hasOffer&&!expired;
  }).length;});return n;
 }
-function clearAllOffers(){
- const btn=document.getElementById('clearAllBtn');
- const n=runningOfferCount();
- if(!n){toast('No running offers');return;}
- if(!CLEAR_ARMED){CLEAR_ARMED=true;btn.textContent='⚠️ TAP AGAIN — END '+n+' OFFER'+(n===1?'':'S')+', ITEMS STAY NORMAL';
-  setTimeout(()=>{CLEAR_ARMED=false;btn.textContent='🧹 CLEAR ALL OFFERS';},5000);return;}
- CLEAR_ARMED=false;btn.textContent='🧹 CLEAR ALL OFFERS';
- BIZS.forEach(bd=>{const S=shopOf(bd.id);
-  (S.added||[]).forEach(o=>{
-   if(!(o.sellingPrice>0))o.sellingPrice=o.price||0;
-   o.offerPrice=0;o.tag='';o.endsAt=0;o.durationHours=0;o.offerKind='';o.price=o.sellingPrice;
-  });
-  S.prices={};S.tags={};S.ends={};S.offerEndsAt=0;
-  saveShop('',bd.id);
+let CLEAR_BIZ='';
+function clearBizOffers(b){
+ const n=bizOfferItems(b).length;
+ if(!n){toast('No running offers in '+bizDef(b).label);return;}
+ if(!CLEAR_ARMED||CLEAR_BIZ!==b){CLEAR_ARMED=true;CLEAR_BIZ=b;renderOffersSection();
+  setTimeout(()=>{CLEAR_ARMED=false;CLEAR_BIZ='';renderOffersSection();},5000);return;}
+ CLEAR_ARMED=false;CLEAR_BIZ='';
+ const S=shopOf(b);
+ (S.added||[]).forEach(o=>{
+  if(!(o.sellingPrice>0))o.sellingPrice=o.price||0;
+  o.offerPrice=0;o.tag='';o.endsAt=0;o.durationHours=0;o.offerKind='';o.price=o.sellingPrice;
  });
- toast(n+' offer'+(n===1?'':'s')+' cleared — items stay at normal price');
+ S.prices={};S.tags={};S.ends={};S.offerEndsAt=0;
+ saveShop(n+' '+bizDef(b).label.toUpperCase()+' offer'+(n===1?'':'s')+' cleared — items stay at normal price',b);
+ renderManage();renderOffers();
 }
 function savePrice(id,inputId){
  const inp=document.getElementById(inputId||('price-'+id));if(!inp)return;
@@ -2142,7 +2153,18 @@ function bizOfferItems(b){return OFFERS.filter(o=>bizOf(o)===b&&o.offerPrice>0);
 function viewBizOffers(b){CURRENT_BIZ=b;Object.keys(ADMIN_FILTER).forEach(k=>ADMIN_FILTER[k]='');ADMIN_FILTER.offer='any';EXPANDED.live=true;setTab('offers');renderOffers();}
 function addBizOffer(b){MANAGE_BIZ=b;EXPANDED['sec-items']=true;const body=document.getElementById('secItemsBody'),btn=document.getElementById('secItemsBtn');if(body)body.classList.remove('hidden');if(btn)btn.textContent='🙈 HIDE';ITEMS_FIND=true;renderManageBizTabs();renderItems(true);toast('Select an item, tap EDIT and set the offer price');const el=document.getElementById('secItemsBody');if(el&&el.parentElement)el.parentElement.scrollIntoView({behavior:'smooth',block:'start'});}
 function pauseAllBizOffers(b){const items=bizOfferItems(b);if(!items.length){toast('No running offers in '+bizDef(b).label);return;}const S=shopOf(b);if(!S.pausedItems)S.pausedItems={};const resume=items.every(o=>S.pausedItems[o.id]);items.forEach(o=>{if(resume)delete S.pausedItems[o.id];else S.pausedItems[o.id]=true;});saveShop((resume?'▶️ RESUMED ':'⏸️ PAUSED ')+items.length+' '+bizDef(b).label.toUpperCase()+' OFFER(S)',b);renderManage();renderOffers();}
-function renderOffersSection(){const el=document.getElementById('offersBizActions');if(!el)return;const total=BIZS.reduce((n,b)=>n+bizOfferItems(b.id).length,0);const c=document.getElementById('offersSecCount');if(c)c.textContent='• '+total;el.innerHTML=BIZS.map(b=>{const items=bizOfferItems(b.id);const S=shopOf(b.id);const allPaused=items.length&&items.every(o=>S.pausedItems&&S.pausedItems[o.id]);return '<div class="offer-biz-box"><div class="flex items-center justify-between gap-2"><div class="offer-biz-head">'+b.icon+' '+b.label+'</div><div class="text-xs font-black text-slate-500">'+items.length+' OFFER(S)</div></div><div class="offer-act-row"><button type="button" class="offer-act" style="background:#0F7AB9" onclick="viewBizOffers(\''+b.id+'\')">👁 VIEW OFFER</button><button type="button" class="offer-act" style="background:#16a34a" onclick="addBizOffer(\''+b.id+'\')">➕ ADD OFFER</button><button type="button" class="offer-act" style="background:'+(allPaused?'#16a34a':'#f59e0b')+'" onclick="pauseAllBizOffers(\''+b.id+'\')">'+(allPaused?'▶ RESUME ALL OFFER':'⏸ PAUSE ALL OFFER')+'</button></div></div>';}).join('');}
+let OFFERS_BIZ='market';
+function setOffersBiz(b){OFFERS_BIZ=b;CLEAR_ARMED=false;CLEAR_BIZ='';renderOffersSection();}
+function renderOffersSection(){const el=document.getElementById('offersBizActions');if(!el)return;const total=BIZS.reduce((n,b)=>n+bizOfferItems(b.id).length,0);const c=document.getElementById('offersSecCount');if(c)c.textContent='• '+total;
+ const tabs=document.getElementById('offersBizTabs');
+ if(tabs)tabs.innerHTML=BIZS.map(b=>'<button type="button" class="manage-biz-tab'+(OFFERS_BIZ===b.id?' active':'')+'" onclick="setOffersBiz(\''+b.id+'\')">'+b.icon+' '+b.label.toUpperCase()+'</button>').join('');
+ const b=bizDef(OFFERS_BIZ),items=bizOfferItems(b.id),S=shopOf(b.id);
+ const allPaused=items.length&&items.every(o=>S.pausedItems&&S.pausedItems[o.id]);
+ const armed=CLEAR_ARMED&&CLEAR_BIZ===b.id;
+ el.innerHTML='<div class="text-xs font-black text-slate-500 mt-2">'+items.length+' OFFER(S)</div>'
+ +'<div class="offer-act-row"><button type="button" class="std-btn btn-green offer-act" onclick="addBizOffer(\''+b.id+'\')">➕ ADD OFFER</button><button type="button" class="std-btn btn-neutral offer-act" onclick="viewBizOffers(\''+b.id+'\')">👁 VIEW OFFER</button></div>'
+ +'<div class="offer-act-row"><button type="button" class="std-btn '+(allPaused?'btn-green':'btn-red')+' offer-act" onclick="pauseAllBizOffers(\''+b.id+'\')">'+(allPaused?'▶ RESUME ALL OFFER':'⏸ PAUSE ALL OFFER')+'</button><button type="button" class="std-btn btn-red offer-act" onclick="clearBizOffers(\''+b.id+'\')">'+(armed?'⚠️ TAP AGAIN — CLEAR '+items.length+' OFFER(S)':'🧹 CLEAR OFFER')+'</button></div>'
+ +(b.id==='cafe'?'<div class="offer-act-row"><button type="button" class="std-btn btn-green offer-act" onclick="openComboOffer()">➕ ADD COMBO OFFER</button></div>':'');}
 function renderManage(){
  if(!ADMIN)return;
  const st=document.getElementById('promoState');
@@ -2651,7 +2673,7 @@ function renderItems(force){
  const filterEl=document.getElementById('itemsFilter');
  const filter=(filterEl.value||'').trim().toUpperCase();
  document.getElementById('itemsFilterClear').classList.toggle('hidden',!filter);
- MASTER=MASTERS[MANAGE_BIZ]||[];const _isc=document.getElementById('itemsSecCount');if(_isc)_isc.textContent=MASTER.length?'• '+MASTER.length.toLocaleString()+' items':'';
+ MASTER=MASTERS[MANAGE_BIZ]||[];
  if(MANAGE_BIZ==='market'&&!MASTER_LOADED){
   if(MASTER_ERROR){
    countEl.textContent='Item master failed to load.';
@@ -2721,8 +2743,8 @@ function renderItems(force){
   const dispOffer=(inOffer&&inOffer.offerPrice>0)?inOffer.offerPrice:((lib.offerPrice>0&&lib.offerPrice<dispPrice)?lib.offerPrice:0);
   const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||m.img||'';
   const liveIcon=livePaused?'⏸':(inOffer?'●':'○');
-  const liveBg=livePaused?'#f59e0b':(inOffer?'#16a34a':'#fff');
-  const liveColor=(livePaused||inOffer)?'#fff':'#94a3b8';
+  const liveBg=livePaused?'#fee2e2':(inOffer?'#dcfce7':'#fff');
+  const liveColor=livePaused?'#b91c1c':(inOffer?'#15803d':'#94a3b8');
   const liveTitle=livePaused?'Paused — tap to enable':(inOffer?'Live — tap to disable':'Disabled — tap to enable');
   return '<div class="manage-card bg-sky-50 rounded-2xl overflow-hidden flex flex-col">'
   +'<div class="relative cursor-pointer" title="Tap photo to add / change" onclick="openPhotoUtility(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">'
@@ -2739,7 +2761,7 @@ function renderItems(force){
   +(MANAGE_BIZ==='market'
     ?'<button type="button" class="round-icon" aria-label="Deactivate" title="Deactivate" onclick="deactivateItem(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">🚫</button>'
     :'<button type="button" class="round-icon" aria-label="Delete" title="Delete" onclick="deleteBizItem(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">🗑️</button>')
-  +'<button type="button" class="round-icon" aria-label="Edit" title="Edit" style="background:#0F7AB9;color:#fff" onclick="openOfferItem(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">✏️</button>'
+  +'<button type="button" class="round-icon" aria-label="Edit" title="Edit" style="background:#e0f2fe;color:#155e86" onclick="openOfferItem(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">✏️</button>'
   +'</div></div></div>';
  }).join('');
  ensureLibImages(list.map(m=>m.id));
