@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261222z5';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261222z6';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -128,7 +128,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261222z5"></script>
+  <script async src="winter-banner.js?v=20261222z6"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -1426,7 +1426,11 @@ function saveOfferItemLibraryOnly(){
    const added=(SHOP.added||[]).find(o=>o.id===existing.id);
    if(added){
     added.name=appName;added.appName=appName;added.masterName=m.name;
-    if(roundedSelling>0){added.sellingPrice=roundedSelling;added.offerPrice=roundedOffer;added.price=roundedOffer||roundedSelling;added.tag=roundedOffer?'OFFER':'';if(!roundedOffer){added.endsAt=0;added.durationHours=0;if(SHOP.ends)delete SHOP.ends[existing.id];}}
+    if(roundedSelling>0){added.sellingPrice=roundedSelling;added.offerPrice=roundedOffer;added.price=roundedOffer||roundedSelling;added.tag=roundedOffer?'OFFER':'';
+     /* Duration tags: 3 days = WEEKEND DEALS, 1 hr = HAPPY HOUR (customer + shop cards/detail). */
+     const durEl=document.querySelector('input[name="offerDuration"]:checked');
+     if(roundedOffer>0&&durEl){added.durationHours=Number(durEl.value);added.endsAt=Date.now()+added.durationHours*3600000;if(!SHOP.ends)SHOP.ends={};SHOP.ends[existing.id]=added.endsAt;}
+     else if(!roundedOffer){added.endsAt=0;added.durationHours=0;if(SHOP.ends)delete SHOP.ends[existing.id];}}
     if(SHOP.prices)delete SHOP.prices[existing.id];
     saveShop('✅ Updated — '+appName);
    }
