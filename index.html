@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z28';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z29';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -293,7 +293,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:#111"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z28"></script>
+  <script async src="default-banner.js?v=20261223z29"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -453,6 +453,20 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
 </main>
 <button id="floatOrder" class="hidden fixed right-3 bottom-4 z-40 w-auto max-w-[calc(100%-24px)] bg-green-600 text-white font-black text-sm rounded-full py-2.5 px-4 whitespace-nowrap" onclick="goToCart()"></button>
 <div id="onlineLock" class="hidden"><div class="bg-white rounded-3xl shadow-2xl px-8 py-6 text-center"><div class="online-spin"></div><div class="font-black text-sky-800">⏳ Updating online… Please wait</div></div></div>
+<div id="findOfferModal" class="hidden fixed inset-0 z-[75] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closeFindOffer()">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-4 page-anim flex flex-col" style="max-height:92vh">
+  <div class="flex items-center gap-2">
+   <button type="button" class="std-btn btn-neutral shrink-0" style="height:44px" onclick="closeFindOffer()">← BACK</button>
+   <div id="findOfferTitle" class="font-black text-sky-800 text-lg flex-1 min-w-0">🔍 FIND ITEM</div>
+  </div>
+  <div class="relative mt-3">
+   <input id="findOfferSearch" placeholder="🔍 Search item name / barcode / group..." autocomplete="off" class="w-full border border-sky-200 rounded-full pl-4 pr-10 py-3 outline-none font-bold" oninput="FIND_LIMIT=30;renderFindOfferItems()">
+   <button id="findOfferClear" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-black" onclick="clearFindOfferSearch()">✕</button>
+  </div>
+  <div id="findOfferCount" class="text-slate-500 text-xs font-bold mt-2"></div>
+  <div id="findOfferList" class="mt-2 space-y-2 overflow-y-auto pr-0.5" style="min-height:120px"></div>
+ </div>
+</div>
 <div id="clearAllModal" class="hidden fixed inset-0 z-[80] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closeClearAllOffers()">
  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim">
   <div class="font-black text-xl text-red-700">🧹 CLEAR ALL OFFER</div>
@@ -2220,7 +2234,95 @@ function renderViewOffers(){
   ?'<div class="space-y-2">'+items.map(viewOfferRowHtml).join('')+'</div>'
   :'<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">'+items.map(adminOfferCardHtml).join('')+'</div>';
 }
-function addBizOffer(b){MANAGE_BIZ=b;EXPANDED['sec-items']=true;const body=document.getElementById('secItemsBody'),btn=document.getElementById('secItemsBtn');if(body)body.classList.remove('hidden');if(btn)btn.textContent='🙈 HIDE';ITEMS_FIND=true;renderManageBizTabs();renderItems(true);toast('Select an item, tap EDIT and set the offer price');const el=document.getElementById('secItemsBody');if(el&&el.parentElement)el.parentElement.scrollIntoView({behavior:'smooth',block:'start'});}
+let FIND_BIZ='market',FIND_LIMIT=30;
+/* ADD OFFER opens a dedicated Find Item window: search the selected
+   business's item master, tap an item, then the Edit window opens to
+   set the offer price. It does not expand Item Master in place. */
+function addBizOffer(b){
+ FIND_BIZ=b;OFFERS_BIZ=b;MANAGE_BIZ=b;FIND_LIMIT=30;
+ loadMaster();
+ const t=document.getElementById('findOfferTitle');
+ if(t)t.textContent='🔍 FIND ITEM • '+bizDef(b).label.toUpperCase();
+ const inp=document.getElementById('findOfferSearch');if(inp)inp.value='';
+ document.getElementById('findOfferModal').classList.remove('hidden');
+ renderFindOfferItems();
+ setTimeout(()=>{const i=document.getElementById('findOfferSearch');if(i)i.focus();},60);
+}
+function closeFindOffer(){document.getElementById('findOfferModal').classList.add('hidden');}
+function clearFindOfferSearch(){const i=document.getElementById('findOfferSearch');i.value='';FIND_LIMIT=30;renderFindOfferItems();i.focus();}
+function selectFindOfferItem(el){
+ const barcode=el.getAttribute('data-barcode'),biz=el.getAttribute('data-biz')||FIND_BIZ;
+ closeFindOffer();
+ openOfferItem(barcode,biz);
+}
+function renderFindOfferItems(){
+ const listEl=document.getElementById('findOfferList');if(!listEl)return;
+ const countEl=document.getElementById('findOfferCount');
+ const inp=document.getElementById('findOfferSearch');
+ const filter=((inp&&inp.value)||'').trim().toUpperCase();
+ const clr=document.getElementById('findOfferClear');if(clr)clr.classList.toggle('hidden',!filter);
+ if(FIND_BIZ==='market'&&!MASTER_LOADED){
+  countEl.textContent=MASTER_ERROR?'Item master failed to load.':'Loading item master...';
+  listEl.innerHTML=MASTER_ERROR
+   ?'<button type="button" class="w-full bg-sky-700 text-white font-black rounded-full py-3" onclick="loadMaster(true);setTimeout(renderFindOfferItems,800)">↻ RETRY LOADING ITEMS</button>'
+   :'<div class="text-center py-8 text-slate-500 font-bold">Loading items...</div>';
+  return;
+ }
+ let source=(MASTERS[FIND_BIZ]||[]).slice();
+ if(FIND_BIZ!=='market'){
+  const known={};source.forEach(m=>{known[m.barcode]=1;});
+  OFFERS.filter(o=>bizOf(o)===FIND_BIZ&&o.barcode&&!known[o.barcode]).forEach(o=>{
+   const syn={id:o.masterId||masterKey(o.barcode,FIND_BIZ),biz:FIND_BIZ,barcode:o.barcode,name:o.masterName||o.name,appName:o.appName||o.name,price:o.sellingPrice||o.price||0,group:o.group||'',unit:o.unit||'PCS',isMain:true,comboItem:!!o.comboItem,isCombo:!!o.isCombo,img:o.img||''};
+   source.push(syn);MASTER_BY_KEY[syn.id]=syn;known[o.barcode]=1;
+  });
+ }
+ const words=filter.split(/\s+/).filter(Boolean),query=words.join(' ');
+ const rank=o=>{
+  const name=String(o.name||'').trim().toUpperCase().replace(/\s+/g,' ');
+  const appN=String(o.appName||'').trim().toUpperCase().replace(/\s+/g,' ');
+  if(appN&&appN===query)return [0,0,appN.length];
+  if(appN&&appN.indexOf(query)===0)return [1,0,appN.length];
+  if(name===query)return [0,0,name.length];
+  if(name.indexOf(query)===0)return [1,0,name.length];
+  if(String(o.barcode||'').toUpperCase()===query)return [2,0,name.length];
+  const nameWords=name.split(/[^A-Z0-9]+/).filter(Boolean);
+  const starts=words.filter(w=>nameWords.some(nw=>nw.indexOf(w)===0)).length;
+  const exactWords=words.filter(w=>nameWords.indexOf(w)>=0).length;
+  const pos=words.length?name.indexOf(words[0]):-1;
+  if(words.length&&starts===words.length)return [3,exactWords===words.length?0:1,pos<0?999:pos,name.length];
+  if(pos>=0)return [4,0,pos,name.length];
+  return [5,0,0,name.length];
+ };
+ const matched=source.filter(o=>{
+  if(LIBRARY[o.id]&&LIBRARY[o.id].deactivated)return false;
+  const hay=(o.name+' '+(o.appName||'')+' '+((LIBRARY[o.id]&&LIBRARY[o.id].appName)||'')+' '+o.barcode+' '+o.group).toUpperCase();
+  return !words.length||words.every(w=>hay.indexOf(w)>=0);
+ }).sort((a,b)=>{
+  const ra=rank(a),rb=rank(b);
+  for(let i=0;i<Math.max(ra.length,rb.length);i++){const d=(ra[i]||0)-(rb[i]||0);if(d)return d;}
+  return String(a.name).localeCompare(String(b.name));
+ });
+ const list=matched.slice(0,FIND_LIMIT);
+ countEl.textContent=matched.length
+  ?(source.length.toLocaleString()+' items'+(filter?' • showing '+list.length+' of '+matched.length.toLocaleString()+' matching':' • tap an item to add offer'))
+  :'No matching item';
+ if(!matched.length){listEl.innerHTML='<div class="text-center py-8 text-slate-500 font-bold">No matching item. Try another name or barcode.</div>';return;}
+ listEl.innerHTML=list.map(m=>{
+  const inOffer=offerForMaster(m),lib=LIBRARY[m.id]||{};
+  const dispApp=lib.appName||m.appName||m.name;
+  const dispPrice=(inOffer&&inOffer.sellingPrice>0)?inOffer.sellingPrice:((lib.sellingPrice>0)?lib.sellingPrice:m.price);
+  const dispOffer=(inOffer&&inOffer.offerPrice>0)?inOffer.offerPrice:((lib.offerPrice>0&&lib.offerPrice<dispPrice)?lib.offerPrice:0);
+  const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||m.img||'';
+  return '<button type="button" data-barcode="'+esc(m.barcode)+'" data-biz="'+FIND_BIZ+'" onclick="selectFindOfferItem(this)" class="w-full text-left bg-sky-50 rounded-2xl p-2.5 flex items-center gap-2.5">'
+  +(img?'<img src="'+esc(img)+'" alt="" loading="lazy" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<span class="w-14 h-14 flex items-center justify-center text-2xl bg-white rounded-lg shrink-0">📦</span>')
+  +'<span class="flex-1 min-w-0"><span class="block font-bold text-[13px] leading-tight">'+esc(dispApp)+(m.isMain?'':' <span class="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">CF</span>')+(dispOffer>0?' <span class="bg-red-100 text-red-700 text-[9px] font-black px-1.5 py-0.5 rounded-full">OFFER</span>':'')+'</span>'
+  +'<span class="block text-[11px] font-bold text-slate-400">'+esc([m.barcode,displayGroup(m.group),m.unit].filter(Boolean).join(' • '))+'</span>'
+  +'<span class="block text-[12px] font-black text-sky-800">'+(dispPrice>0?('AED '+Number(dispPrice).toFixed(2)+(dispOffer>0?' <span class="text-red-600">• Offer '+Number(dispOffer).toFixed(2)+'</span>':'')):'Price not set')+'</span></span>'
+  +'<span class="std-btn btn-green shrink-0" style="height:38px;padding:0 12px">SELECT</span></button>';
+ }).join('')
+ +(matched.length>list.length?'<button type="button" class="w-full bg-sky-700 text-white font-black rounded-full py-3" onclick="FIND_LIMIT+=100;renderFindOfferItems()">⬇ SHOW MORE ('+Math.min(100,matched.length-list.length)+' more)</button>':'');
+ ensureLibImages(list.map(m=>m.id));
+}
 function pauseAllBizOffers(b){const items=bizOfferItems(b);if(!items.length){toast('No running offers in '+bizDef(b).label);return;}const S=shopOf(b);if(!S.pausedItems)S.pausedItems={};const resume=items.every(o=>S.pausedItems[o.id]);items.forEach(o=>{if(resume)delete S.pausedItems[o.id];else S.pausedItems[o.id]=true;});saveShop((resume?'▶️ RESUMED ':'⏸️ PAUSED ')+items.length+' '+bizDef(b).label.toUpperCase()+' OFFER(S)',b);renderManage();renderOffers();}
 let OFFERS_BIZ='market';
 function setOffersBiz(b){OFFERS_BIZ=b;renderOffersSection();}
