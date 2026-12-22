@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z29';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z30';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -207,8 +207,6 @@ body.admin #offerSearch{border:1px solid #cfe3f2;padding-top:10px;padding-bottom
 .manage-card{border:1px solid #d7e7f3;height:176px}
 .manage-card .mc-name{height:28px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:11px;line-height:1.25}
 .manage-card .mc-meta{height:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px}
-#itemsList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#itemsList .items-wide{grid-column:1/-1}
 #cropStage{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:#111;border-radius:16px;touch-action:none}
 #cropImg{position:absolute;left:50%;top:50%;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
 #cropFrame{position:absolute;inset:8%;border:2px solid #fff;border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.55);pointer-events:none}
@@ -295,7 +293,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:#111"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z29"></script>
+  <script async src="default-banner.js?v=20261223z30"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -372,7 +370,10 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-manage" class="hidden">
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
-   <div class="flex items-center justify-between gap-3">
+   <div class="flex items-center justify-between gap-2"><div class="font-black text-sky-800 text-lg sec-head">⚙️ SETTINGS</div><button type="button" id="secSettingsBtn" class="expand-btn" onclick="toggleSection('settings')">👁 VIEW</button></div>
+   <div id="secSettingsBody" class="hidden">
+   <div class="font-black text-sky-800 text-sm mt-3">APP LIVE</div>
+   <div class="flex items-center justify-between gap-3 mt-1">
     <div id="promoState" class="font-black text-lg min-w-0"></div>
     <div class="text-center shrink-0">
      <button id="pauseBtn" type="button" role="switch" aria-checked="true" aria-label="App live on or off" class="relative block w-20 h-11 rounded-full shadow-inner" style="background:#16a34a" onclick="togglePause()"><span id="appLiveKnob" class="absolute top-1 left-1 w-9 h-9 bg-white rounded-full shadow" style="transform:translateX(36px);transition:transform .25s ease"></span></button>
@@ -380,14 +381,13 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
     </div>
    </div>
    <div id="bizLiveBtns" class="grid grid-cols-3 gap-2 mt-3"></div>
-  </div>
-  <div class="bg-white rounded-2xl shadow p-4 mb-3">
-   <div class="flex items-center justify-between gap-2"><div class="font-black text-sky-800">🔔 NOTIFICATIONS</div><button type="button" id="secNotifyBtn" class="expand-btn" onclick="toggleSection('notify')">👁 VIEW</button></div>
+   <div class="font-black text-sky-800 text-sm mt-4 pt-3 border-t border-sky-100">🔔 NOTIFICATIONS</div>
    <div id="notifyState" class="text-xs font-bold text-slate-500 mt-0.5">Checking notification status...</div>
-   <div id="secNotifyBody" class="hidden">
+   <div>
    <div class="flex items-center gap-2 mt-2"><span class="font-black text-sky-800 text-sm shrink-0">🎵 Sound</span><select id="notifySoundSel" class="flex-1 min-w-0 border-2 border-sky-100 rounded-full px-3 py-2.5 font-black outline-none" onchange="setNotifySound(this.value)"><option value="loud">🔊 Loud beep</option><option value="double">🔔 Double beep</option><option value="alarm">🚨 Alarm tone</option><option value="silent">🔇 Silent (vibrate only)</option></select><button type="button" class="bg-sky-100 text-sky-800 font-black rounded-full px-4 py-2.5 shrink-0" onclick="testNotifySound()">▶ TEST</button></div>
    <button id="notifyBtn" class="bg-sky-700 text-white font-black text-sm rounded-full px-4 py-2 mt-2" onclick="enableOrderNotifications()">🔔 ENABLE</button>
    <button id="installBtn" class="hidden w-full bg-green-600 text-white font-black rounded-full py-3 mt-2" onclick="installApp()">📲 INSTALL APP ON THIS PHONE</button>
+   </div>
    </div>
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
@@ -403,18 +403,9 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div class="flex items-center justify-between gap-2 mb-2"><div class="font-black text-sky-800 text-lg">📦 ITEM MASTER</div><button type="button" id="secItemsBtn" class="expand-btn" onclick="toggleSection('items')">👁 VIEW</button></div>
    <div id="secItemsBody" class="hidden">
-   <div id="manageBizTabs" class="flex gap-2 mb-2"></div>
-   <div class="flex items-center gap-2">
-    <div class="relative flex-1 min-w-0">
-     <input id="itemsFilter" placeholder="🔍 Search item..." autocomplete="off" class="w-full border border-sky-200 rounded-full pl-4 pr-10 py-2.5 outline-none font-bold" oninput="EXPANDED.items=true;renderItems()">
-     <button id="itemsFilterClear" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-black" onclick="clearItemsFilter()">✕</button>
-    </div>
-    <button id="addNewBizItemBtn" class="hidden bg-green-600 text-white font-black text-sm rounded-full px-3 py-2.5 shrink-0" onclick="openNewBizItem()">➕ ADD</button>
-    <button id="findItemsBtn" type="button" class="std-btn btn-neutral shrink-0" style="height:44px" onclick="toggleFindItems()">🔍 FIND</button>
-   </div>
-   <div id="itemsCount" class="text-slate-500 text-xs font-bold mt-1.5">Loading item master...</div>
-   <div id="itemsList" class="mt-2"></div>
-   <button id="deactivatedToggle" class="w-full mt-3 bg-slate-100 text-slate-600 font-black text-sm rounded-full py-2.5" onclick="toggleDeactivated()">🚫 DEACTIVATED ITEMS (0)</button>
+   <div id="manageBizTabs" class="flex gap-2 mt-3"></div>
+   <div id="itemsBizActions"></div>
+   <button id="deactivatedToggle" type="button" class="std-btn btn-neutral w-full mt-2" onclick="toggleDeactivated()">🚫 DEACTIVATED ITEMS (0)</button>
    <div id="deactivatedList" class="hidden space-y-2 mt-2"></div>
    </div>
   </div>
@@ -612,6 +603,21 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
      <span id="happyHoursVal" class="font-black text-lg min-w-[52px] text-center">1 hr</span>
      <button type="button" class="qty-btn" onclick="changeHappyHours(1)">+</button>
     </div>
+   <div class="mt-3 bg-sky-50 border-2 border-sky-100 rounded-2xl p-3">
+    <div class="font-black text-sky-800 text-sm">🕐 OFFER START</div>
+    <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerStartMode" value="now" checked onchange="updateSchedulePreview('full')">NOW</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerStartMode" value="custom" onchange="updateSchedulePreview('full')">CUSTOM</label>
+    </div>
+    <div id="fullStartWrap" class="hidden mt-2"><input id="fullStartInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('full')" oninput="updateSchedulePreview('full')"></div>
+    <div class="font-black text-sky-800 text-sm mt-3">⏰ OFFER END</div>
+    <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerEndMode" value="auto" checked onchange="updateSchedulePreview('full')">AUTO</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerEndMode" value="custom" onchange="updateSchedulePreview('full')">CUSTOM</label>
+    </div>
+    <div id="fullEndAuto" class="text-sm font-black text-red-600 mt-1.5"></div>
+    <div id="fullEndWrap" class="hidden mt-2"><input id="fullEndInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('full')" oninput="updateSchedulePreview('full')"></div>
+   </div>
   </div>
   <div id="offerItemErr" class="text-red-600 text-sm font-bold mt-1"></div>
   <div class="flex gap-2 mt-3">
@@ -619,6 +625,57 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
    <button id="offerItemLibrarySaveBtn" class="flex-1 bg-sky-700 text-white font-black rounded-full py-3" onclick="saveOfferItem()">➕ ADD TO APP</button>
   </div>
   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeOfferItem()">Cancel</button>
+ </div>
+</div>
+<div id="offerOnlyModal" class="hidden fixed inset-0 z-[76] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closeOfferOnly()">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-4 page-anim max-h-[92vh] overflow-y-auto">
+  <div class="flex items-center gap-2">
+   <button type="button" class="std-btn btn-neutral shrink-0" style="height:44px" onclick="closeOfferOnly()">← BACK</button>
+   <div id="ooTitle" class="font-black text-sky-800 text-lg flex-1 min-w-0">🔥 ADD OFFER</div>
+  </div>
+  <div class="flex items-center gap-3 mt-3 bg-sky-50 rounded-2xl p-3">
+   <img id="ooImg" class="hidden w-16 h-16 object-contain rounded-lg bg-white shrink-0" alt="">
+   <div id="ooNoImg" class="w-16 h-16 flex items-center justify-center text-3xl bg-white rounded-lg shrink-0">📦</div>
+   <div class="flex-1 min-w-0">
+    <div id="ooName" class="font-black text-slate-800 leading-tight"></div>
+    <div id="ooMeta" class="text-[11px] font-bold text-slate-400 mt-0.5"></div>
+    <div class="text-sm font-black text-sky-800 mt-1">Selling price: <span id="ooSelling">—</span></div>
+   </div>
+  </div>
+  <div class="font-black text-red-600 text-sm mt-3">Offer price (AED)</div>
+  <input id="ooOffer" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Offer price *" class="w-full border-2 border-red-200 rounded-xl px-3 py-2.5 outline-none mt-1 font-black">
+  <div class="font-black text-sky-800 text-sm mt-3">⏰ Offer duration</div>
+  <div class="grid grid-cols-4 gap-1.5 mt-1.5">
+   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" id="ooDurHappy" name="ooDuration" value="1" data-kind="happy" onchange="toggleOoDuration()">Hour</label>
+   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="24" data-kind="today" onchange="toggleOoDuration()">Today</label>
+   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="48" data-kind="today" onchange="toggleOoDuration()">2 Day</label>
+   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="72" data-kind="weekend" onchange="toggleOoDuration()">Week</label>
+  </div>
+  <div id="ooHappyHoursWrap" class="hidden items-center justify-center gap-3 mt-2 bg-amber-50 border-2 border-amber-200 rounded-full py-2">
+   <span class="font-black text-amber-800 text-sm">Happy Hour duration</span>
+   <button type="button" class="qty-btn" onclick="changeOoHappyHours(-1)">−</button>
+   <span id="ooHappyHoursVal" class="font-black text-lg min-w-[52px] text-center">1 hr</span>
+   <button type="button" class="qty-btn" onclick="changeOoHappyHours(1)">+</button>
+  </div>
+   <div class="mt-3 bg-sky-50 border-2 border-sky-100 rounded-2xl p-3">
+    <div class="font-black text-sky-800 text-sm">🕐 OFFER START</div>
+    <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooStartMode" value="now" checked onchange="updateSchedulePreview('oo')">NOW</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooStartMode" value="custom" onchange="updateSchedulePreview('oo')">CUSTOM</label>
+    </div>
+    <div id="ooStartWrap" class="hidden mt-2"><input id="ooStartInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('oo')" oninput="updateSchedulePreview('oo')"></div>
+    <div class="font-black text-sky-800 text-sm mt-3">⏰ OFFER END</div>
+    <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooEndMode" value="auto" checked onchange="updateSchedulePreview('oo')">AUTO</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooEndMode" value="custom" onchange="updateSchedulePreview('oo')">CUSTOM</label>
+    </div>
+    <div id="ooEndAuto" class="text-sm font-black text-red-600 mt-1.5"></div>
+    <div id="ooEndWrap" class="hidden mt-2"><input id="ooEndInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('oo')" oninput="updateSchedulePreview('oo')"></div>
+   </div>
+  <div id="ooErr" class="text-red-600 text-sm font-bold mt-2"></div>
+  <button id="ooSaveBtn" type="button" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveOfferOnly()">✅ SAVE OFFER</button>
+  <button id="ooClearBtn" type="button" class="hidden w-full bg-red-50 text-red-600 font-black rounded-full py-3 mt-2" onclick="clearOfferOnly()">🧹 CLEAR OFFER</button>
+  <button type="button" class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeOfferOnly()">CANCEL</button>
  </div>
 </div>
 <div id="photoModal" class="hidden fixed inset-0 z-[90] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closePhotoUtility()">
@@ -702,7 +759,7 @@ const HAPPY_TAG='data:image/webp;base64,UklGRjo7AABXRUJQVlA4WAoAAAAQAAAAPwEA4wAA
 const TODAY_TAG='data:image/webp;base64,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';
 let OFFERS=[],TAB='offers',ITEM_ID=null,ITEM_QTY=1,PAYMENT='CASH',LAST_QTY_KEY=null;
 let STAFF_LOGIN=false;
-let SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{}};
+let SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{},starts:{}};
 const BIZS=[
  {id:'market',label:'Market',sub:'Wellmart Supermarket',icon:'🛒',doc:'shop-offers',index:'shop-items-index',masterDoc:''},
  {id:'cafe',label:'Cafe',sub:'Adams Cafe',icon:'☕',doc:'shop-offers-cafe',index:'shop-cafe-items-index',masterDoc:'shop-cafe-master'},
@@ -712,7 +769,7 @@ const WM_LOGO='data:image/webp;base64,UklGRtw1AABXRUJQVlA4WAoAAAAQAAAAPwEAPwEAQU
 function bizName(b){return bizDef(b).label;}
 function spinnerHtml(cls){return '<div class="wm-spinner '+(cls||'')+'" role="img" aria-label="Well Mart"><img class="spokes" src="'+WM_SPOKES+'" alt=""><img class="wmlogo" src="'+WM_LOGO+'" alt=""></div>';}
 function noPhotoHtml(h){return '<div class="img-tile"><div style="height:'+(h||104)+'px;display:flex;align-items:center;justify-content:center">'+spinnerHtml()+'</div></div>';}
-function emptyShop(){return {version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{}};}
+function emptyShop(){return {version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{},starts:{}};}
 let SHOPS={market:SHOP,cafe:emptyShop(),mobile:emptyShop()};
 let CURRENT_BIZ='market',MANAGE_BIZ='market',DEAL_TAB='',HAPPY_HOURS=1;
 function bizDef(b){return BIZS.find(x=>x.id===b)||BIZS[0];}
@@ -747,7 +804,7 @@ function dealKind(o){
  return '';
 }
 const DEAL_DEFS=[{id:'happy',label:'Happy Hour'},{id:'today',label:'Today Deals'},{id:'weekend',label:'Weekend'}];
-function dealItems(kind){return OFFERS.filter(o=>!o.paused&&dealKind(o)===kind);}
+function dealItems(kind){return OFFERS.filter(o=>!o.paused&&!o.scheduled&&dealKind(o)===kind);}
 function visibleDeals(){return DEAL_DEFS.filter(d=>dealItems(d.id).length);}
 function updateDealsNav(){
  const btn=document.getElementById('dealsTab');if(!btn)return;
@@ -1031,6 +1088,81 @@ function countdownText(end,durationHours){
 }
 function endLabel(end){return new Date(end).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
 function toLocalInput(ms){const d=new Date(ms),pad=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
+function fmtDT(ms){return new Date(ms).toLocaleString('en-GB',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
+/* Offer end from offer start (local time):
+   Hour = start + N hours. Today (1 day) = 23:59:59 on the start date.
+   2 Day = 23:59:59 on the next date. Weekend = 23:59:59 on Sunday
+   (the coming Sunday; if the start is Sunday, that same Sunday). */
+function offerEndFromStart(startMs,hours,kind){
+ const start=Number(startMs)||Date.now(),h=Number(hours)||0;
+ const d=new Date(start);
+ const endOfDay=(addDays)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+addDays,23,59,59,0).getTime();
+ if(kind==='weekend'||h===72)return endOfDay((7-d.getDay())%7);
+ if(kind==='today'&&h===48)return endOfDay(1);
+ if(kind==='today'&&h===24)return endOfDay(0);
+ return start+h*3600000;
+}
+function countdownStartText(start){
+ const ms=Number(start||0)-Date.now();
+ if(ms<=0)return '🕐 Starting now';
+ if(ms>24*3600000){const days=Math.ceil(ms/86400000);return '🕐 Starts in '+days+(days===1?' day':' days');}
+ const sec=Math.floor(ms/1000),pad=n=>String(n).padStart(2,'0');
+ return '🕐 Starts in '+pad(Math.floor(sec/3600))+':'+pad(Math.floor(sec%3600/60))+':'+pad(sec%60);
+}
+function offerTimingHtml(o){
+ if(o.scheduled&&o.startsAt)return '<span data-countdown-start="'+o.startsAt+'">'+countdownStartText(o.startsAt)+'</span> • STARTS '+esc(fmtDT(o.startsAt))+(o.endsAt?' • ENDS '+esc(fmtDT(o.endsAt)):'');
+ if(o.endsAt&&!o.expired)return '<span data-countdown-end="'+o.endsAt+'" data-countdown-duration="'+(o.durationHours||0)+'">'+countdownText(o.endsAt,o.durationHours)+'</span>';
+ return '';
+}
+function scheduleDurationFor(prefix){return prefix==='oo'?ooSelectedDuration():selectedDuration();}
+function scheduleMode(prefix,which){
+ const name=(prefix==='oo'?'oo':'offer')+which+'Mode';
+ const el=document.querySelector('input[name="'+name+'"]:checked');
+ return el?el.value:(which==='Start'?'now':'auto');
+}
+function updateSchedulePreview(prefix){
+ const sw=document.getElementById(prefix+'StartWrap'),ew=document.getElementById(prefix+'EndWrap'),auto=document.getElementById(prefix+'EndAuto');
+ if(!sw||!ew||!auto)return;
+ const startCustom=scheduleMode(prefix,'Start')==='custom',endCustom=scheduleMode(prefix,'End')==='custom';
+ sw.classList.toggle('hidden',!startCustom);
+ ew.classList.toggle('hidden',!endCustom);
+ const dur=scheduleDurationFor(prefix);
+ let start=Date.now();
+ if(startCustom){const v=document.getElementById(prefix+'StartInput').value;const t=v?new Date(v).getTime():0;if(t&&!isNaN(t))start=t;}
+ auto.textContent=dur.hours?((endCustom?'AUTO END WOULD BE ':'ENDS ')+fmtDT(offerEndFromStart(start,dur.hours,dur.kind))):'Select offer duration';
+}
+function readSchedule(prefix,dur,errEl){
+ let startsAt;
+ if(scheduleMode(prefix,'Start')==='custom'){
+  const v=document.getElementById(prefix+'StartInput').value;
+  startsAt=v?new Date(v).getTime():0;
+  if(!startsAt||isNaN(startsAt)){errEl.textContent='Select offer start date and time';return null;}
+ }else startsAt=Date.now();
+ let endsAt;
+ if(scheduleMode(prefix,'End')==='custom'){
+  const v=document.getElementById(prefix+'EndInput').value;
+  endsAt=v?new Date(v).getTime():0;
+  if(!endsAt||isNaN(endsAt)){errEl.textContent='Select offer end date and time';return null;}
+ }else endsAt=offerEndFromStart(startsAt,dur.hours,dur.kind);
+ if(!(endsAt>startsAt)){errEl.textContent='Offer end must be after offer start';return null;}
+ if(!(endsAt>Date.now())){errEl.textContent='Offer end must be in the future';return null;}
+ return {startsAt:startsAt,endsAt:endsAt};
+}
+function setScheduleInputs(prefix,startsAt,endsAt,dur){
+ const name=(prefix==='oo'?'oo':'offer');
+ const sCustom=Number(startsAt)>0;
+ document.querySelectorAll('input[name="'+name+'StartMode"]').forEach(r=>r.checked=(r.value===(sCustom?'custom':'now')));
+ const si=document.getElementById(prefix+'StartInput');if(si)si.value=sCustom?toLocalInput(startsAt):toLocalInput(Date.now()+3600000);
+ let eCustom=false;
+ if(Number(endsAt)>0){
+  if(dur&&dur.hours){const auto=offerEndFromStart(sCustom?startsAt:Date.now(),dur.hours,dur.kind);eCustom=Math.abs(endsAt-auto)>90000;}
+  else eCustom=true;
+ }
+ document.querySelectorAll('input[name="'+name+'EndMode"]').forEach(r=>r.checked=(r.value===(eCustom?'custom':'auto')));
+ const ei=document.getElementById(prefix+'EndInput');if(ei)ei.value=Number(endsAt)>0?toLocalInput(endsAt):'';
+ updateSchedulePreview(prefix);
+}
+
 let LAST_PROMO_ENDED=false;
 function updateCountdowns(){
  let itemExpired=false;
@@ -1039,9 +1171,13 @@ function updateCountdowns(){
   el.textContent=countdownText(end,el.getAttribute('data-countdown-duration'));
   if(end&&Date.now()>end&&el.id!=='promoCountdown')itemExpired=true;
  });
+ document.querySelectorAll('[data-countdown-start]').forEach(el=>{
+  el.textContent=countdownStartText(Number(el.getAttribute('data-countdown-start')));
+ });
+ const schedDue=(OFFERS||[]).some(o=>o.scheduled&&o.startsAt&&Date.now()>=o.startsAt);
  const ended=promoEnded();
  if(ended!==LAST_PROMO_ENDED){LAST_PROMO_ENDED=ended;renderOffers();if(TAB==='cart')renderCart();}
- else if(itemExpired){
+ else if(itemExpired||schedDue){
   const ae=document.activeElement;
   if(!(ADMIN&&ae&&ae.tagName==='INPUT'&&ae.closest&&ae.closest('#offerGrid'))){applyShop();if(TAB==='item'&&ITEM_ID&&findOffer(ITEM_ID))openItem(ITEM_ID);}
  }
@@ -1151,7 +1287,11 @@ var EXPANDED={};
 function expandBarHtml(key,count){if(count<=1)return '';return '<div class="flex justify-center py-1"><button type="button" class="expand-btn" onclick="toggleExpand(\''+key+'\')">'+(EXPANDED[key]?'🙈 HIDE':'👁 VIEW ('+count+')')+'</button></div>';}
 function listCollapsed(key,count){return count>1&&!EXPANDED[key];}
 function toggleExpand(key){EXPANDED[key]=!EXPANDED[key];const f={live:renderOffers,orders:renderOrders,complaints:renderDelivered,history:renderHistory,banners:renderBannerAdmin,items:function(){renderItems(true);}}[key];if(f)f();}
-function toggleSection(key){const k='sec-'+key;EXPANDED[k]=!EXPANDED[k];const cap=key.charAt(0).toUpperCase()+key.slice(1);const body=document.getElementById('sec'+cap+'Body'),btn=document.getElementById('sec'+cap+'Btn');if(body)body.classList.toggle('hidden',!EXPANDED[k]);if(btn)btn.textContent=EXPANDED[k]?'🙈 HIDE':'👁 VIEW';}
+const MANAGE_SECTIONS=['settings','banners','items','offers'];
+function setManageSection(key,open){EXPANDED['sec-'+key]=!!open;const cap=key.charAt(0).toUpperCase()+key.slice(1);const body=document.getElementById('sec'+cap+'Body'),btn=document.getElementById('sec'+cap+'Btn');if(body)body.classList.toggle('hidden',!open);if(btn)btn.textContent=open?'🙈 HIDE':'👁 VIEW';}
+/* Accordion: only one MANAGE section open at a time. */
+function toggleSection(key){const open=!EXPANDED['sec-'+key];MANAGE_SECTIONS.forEach(k=>setManageSection(k,open&&k===key));}
+function openManageSection(key){MANAGE_SECTIONS.forEach(k=>setManageSection(k,k===key));}
 function onOfferSearch(v){OFFER_SEARCH=String(v||'').trim().toUpperCase();if(OFFER_SEARCH)EXPANDED.live=true;
  document.getElementById('offerSearchClear').classList.toggle('hidden',!OFFER_SEARCH);
  renderOffers();}
@@ -1245,7 +1385,7 @@ function openItem(id){
  document.getElementById('itemAddBtn').classList.toggle('hidden',blocked);
  document.getElementById('itemQtyRow').classList.toggle('hidden',blocked);
  const cd=document.getElementById('itemCountdown');
- if(o.endsAt){cd.classList.remove('hidden');cd.setAttribute('data-countdown-end',o.endsAt);cd.setAttribute('data-countdown-duration',o.durationHours||0);cd.textContent=countdownText(o.endsAt,o.durationHours);}
+ if(o.endsAt&&!o.scheduled){cd.classList.remove('hidden');cd.setAttribute('data-countdown-end',o.endsAt);cd.setAttribute('data-countdown-duration',o.durationHours||0);cd.textContent=countdownText(o.endsAt,o.durationHours);}
  else{cd.classList.add('hidden');cd.removeAttribute('data-countdown-end');}
  setTab('item');
 }
@@ -1272,16 +1412,20 @@ function computeOffers(){
    if(LIBRARY[o.libraryId]&&LIBRARY[o.libraryId].deactivated)return;
    const itemPaused=!!(S.pausedItems&&S.pausedItems[o.id]);
    const endsAt=(S.ends&&S.ends[o.id])||o.endsAt||0,expired=!!(endsAt&&Date.now()>endsAt);
+   const startsAt=(S.starts&&S.starts[o.id])||o.startsAt||0;
+   const started=!startsAt||Date.now()>=startsAt;
+   const scheduled=!!(o.offerPrice>0&&!expired&&!started);
    const sellingPrice=(o.sellingPrice>0?o.sellingPrice:0);
    let offerPrice=(o.offerPrice>0?o.offerPrice:0);
    if(!sellingPrice&&!offerPrice)offerPrice=o.price||0;
-   const offerActive=!!(offerPrice>0&&!expired);
+   const offerActive=!!(offerPrice>0&&!expired&&started);
+   const offerShown=ADMIN?!!(offerPrice>0&&!expired):offerActive;
    if(itemPaused&&!ADMIN)return;
    if(expired&&!sellingPrice&&!ADMIN)return;
-   const effPrice=offerActive?offerPrice:(sellingPrice||o.price);
+   const effPrice=(offerActive||(ADMIN&&scheduled))?offerPrice:(sellingPrice||o.price);
    const dur=Number(o.durationHours)||0;
-   const kind=offerActive?(o.offerKind||(dur===72?'weekend':(dur===24||dur===48)?'today':(dur>0&&dur<=12)?'happy':(!dur&&endsAt&&endsAt-Date.now()>48*3600000)?'weekend':(!dur&&endsAt&&endsAt-Date.now()>0&&endsAt-Date.now()<=65*60000)?'happy':'')):'';
-   out.push({id:o.id,biz:bd.id,name:o.appName||o.name,appName:o.appName||o.name,masterName:o.masterName||o.name,price:(S.prices[o.id]!=null?S.prices[o.id]:effPrice),sellingPrice:sellingPrice,offerPrice:offerActive?offerPrice:0,img:o.img||resolveLibImg(LIBRARY[o.libraryId])||resolveLibImg(LIBRARY[o.masterId]),paused:itemPaused,endsAt:offerActive?endsAt:0,rawEndsAt:endsAt,expired:expired,libraryId:o.libraryId||'',masterId:o.masterId||'',barcode:o.barcode||'',group:o.group||'',unit:o.unit||'',category:o.category||'',comboItem:!!o.comboItem,isCombo:!!o.isCombo,tag:offerActive?((S.tags&&S.tags[o.id])||o.tag||'OFFER'):'',durationHours:dur,offerKind:kind,weekend:kind==='weekend',happy:kind==='happy',today:kind==='today'});
+   const kind=offerShown?(o.offerKind||(dur===72?'weekend':(dur===24||dur===48)?'today':(dur>0&&dur<=12)?'happy':(!dur&&endsAt&&endsAt-Date.now()>48*3600000)?'weekend':(!dur&&endsAt&&endsAt-Date.now()>0&&endsAt-Date.now()<=65*60000)?'happy':'')):'';
+   out.push({id:o.id,biz:bd.id,name:o.appName||o.name,appName:o.appName||o.name,masterName:o.masterName||o.name,price:((scheduled&&!ADMIN)?effPrice:(S.prices[o.id]!=null?S.prices[o.id]:effPrice)),sellingPrice:sellingPrice,offerPrice:offerShown?offerPrice:0,rawOfferPrice:offerPrice,img:o.img||resolveLibImg(LIBRARY[o.libraryId])||resolveLibImg(LIBRARY[o.masterId]),paused:itemPaused,endsAt:offerShown?endsAt:0,rawEndsAt:endsAt,startsAt:startsAt,rawStartsAt:startsAt,scheduled:scheduled,expired:expired,libraryId:o.libraryId||'',masterId:o.masterId||'',barcode:o.barcode||'',group:o.group||'',unit:o.unit||'',category:o.category||'',comboItem:!!o.comboItem,isCombo:!!o.isCombo,tag:offerShown?((S.tags&&S.tags[o.id])||o.tag||'OFFER'):'',durationHours:dur,offerKind:kind,weekend:kind==='weekend',happy:kind==='happy',today:kind==='today'});
   });
  });
  const seen={},dedup=[];
@@ -1341,7 +1485,7 @@ function renderOffers(){
   document.getElementById('offerGrid').innerHTML='<div class="col-span-2 sm:col-span-3 text-center py-10 text-slate-500 font-bold">'+(OFFER_CAT==='all'?(ADMIN?'No offers right now.':'No items right now.'):(cat?cat.icon+' No '+esc(cat.label)+' items right now.':'No items right now.'))+'<br><span class="text-sm">Please check again later or call <a class="text-sky-700" href="tel:0562393777">056 239 3777</a></span></div>';
   return;
  }
- if(ADMIN){document.getElementById('offerGrid').innerHTML=listCollapsed('live',list.length)?'<div class="col-span-2 sm:col-span-3 text-center py-6 text-slate-500 font-bold text-sm">'+list.length+' live items — tap 👁 VIEW above to show</div>':list.map(adminOfferCardHtml).join('');return;}
+ if(ADMIN){document.getElementById('offerGrid').innerHTML=listCollapsed('live',list.length)?'<div class="col-span-2 sm:col-span-3 text-center py-6 text-slate-500 font-bold text-sm">'+list.length+' live items — tap 👁 VIEW above to show</div>':list.map((o,i)=>adminOfferCardHtml(o,i)).join('');return;}
  document.getElementById('offerGrid').innerHTML=list.map((o,i)=>{
   const adminControls=ADMIN
    ?'<div class="border-t border-slate-100 pt-2 mt-1" onclick="event.stopPropagation()">'
@@ -1611,7 +1755,6 @@ function openAdminFilter(){openAdminFs('offer');}
 function setAdminFilter(k,v){setAdminFsValue(k,v);}
 function clearAdminFilters(){Object.keys(ADMIN_FILTER).forEach(k=>ADMIN_FILTER[k]='');ADMIN_SORT='default';renderOffers();renderAdminFs();}
 function setAdminSort(v){setAdminFsValue('sort',v);}
-function toggleFindItems(){ITEMS_FIND=!ITEMS_FIND;renderItems(true);}
 function syncItemNames(src){
  if(!SELECTED_MASTER||(SELECTED_MASTER.biz||MANAGE_BIZ)==='market')return;
  const n=document.getElementById('offerItemName'),a=document.getElementById('offerItemAppName');
@@ -1622,10 +1765,10 @@ function adminPriceHtml(o){
  const was=pct>=10?'was <s>AED '+Number(o.sellingPrice).toFixed(2)+'</s> <span style="color:#E30613">'+pct+'% OFF</span>':'';
  return {was:was,tag:'<span class="ptag text-sm"><span class="ptag-price">'+Number(o.price).toFixed(2)+'</span></span>'};
 }
-function adminOfferCardHtml(o,i){
+function adminOfferCardHtml(o,i,offerOnly){
  const p=adminPriceHtml(o);
  const tagImg=o.weekend?WEEKEND_TAG:(o.happy?HAPPY_TAG:(o.today?TODAY_TAG:''));
- const offerLine=[o.endsAt&&!o.expired?'<span data-countdown-end="'+o.endsAt+'" data-countdown-duration="'+(o.durationHours||0)+'">'+countdownText(o.endsAt,o.durationHours)+'</span>':'',p.was].filter(Boolean).join(' • ');
+ const offerLine=[offerTimingHtml(o),p.was].filter(Boolean).join(' • ');
  return '<div class="admin-card offer-card bg-white rounded-2xl shadow overflow-hidden flex flex-col'+(o.paused?' opacity-75':'')+'" style="animation-delay:'+Math.min(i*35,350)+'ms">'
  +'<div class="flex gap-1 p-1.5 pb-0"><div class="relative flex-1 min-w-0">'
  +(o.img?'<img src="'+esc(o.img)+'" alt="'+esc(o.name)+'" loading="lazy" class="w-full object-contain rounded-lg bg-white" style="height:58px'+(o.paused?';filter:grayscale(1)':'')+'">':'<div class="w-full flex items-center justify-center text-3xl bg-slate-50 rounded-lg" style="height:58px">📦</div>')
@@ -1639,7 +1782,7 @@ function adminOfferCardHtml(o,i){
  +'<div class="ac-meta font-bold text-slate-400">'+esc([o.barcode,displayGroup(o.group),o.unit].filter(Boolean).join(' • '))+'</div>'
  +'<div class="ac-offer font-black text-red-600">'+offerLine+'</div><div class="flex-1"></div>'
  +'<div class="flex items-center gap-1.5">'+p.tag
- +'<button type="button" class="flex-1 font-black text-[11px] rounded-full bg-sky-50 text-sky-800 border border-sky-100" style="height:26px" onclick="openOfferItem(\''+esc(o.barcode)+'\',\''+bizOf(o)+'\')">✏️ EDIT</button></div>'
+ +'<button type="button" class="flex-1 font-black text-[11px] rounded-full bg-sky-50 text-sky-800 border border-sky-100" style="height:26px" onclick="'+(offerOnly?'openOfferOnly':'openOfferItem')+'(\''+esc(o.barcode)+'\',\''+bizOf(o)+'\')">✏️ EDIT</button></div>'
  +'</div></div>';
 }
 function deleteBizItem(barcode,biz){
@@ -1722,10 +1865,11 @@ function saveComboOffer(){
  COMBO_BUSY=true;
  const btn=document.getElementById('comboSaveBtn');btn.disabled=true;btn.textContent='⏳ SAVING…';
  const lock=document.getElementById('onlineLock');if(lock)lock.classList.remove('hidden');
- saveBizMaster(m).then(()=>saveLibraryItem(m,img,name,{sellingPrice:m.price,offerPrice:Math.round(offer*100)/100,offerKind:kind,durationHours:hours,comboItem:false})).then(()=>{
+ const comboStart=Date.now(),comboEnd=offerEndFromStart(comboStart,hours,kind);
+ saveBizMaster(m).then(()=>saveLibraryItem(m,img,name,{sellingPrice:m.price,offerPrice:Math.round(offer*100)/100,offerKind:kind,durationHours:hours,startsAt:comboStart,endsAt:comboEnd,comboItem:false})).then(()=>{
   const S=shopOf('cafe');
-  const item={id:'added-cafe-'+Date.now(),biz:'cafe',masterId:m.id,libraryId:m.id,name:name,appName:name,masterName:name,barcode:code,group:'COMBO',category:'',unit:'PCS',price:Math.round(offer*100)/100,sellingPrice:m.price,offerPrice:Math.round(offer*100)/100,tag:'OFFER',img:'',t:Date.now(),endsAt:Date.now()+hours*3600000,durationHours:hours,offerKind:kind,isCombo:true};
-  if(!S.ends)S.ends={};S.ends[item.id]=item.endsAt;
+  const item={id:'added-cafe-'+Date.now(),biz:'cafe',masterId:m.id,libraryId:m.id,name:name,appName:name,masterName:name,barcode:code,group:'COMBO',category:'',unit:'PCS',price:Math.round(offer*100)/100,sellingPrice:m.price,offerPrice:Math.round(offer*100)/100,tag:'OFFER',img:'',t:Date.now(),startsAt:comboStart,endsAt:comboEnd,durationHours:hours,offerKind:kind,isCombo:true};
+  if(!S.ends)S.ends={};S.ends[item.id]=item.endsAt;if(!S.starts)S.starts={};S.starts[item.id]=comboStart;
   S.added=(S.added||[]).concat([item]);
   return saveShop('✅ Combo added — '+name,'cafe');
  }).then(()=>{
@@ -1831,7 +1975,7 @@ function saveShop(msg,biz){
   const c=Object.assign({},o);delete c.img;c.biz=biz;return c;
  });
  const payload={version:2,paused:!!S.paused,cleared:!!S.cleared,clearedAt:S.clearedAt||0,
-  prices:S.prices||{},hidden:S.hidden||{},pausedItems:S.pausedItems||{},tags:S.tags||{},added:added,offerEndsAt:S.offerEndsAt||0,ends:S.ends||{},updated:Date.now()};
+  prices:S.prices||{},hidden:S.hidden||{},pausedItems:S.pausedItems||{},tags:S.tags||{},added:added,offerEndsAt:S.offerEndsAt||0,ends:S.ends||{},starts:S.starts||{},updated:Date.now()};
  if(biz==='market')payload.bizLive=SHOP.bizLive||{market:true,cafe:true,mobile:true};
  return DB.collection('pettycash').doc(bizDef(biz).doc).set(payload,{merge:true}).then(()=>{if(msg)toast(msg);return true;}).catch(e=>{console.error(e);toast('Could not save online');return false;});
 }
@@ -1865,7 +2009,10 @@ function saveEndEdit(){
  if(!t||isNaN(t)){document.getElementById('endModalErr').textContent='Select end date and time';return;}
  if(t<=Date.now()){document.getElementById('endModalErr').textContent='End time must be in the future';return;}
  const S=shopOf(bizForOfferId(EDIT_END_ID));if(!S.ends)S.ends={};
+ const st=(S.starts&&S.starts[EDIT_END_ID])||0;
+ if(st&&t<=st){document.getElementById('endModalErr').textContent='End time must be after offer start ('+fmtDT(st)+')';return;}
  S.ends[EDIT_END_ID]=t;
+ const addedE=(S.added||[]).find(o=>o.id===EDIT_END_ID);if(addedE)addedE.endsAt=t;
  const bz=bizForOfferId(EDIT_END_ID);closeEndEdit();
  saveShop('Offer end set — '+endLabel(t),bz);
 }
@@ -1873,8 +2020,9 @@ function clearEndEdit(){
  if(!EDIT_END_ID)return;
  const bz=bizForOfferId(EDIT_END_ID),S=shopOf(bz);
  if(S.ends)delete S.ends[EDIT_END_ID];
+ if(S.starts)delete S.starts[EDIT_END_ID];
  const added=(S.added||[]).find(o=>o.id===EDIT_END_ID);
- if(added)delete added.endsAt;
+ if(added){delete added.endsAt;added.startsAt=0;}
  closeEndEdit();
  saveShop('Offer end cleared',bz);
 }
@@ -1908,9 +2056,9 @@ function confirmClearAllOffers(){
  const S=shopOf(b);
  (S.added||[]).forEach(o=>{
   if(!(o.sellingPrice>0))o.sellingPrice=o.price||0;
-  o.offerPrice=0;o.tag='';o.endsAt=0;o.durationHours=0;o.offerKind='';o.price=o.sellingPrice;
+  o.offerPrice=0;o.tag='';o.endsAt=0;o.startsAt=0;o.durationHours=0;o.offerKind='';o.price=o.sellingPrice;
  });
- S.prices={};S.tags={};S.ends={};S.offerEndsAt=0;
+ S.prices={};S.tags={};S.ends={};S.starts={};S.offerEndsAt=0;
  saveShop(n+' '+bizDef(b).label.toUpperCase()+' offer'+(n===1?'':'s')+' cleared — items stay at normal price',b);
  renderManage();renderOffers();if(TAB==='viewoffers')renderViewOffers();
 }
@@ -1966,6 +2114,7 @@ function removeOffer(id){
  const _rm=(S.added||[]).find(o=>o.id===id);S.added=(S.added||[]).filter(o=>o.id!==id&&!(_rm&&_rm.barcode&&o.barcode===_rm.barcode));delete S.prices[id];delete S.hidden[id];
  if(S.pausedItems)delete S.pausedItems[id];
  if(S.ends)delete S.ends[id];
+ if(S.starts)delete S.starts[id];
  if(S.tags)delete S.tags[id];
  saveShop('⚪ LIVE: DISABLE',bz);
 }
@@ -2205,11 +2354,11 @@ function bizOfferItems(b){return OFFERS.filter(o=>bizOf(o)===b&&o.offerPrice>0);
 let VIEW_BIZ='market',VIEW_MODE='grid';
 try{VIEW_MODE=localStorage.getItem('wellmart_view_offer_mode')==='list'?'list':'grid';}catch(e){}
 function viewBizOffers(b){VIEW_BIZ=b;OFFERS_BIZ=b;setTab('viewoffers');}
-function backFromViewOffers(){EXPANDED['sec-offers']=true;setTab('manage');const body=document.getElementById('secOffersBody'),btn=document.getElementById('secOffersBtn');if(body)body.classList.remove('hidden');if(btn)btn.textContent='🙈 HIDE';renderOffersSection();}
+function backFromViewOffers(){setTab('manage');openManageSection('offers');renderOffersSection();}
 function setViewOfferMode(m){VIEW_MODE=m==='list'?'list':'grid';try{localStorage.setItem('wellmart_view_offer_mode',VIEW_MODE);}catch(e){}renderViewOffers();}
 function viewOfferRowHtml(o){
  const p=adminPriceHtml(o);
- const offerLine=[o.endsAt&&!o.expired?'<span data-countdown-end="'+o.endsAt+'" data-countdown-duration="'+(o.durationHours||0)+'">'+countdownText(o.endsAt,o.durationHours)+'</span>':'',p.was].filter(Boolean).join(' • ');
+ const offerLine=[offerTimingHtml(o),p.was].filter(Boolean).join(' • ');
  return '<div class="bg-white rounded-2xl shadow p-2.5 flex items-center gap-2.5'+(o.paused?' opacity-75':'')+'">'
  +(o.img?'<img src="'+esc(o.img)+'" alt="" loading="lazy" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<div class="w-14 h-14 flex items-center justify-center text-2xl bg-slate-50 rounded-lg shrink-0">📦</div>')
  +'<div class="flex-1 min-w-0"><div class="font-bold text-[13px] leading-tight">'+esc(o.name)+(o.paused?' <span class="text-[10px] font-black bg-slate-700 text-white px-1.5 py-0.5 rounded-full">⏸ PAUSED</span>':'')+'</div>'
@@ -2217,7 +2366,7 @@ function viewOfferRowHtml(o){
  +(offerLine?'<div class="text-[11px] font-black text-red-600">'+offerLine+'</div>':'')
  +'<div class="mt-0.5">'+p.tag+'</div></div>'
  +'<div class="flex flex-col gap-1 shrink-0">'
- +'<button type="button" class="std-btn btn-neutral" style="height:34px;padding:0 10px" onclick="openOfferItem(\''+esc(o.barcode)+'\',\''+bizOf(o)+'\')">✏️ EDIT</button>'
+ +'<button type="button" class="std-btn btn-neutral" style="height:34px;padding:0 10px" onclick="openOfferOnly(\''+esc(o.barcode)+'\',\''+bizOf(o)+'\')">✏️ EDIT</button>'
  +'<div class="flex gap-1 justify-end"><button type="button" class="round-icon" aria-label="'+(o.paused?'Enable':'Pause')+'" title="'+(o.paused?'Enable':'Pause')+'" style="background:'+(o.paused?'#fee2e2':'#fff')+';color:'+(o.paused?'#b91c1c':'#334155')+'" onclick="toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶':'⏸')+'</button>'
  +'<button type="button" class="round-icon" aria-label="Disable" title="Disable" style="color:#dc2626" onclick="removeOffer(\''+o.id+'\')">✕</button></div>'
  +'</div></div>';
@@ -2231,17 +2380,17 @@ function renderViewOffers(){
  if(lb)lb.className='std-btn shrink-0 '+(VIEW_MODE==='list'?'btn-green':'btn-neutral');
  if(gb)gb.className='std-btn shrink-0 '+(VIEW_MODE==='grid'?'btn-green':'btn-neutral');
  const el=document.getElementById('viewOffersList');if(!el)return;
- if(!items.length){el.innerHTML='<div class="text-center py-10 text-slate-500 font-bold">No running offers in '+esc(b.label)+'.</div>';return;}
+ if(!items.length){el.innerHTML='<div class="text-center py-10 text-slate-500 font-bold">No offers in '+esc(b.label)+'.</div>';return;}
  el.innerHTML=VIEW_MODE==='list'
   ?'<div class="space-y-2">'+items.map(viewOfferRowHtml).join('')+'</div>'
-  :'<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">'+items.map(adminOfferCardHtml).join('')+'</div>';
+  :'<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">'+items.map((o,i)=>adminOfferCardHtml(o,i,true)).join('')+'</div>';
 }
-let FIND_BIZ='market',FIND_LIMIT=30;
+let FIND_BIZ='market',FIND_LIMIT=30,FIND_MODE='offer';
 /* ADD OFFER opens a dedicated Find Item window: search the selected
    business's item master, tap an item, then the Edit window opens to
    set the offer price. It does not expand Item Master in place. */
 function addBizOffer(b){
- FIND_BIZ=b;OFFERS_BIZ=b;MANAGE_BIZ=b;FIND_LIMIT=30;
+ FIND_MODE='offer';FIND_BIZ=b;OFFERS_BIZ=b;MANAGE_BIZ=b;FIND_LIMIT=30;
  loadMaster();
  const t=document.getElementById('findOfferTitle');
  if(t)t.textContent='🔍 FIND ITEM • '+bizDef(b).label.toUpperCase();
@@ -2252,11 +2401,153 @@ function addBizOffer(b){
 }
 function closeFindOffer(){document.getElementById('findOfferModal').classList.add('hidden');}
 function clearFindOfferSearch(){const i=document.getElementById('findOfferSearch');i.value='';FIND_LIMIT=30;renderFindOfferItems();i.focus();}
+function openFindMasterItems(b){
+ FIND_MODE='master';FIND_BIZ=b;MANAGE_BIZ=b;FIND_LIMIT=30;
+ loadMaster();
+ const t=document.getElementById('findOfferTitle');
+ if(t)t.textContent='🔍 FIND ITEM • '+bizDef(b).label.toUpperCase();
+ const inp=document.getElementById('findOfferSearch');if(inp)inp.value='';
+ document.getElementById('findOfferModal').classList.remove('hidden');
+ renderFindOfferItems();
+ setTimeout(()=>{const i=document.getElementById('findOfferSearch');if(i)i.focus();},60);
+}
 function selectFindOfferItem(el){
  const barcode=el.getAttribute('data-barcode'),biz=el.getAttribute('data-biz')||FIND_BIZ;
  closeFindOffer();
- openOfferItem(barcode,biz);
+ if(FIND_MODE==='master')openOfferItem(barcode,biz);else openOfferOnly(barcode,biz);
 }
+/* ----- Offer-only edit (Offers tab Find / View Offer EDIT):
+   only offer price + start/end schedule. Item fields stay read-only. ----- */
+let OO_MASTER=null,OO_BIZ='market',OO_SELLING=0,OO_HAPPY=1,OO_SAVING=false,OO_CLEAR_ARM=false;
+function ooSelectedDuration(){
+ const el=document.querySelector('input[name="ooDuration"]:checked');
+ if(!el)return {hours:0,kind:''};
+ return {hours:Number(el.value)||0,kind:el.getAttribute('data-kind')||''};
+}
+function changeOoHappyHours(d){
+ OO_HAPPY=Math.max(1,Math.min(12,OO_HAPPY+d));
+ const r=document.getElementById('ooDurHappy');if(r){r.value=OO_HAPPY;r.checked=true;}
+ const v=document.getElementById('ooHappyHoursVal');if(v)v.textContent=OO_HAPPY+(OO_HAPPY===1?' hr':' hrs');
+ toggleOoDuration();
+}
+function toggleOoDuration(){
+ const happy=document.getElementById('ooDurHappy'),wrap=document.getElementById('ooHappyHoursWrap');
+ const show=!!(happy&&happy.checked);
+ if(wrap){wrap.classList.toggle('hidden',!show);wrap.classList.toggle('flex',show);}
+ updateSchedulePreview('oo');
+}
+function openOfferOnly(barcode,biz){
+ biz=biz||MANAGE_BIZ;
+ let m=MASTER_BY_KEY[masterKey(barcode,biz)];
+ const live=OFFERS.find(o=>bizOf(o)===biz&&o.barcode&&o.barcode===barcode);
+ if(!m&&live)m={id:live.libraryId||live.masterId||masterKey(barcode,biz),biz:biz,barcode:barcode,name:live.masterName||live.name,appName:live.appName||live.name,group:live.group||'',unit:live.unit||'PCS',price:live.sellingPrice||0,comboItem:!!live.comboItem,isCombo:!!live.isCombo,img:live.img||''};
+ if(!m){toast('Item not found');return;}
+ OO_MASTER=m;OO_BIZ=biz;OO_SAVING=false;OO_CLEAR_ARM=false;
+ const existing=offerForMaster(m),lib=LIBRARY[m.id]||{};
+ const appName=(existing&&(existing.appName||existing.name))||lib.appName||m.appName||m.name;
+ OO_SELLING=(existing&&existing.sellingPrice>0)?existing.sellingPrice:((lib.sellingPrice>0)?lib.sellingPrice:(Number(m.price)||0));
+ const offerSaved=(existing&&existing.rawOfferPrice>0)?existing.rawOfferPrice:((lib.offerPrice>0)?lib.offerPrice:0);
+ document.getElementById('ooTitle').textContent=offerSaved>0?'🔥 EDIT OFFER':'➕ ADD OFFER';
+ document.getElementById('ooName').textContent=appName;
+ document.getElementById('ooMeta').textContent=[m.barcode,displayGroup(m.group),m.unit,bizDef(biz).label.toUpperCase()].filter(Boolean).join(' • ');
+ document.getElementById('ooSelling').textContent=OO_SELLING>0?('AED '+Number(OO_SELLING).toFixed(2)):'NOT SET';
+ const img=(existing&&existing.img)||resolveLibImg(LIBRARY[m.id])||m.img||'';
+ const imgEl=document.getElementById('ooImg'),noEl=document.getElementById('ooNoImg');
+ if(img){imgEl.src=img;imgEl.classList.remove('hidden');noEl.classList.add('hidden');}
+ else{imgEl.removeAttribute('src');imgEl.classList.add('hidden');noEl.classList.remove('hidden');if(LIBRARY[m.id]&&LIBRARY[m.id].hasImg)ensureLibImages([m.id]);}
+ document.getElementById('ooOffer').value=offerSaved>0?Number(offerSaved).toFixed(2):'';
+ document.querySelectorAll('input[name="ooDuration"]').forEach(r=>r.checked=false);
+ const kind=(existing&&existing.offerKind)||lib.offerKind||'';
+ const dur=(existing&&existing.durationHours)||lib.durationHours||0;
+ OO_HAPPY=(kind==='happy'&&dur>0)?Math.min(12,dur):1;
+ const hr=document.getElementById('ooDurHappy');if(hr)hr.value=OO_HAPPY;
+ const hv=document.getElementById('ooHappyHoursVal');if(hv)hv.textContent=OO_HAPPY+(OO_HAPPY===1?' hr':' hrs');
+ if(offerSaved>0&&kind)document.querySelectorAll('input[name="ooDuration"]').forEach(r=>{if(r.getAttribute('data-kind')===kind&&(kind!=='today'||Number(r.value)===dur))r.checked=true;});
+ toggleOoDuration();
+ setScheduleInputs('oo',(existing&&(existing.rawStartsAt||existing.startsAt))||lib.startsAt||0,(existing&&(existing.rawEndsAt||existing.endsAt))||lib.endsAt||0,{hours:dur,kind:kind});
+ document.getElementById('ooErr').textContent='';
+ const saveBtn=document.getElementById('ooSaveBtn');saveBtn.disabled=false;saveBtn.textContent='✅ SAVE OFFER';
+ const clearBtn=document.getElementById('ooClearBtn');
+ clearBtn.classList.toggle('hidden',!(offerSaved>0));
+ clearBtn.textContent='🧹 CLEAR OFFER';
+ document.getElementById('offerOnlyModal').classList.remove('hidden');
+}
+function closeOfferOnly(){if(OO_SAVING)return;OO_MASTER=null;document.getElementById('offerOnlyModal').classList.add('hidden');}
+function saveOfferOnly(){
+ if(OO_SAVING||!OO_MASTER)return;
+ const m=OO_MASTER,biz=OO_BIZ,err=document.getElementById('ooErr');
+ const offerVal=document.getElementById('ooOffer').value.trim();
+ const offer=offerVal?parseFloat(offerVal):0;
+ if(!(OO_SELLING>0)){err.textContent='Selling price is not set for this item. Set it in ITEM MASTER first.';return;}
+ if(!(offer>0)){err.textContent='Enter offer price';return;}
+ if(offer>=OO_SELLING){err.textContent='Offer price must be less than selling price (AED '+Number(OO_SELLING).toFixed(2)+')';return;}
+ const dur=ooSelectedDuration();
+ if(!dur.hours){err.textContent='Select offer duration: Hour / Today / 2 Day / Week';return;}
+ const sched=readSchedule('oo',dur,err);if(!sched)return;
+ err.textContent='';
+ const roundedOffer=Math.round(offer*100)/100,roundedSelling=Math.round(OO_SELLING*100)/100;
+ const existing=offerForMaster(m),lib=LIBRARY[m.id]||{};
+ const appName=(existing&&(existing.appName||existing.name))||lib.appName||m.appName||m.name;
+ OO_SAVING=true;
+ const btn=document.getElementById('ooSaveBtn');btn.disabled=true;btn.textContent='⏳ SAVING…';
+ const lock=document.getElementById('onlineLock');if(lock)lock.classList.remove('hidden');
+ saveLibraryItem(m,'',appName,{sellingPrice:roundedSelling,offerPrice:roundedOffer,offerKind:dur.kind,durationHours:dur.hours,startsAt:sched.startsAt,endsAt:sched.endsAt,comboItem:!!m.comboItem}).then(()=>{
+  const S=shopOf(biz);
+  if(!S.ends)S.ends={};if(!S.starts)S.starts={};
+  if(existing){
+   const added=(S.added||[]).find(o=>o.id===existing.id);
+   if(added){added.offerPrice=roundedOffer;added.sellingPrice=roundedSelling;added.price=roundedOffer;added.tag='OFFER';added.durationHours=dur.hours;added.offerKind=dur.kind;added.startsAt=sched.startsAt;added.endsAt=sched.endsAt;}
+   if(S.prices)delete S.prices[existing.id];
+   S.ends[existing.id]=sched.endsAt;S.starts[existing.id]=sched.startsAt;
+   return saveShop('✅ Offer saved — '+appName,biz);
+  }
+  S.added=(S.added||[]).filter(o=>!(o.barcode&&o.barcode===m.barcode));
+  const item={id:'added-'+biz+'-'+Date.now(),biz:biz,masterId:m.id,libraryId:m.id,name:appName,appName:appName,masterName:m.name,barcode:m.barcode,group:m.group||'',category:biz==='market'?itemCategory({name:m.name,group:m.group}):'',unit:m.unit||'PCS',price:roundedOffer,sellingPrice:roundedSelling,offerPrice:roundedOffer,tag:'OFFER',img:'',t:Date.now(),startsAt:sched.startsAt,endsAt:sched.endsAt,durationHours:dur.hours,offerKind:dur.kind,comboItem:!!m.comboItem};
+  S.ends[item.id]=sched.endsAt;S.starts[item.id]=sched.startsAt;
+  S.added=(S.added||[]).concat([item]);
+  return saveShop('✅ Offer saved — '+appName+' (added to app)',biz);
+ }).then(()=>{
+  OO_SAVING=false;if(lock)lock.classList.add('hidden');
+  closeOfferOnly();renderOffersSection();renderItems(true);
+  if(TAB==='viewoffers')renderViewOffers();
+ }).catch(e=>{
+  console.error(e);OO_SAVING=false;if(lock)lock.classList.add('hidden');
+  btn.disabled=false;btn.textContent='✅ SAVE OFFER';
+  err.textContent='Could not save online. Check connection and tap SAVE OFFER again.';
+ });
+}
+function clearOfferOnly(){
+ if(OO_SAVING||!OO_MASTER)return;
+ const btn=document.getElementById('ooClearBtn');
+ if(!OO_CLEAR_ARM){OO_CLEAR_ARM=true;btn.textContent='⚠️ TAP AGAIN TO CLEAR OFFER';setTimeout(()=>{OO_CLEAR_ARM=false;btn.textContent='🧹 CLEAR OFFER';},5000);return;}
+ OO_CLEAR_ARM=false;
+ const m=OO_MASTER,biz=OO_BIZ,err=document.getElementById('ooErr');
+ const existing=offerForMaster(m),lib=LIBRARY[m.id]||{};
+ const appName=(existing&&(existing.appName||existing.name))||lib.appName||m.appName||m.name;
+ OO_SAVING=true;btn.disabled=true;btn.textContent='⏳ CLEARING…';
+ const lock=document.getElementById('onlineLock');if(lock)lock.classList.remove('hidden');
+ saveLibraryItem(m,'',appName,{offerPrice:0,offerKind:'',durationHours:0,startsAt:0,endsAt:0}).then(()=>{
+  const S=shopOf(biz);
+  if(existing){
+   const added=(S.added||[]).find(o=>o.id===existing.id);
+   if(added){if(!(added.sellingPrice>0))added.sellingPrice=OO_SELLING;added.offerPrice=0;added.tag='';added.startsAt=0;added.endsAt=0;added.durationHours=0;added.offerKind='';added.price=added.sellingPrice;}
+   if(S.ends)delete S.ends[existing.id];
+   if(S.starts)delete S.starts[existing.id];
+   if(S.tags)delete S.tags[existing.id];
+   if(S.prices)delete S.prices[existing.id];
+   return saveShop('🧹 Offer cleared — '+appName,biz);
+  }
+  applyShop();toast('🧹 Offer cleared — '+appName);
+ }).then(()=>{
+  OO_SAVING=false;btn.disabled=false;if(lock)lock.classList.add('hidden');
+  closeOfferOnly();renderOffersSection();renderItems(true);
+  if(TAB==='viewoffers')renderViewOffers();
+ }).catch(e=>{
+  console.error(e);OO_SAVING=false;btn.disabled=false;btn.textContent='🧹 CLEAR OFFER';if(lock)lock.classList.add('hidden');
+  err.textContent='Could not clear online. Check connection and try again.';
+ });
+}
+
 function renderFindOfferItems(){
  const listEl=document.getElementById('findOfferList');if(!listEl)return;
  const countEl=document.getElementById('findOfferCount');
@@ -2306,14 +2597,14 @@ function renderFindOfferItems(){
  });
  const list=matched.slice(0,FIND_LIMIT);
  countEl.textContent=matched.length
-  ?(source.length.toLocaleString()+' items'+(filter?' • showing '+list.length+' of '+matched.length.toLocaleString()+' matching':' • tap an item to add offer'))
+  ?(source.length.toLocaleString()+' items'+(filter?' • showing '+list.length+' of '+matched.length.toLocaleString()+' matching':(FIND_MODE==='master'?' • tap an item to edit':' • tap an item to add offer')))
   :'No matching item';
  if(!matched.length){listEl.innerHTML='<div class="text-center py-8 text-slate-500 font-bold">No matching item. Try another name or barcode.</div>';return;}
  listEl.innerHTML=list.map(m=>{
   const inOffer=offerForMaster(m),lib=LIBRARY[m.id]||{};
   const dispApp=lib.appName||m.appName||m.name;
   const dispPrice=(inOffer&&inOffer.sellingPrice>0)?inOffer.sellingPrice:((lib.sellingPrice>0)?lib.sellingPrice:m.price);
-  const dispOffer=(inOffer&&inOffer.offerPrice>0)?inOffer.offerPrice:((lib.offerPrice>0&&lib.offerPrice<dispPrice)?lib.offerPrice:0);
+  const dispOffer=(inOffer&&inOffer.rawOfferPrice>0)?inOffer.rawOfferPrice:((lib.offerPrice>0&&lib.offerPrice<dispPrice)?lib.offerPrice:0);
   const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||m.img||'';
   return '<button type="button" data-barcode="'+esc(m.barcode)+'" data-biz="'+FIND_BIZ+'" onclick="selectFindOfferItem(this)" class="w-full text-left bg-sky-50 rounded-2xl p-2.5 flex items-center gap-2.5">'
   +(img?'<img src="'+esc(img)+'" alt="" loading="lazy" class="w-14 h-14 object-contain rounded-lg bg-white shrink-0">':'<span class="w-14 h-14 flex items-center justify-center text-2xl bg-white rounded-lg shrink-0">📦</span>')
@@ -2358,14 +2649,11 @@ function renderManage(){
 }
 function renderManageBizTabs(){
  const el=document.getElementById('manageBizTabs');if(!el)return;
- el.innerHTML=BIZS.map(b=>'<button type="button" class="manage-biz-tab'+(MANAGE_BIZ===b.id?' active':'')+'" onclick="setManageBiz(\''+b.id+'\')">'+b.icon+' '+b.label.toUpperCase()+' ITEMS'+(!bizLiveOn(b.id)?' OFF':'')+'</button>').join('');
- const add=document.getElementById('addNewBizItemBtn');if(add)add.classList.toggle('hidden',MANAGE_BIZ==='market');
- const find=document.getElementById('findItemsBtn');if(find)find.textContent=ITEMS_FIND?'🙈 HIDE':'🔍 FIND';
+ el.innerHTML=BIZS.map(b=>'<button type="button" class="manage-biz-tab'+(MANAGE_BIZ===b.id?' active':'')+'" onclick="setManageBiz(\''+b.id+'\')">'+b.icon+' '+b.label.toUpperCase()+'</button>').join('');
 }
 function setManageBiz(b){
- MANAGE_BIZ=b;ITEMS_FILTER_SEEN=null;ITEMS_LIMIT=30;ITEMS_FIND=false;SHOW_DEACTIVATED=false;const _dl=document.getElementById('deactivatedList');if(_dl)_dl.classList.add('hidden');
- const f=document.getElementById('itemsFilter');if(f)f.value='';
- renderManageBizTabs();renderItems(true);renderDeactivated();
+ MANAGE_BIZ=b;SHOW_DEACTIVATED=false;const _dl=document.getElementById('deactivatedList');if(_dl)_dl.classList.add('hidden');
+ loadMaster();renderManageBizTabs();renderItems(true);renderDeactivated();
 }
 /* ---------- ITEMS: item-master main-item selection (admin) ---------- */
 let LIBRARY={},ITEMS_LOADED=false,SHOP_LOADED=false,LEGACY_CLEANED=false;
@@ -2408,6 +2696,11 @@ function ensureLibImages(ids){
      const ci=document.getElementById('offerItemCamIcon');
      if(ci)ci.classList.add('hidden');
     }
+    if(typeof OO_MASTER!=='undefined'&&OO_MASTER&&OO_MASTER.id===id){
+     const oi=document.getElementById('ooImg'),on=document.getElementById('ooNoImg');
+     if(oi){oi.src=d.img;oi.classList.remove('hidden');}
+     if(on)on.classList.add('hidden');
+    }
     applyShop();refreshMasterPhotos();
     if(TAB==='manage')renderItems(true);
    }
@@ -2420,6 +2713,7 @@ function removeFromApp(existing){
  S.added=(S.added||[]).filter(o=>o.id!==existing.id);delete S.prices[existing.id];delete S.hidden[existing.id];
  if(S.pausedItems)delete S.pausedItems[existing.id];
  if(S.ends)delete S.ends[existing.id];
+ if(S.starts)delete S.starts[existing.id];
  if(S.tags)delete S.tags[existing.id];
 }
 function toggleInApp(barcode,biz){
@@ -2444,8 +2738,15 @@ function toggleInApp(barcode,biz){
  const appName=lib.appName||m.appName||m.name;
  const dur=offer?(Number(lib.durationHours)||0):0;
  if(offer&&!dur){openOfferItem(barcode,biz);document.getElementById('offerItemErr').textContent='Select offer duration: Hour / Today / 2 Day / Week';return;}
- const item={id:'added-'+biz+'-'+Date.now(),biz:biz,masterId:m.id,libraryId:m.id,name:appName,appName:appName,masterName:m.name,barcode:m.barcode,group:m.group,category:biz==='market'?itemCategory({name:m.name,group:m.group}):'',unit:m.unit,price:offer||selling,sellingPrice:selling,offerPrice:offer,tag:offer?'OFFER':'',img:'',t:Date.now(),endsAt:offer&&dur?Date.now()+dur*3600000:0,durationHours:dur,offerKind:offer?(lib.offerKind||''):''};
+ let startsAt=0,endsAt=0;
+ if(offer&&dur){
+  const libStart=Number(lib.startsAt)||0,libEnd=Number(lib.endsAt)||0;
+  if(libEnd>Date.now()&&libStart){startsAt=libStart;endsAt=libEnd;}
+  else{startsAt=libStart>Date.now()?libStart:Date.now();endsAt=offerEndFromStart(startsAt,dur,lib.offerKind||'');}
+ }
+ const item={id:'added-'+biz+'-'+Date.now(),biz:biz,masterId:m.id,libraryId:m.id,name:appName,appName:appName,masterName:m.name,barcode:m.barcode,group:m.group,category:biz==='market'?itemCategory({name:m.name,group:m.group}):'',unit:m.unit,price:offer||selling,sellingPrice:selling,offerPrice:offer,tag:offer?'OFFER':'',img:'',t:Date.now(),startsAt:startsAt,endsAt:endsAt,durationHours:dur,offerKind:offer?(lib.offerKind||''):''};
  if(item.endsAt){if(!S.ends)S.ends={};S.ends[item.id]=item.endsAt;}
+ if(item.startsAt){if(!S.starts)S.starts={};S.starts[item.id]=item.startsAt;}
  S.added=(S.added||[]).concat([item]);
  saveShop('🟢 LIVE: ENABLE — '+appName,biz);
  renderItems(true);
@@ -2477,12 +2778,13 @@ function toggleDeactivated(){
 function renderDeactivated(){
  const btn=document.getElementById('deactivatedToggle');if(!btn)return;
  btn.classList.toggle('hidden',MANAGE_BIZ!=='market');
- if(MANAGE_BIZ!=='market'){const _e=document.getElementById('deactivatedList');if(_e)_e.classList.add('hidden');return;}
+ const el=document.getElementById('deactivatedList');
+ if(MANAGE_BIZ!=='market'){if(el)el.classList.add('hidden');return;}
  const list=Object.values(LIBRARY).filter(e=>e&&e.deactivated&&((e.biz||bizFromId(e.id))===MANAGE_BIZ))
   .sort((a,b)=>String(a.appName||a.name).localeCompare(String(b.appName||b.name)));
- const el=document.getElementById('deactivatedList');
- if(list.length<=1){btn.classList.add('hidden');if(el)el.classList.remove('hidden');}
- else{btn.textContent='🚫 DEACTIVATED ITEMS ('+list.length+') — '+(SHOW_DEACTIVATED?'🙈 HIDE':'👁 VIEW');if(el)el.classList.toggle('hidden',!SHOW_DEACTIVATED);if(!SHOW_DEACTIVATED)return;}
+ btn.textContent='🚫 DEACTIVATED ITEMS ('+list.length+') — '+(SHOW_DEACTIVATED?'🙈 HIDE':'👁 VIEW');
+ if(el)el.classList.toggle('hidden',!SHOW_DEACTIVATED);
+ if(!SHOW_DEACTIVATED||!el)return;
  el.innerHTML=list.length?list.map(e=>
   '<div class="bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2.5 flex items-center gap-2">'
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight text-slate-500">'+esc(e.appName||e.name)+'</div>'
@@ -2503,6 +2805,8 @@ function saveLibraryItem(m,pic,appName,extra){
  if(extra.deactivated!==undefined)entry.deactivated=!!extra.deactivated;
  if(extra.offerKind!==undefined)entry.offerKind=extra.offerKind;
  if(extra.durationHours!==undefined)entry.durationHours=extra.durationHours;
+ if(extra.startsAt!==undefined)entry.startsAt=extra.startsAt;
+ if(extra.endsAt!==undefined)entry.endsAt=extra.endsAt;
  if(extra.comboItem!==undefined)entry.comboItem=!!extra.comboItem;
  if(m.comboItem!==undefined&&extra.comboItem===undefined)entry.comboItem=!!m.comboItem;
  if(appName)m.appName=appName;
@@ -2526,8 +2830,6 @@ function setOutsidePhotoDisabled(dis){
   b.style.pointerEvents=dis?'none':'auto';
  });
 }
-function showMoreItems(){ITEMS_LIMIT+=100;renderItems(true);}
-function showAllItems(){ITEMS_LIMIT=100000;renderItems(true);}
 function openPhotoUtility(barcode,biz){
  const m=MASTER_BY_KEY[masterKey(barcode,biz||MANAGE_BIZ)];
  if(!m){toast('Item not found');return;}
@@ -2585,7 +2887,6 @@ function startItemsSync(){
   },e=>console.error(e));
  });
 }
-function clearItemsFilter(){const i=document.getElementById('itemsFilter');i.value='';renderItems();i.focus();}
 function offerForMaster(m){
  const biz=m.biz||bizFromId(m.id);
  return OFFERS.find(o=>bizOf(o)===biz&&(o.masterId===m.id||o.libraryId===m.id||(o.barcode&&o.barcode===m.barcode)));
@@ -2656,6 +2957,7 @@ function openOfferItem(barcode,biz,preset){
   });
  }
  toggleOfferDuration();
+ setScheduleInputs('full',(existing&&(existing.rawStartsAt||existing.startsAt))||lib.startsAt||0,(existing&&(existing.rawEndsAt||existing.endsAt))||lib.endsAt||0,{hours:dur,kind:kind});
  const img=(existing&&existing.img)||resolveLibImg(LIBRARY[m.id])||'';
  if(!img&&LIBRARY[m.id]&&LIBRARY[m.id].hasImg)ensureLibImages([m.id]);
  const prev=document.getElementById('offerItemImgPreview');
@@ -2698,6 +3000,7 @@ function toggleOfferDuration(){
  const happy=document.getElementById('durHappy');
  const wrap=document.getElementById('happyHoursWrap');
  if(wrap){const show=v>0&&happy&&happy.checked;wrap.classList.toggle('hidden',!show);wrap.classList.toggle('flex',!!show);}
+ updateSchedulePreview('full');
 }
 function closeOfferItem(){
  SELECTED_MASTER=null;MODAL_PIC='';
@@ -2721,6 +3024,8 @@ function saveOfferItemLibraryOnly(){
  if(offer>0&&!(selling>0)){err.textContent='Enter selling price also, or clear offer price';return;}
  if(offer>0&&offer>=selling){err.textContent='Offer price must be less than selling price';return;}
  if(offer>0&&!selectedDuration().hours){err.textContent='Select offer duration: Hour / Today / 2 Day / Week';return;}
+ let sched={startsAt:0,endsAt:0};
+ if(offer>0){sched=readSchedule('full',selectedDuration(),err);if(!sched)return;}
  err.textContent='';
  ITEM_SAVING=true;
  const btn=document.getElementById('offerItemSaveBtn');
@@ -2732,7 +3037,7 @@ function saveOfferItemLibraryOnly(){
  const roundedSelling=Math.round(selling*100)/100,roundedOffer=Math.round(offer*100)/100;
  const dur=roundedOffer>0?selectedDuration():{hours:0,kind:''};
  m.appName=appName;m.price=roundedSelling||m.price;
- saveBizMaster(m).then(()=>saveLibraryItem(m,pic,appName,{sellingPrice:roundedSelling,offerPrice:roundedOffer,offerKind:dur.kind,durationHours:dur.hours,comboItem:!!m.comboItem})).then(()=>{
+ saveBizMaster(m).then(()=>saveLibraryItem(m,pic,appName,{sellingPrice:roundedSelling,offerPrice:roundedOffer,offerKind:dur.kind,durationHours:dur.hours,startsAt:sched.startsAt,endsAt:sched.endsAt,comboItem:!!m.comboItem})).then(()=>{
   if(existing){
    const S=shopOf(biz);
    const added=(S.added||[]).find(o=>o.id===existing.id);
@@ -2740,8 +3045,8 @@ function saveOfferItemLibraryOnly(){
     added.name=appName;added.appName=appName;added.masterName=m.name;added.group=m.group;added.unit=m.unit;added.comboItem=!!m.comboItem;
     if(biz==='market')added.category=itemCategory({name:m.name,group:m.group});
     if(roundedSelling>0){added.sellingPrice=roundedSelling;added.offerPrice=roundedOffer;added.price=roundedOffer||roundedSelling;added.tag=roundedOffer?'OFFER':'';
-     if(roundedOffer>0&&dur.hours){added.durationHours=dur.hours;added.offerKind=dur.kind;added.endsAt=Date.now()+dur.hours*3600000;if(!S.ends)S.ends={};S.ends[existing.id]=added.endsAt;}
-     else if(!roundedOffer){added.endsAt=0;added.durationHours=0;added.offerKind='';if(S.ends)delete S.ends[existing.id];}}
+     if(roundedOffer>0&&dur.hours){added.durationHours=dur.hours;added.offerKind=dur.kind;added.startsAt=sched.startsAt;added.endsAt=sched.endsAt;if(!S.ends)S.ends={};S.ends[existing.id]=added.endsAt;if(!S.starts)S.starts={};S.starts[existing.id]=sched.startsAt;}
+     else if(!roundedOffer){added.endsAt=0;added.startsAt=0;added.durationHours=0;added.offerKind='';if(S.ends)delete S.ends[existing.id];if(S.starts)delete S.starts[existing.id];}}
     if(S.prices)delete S.prices[existing.id];
     saveShop('✅ Updated — '+appName,biz);
    }
@@ -2795,9 +3100,11 @@ function saveOfferItem(){
  const rounded=roundedOffer||roundedSelling;
  const durSel=selectedDuration();
  const existing0=m.isNew?null:offerForMaster(m);
- let endsAt=0,durationHours=0,offerKind='';
+ let endsAt=0,startsAt=0,durationHours=0,offerKind='';
  if(roundedOffer>0){
-  if(durSel.hours){durationHours=durSel.hours;offerKind=durSel.kind;endsAt=Date.now()+durationHours*3600000;}
+  durationHours=durSel.hours;offerKind=durSel.kind;
+  const sched=readSchedule('full',durSel,err);if(!sched)return;
+  startsAt=sched.startsAt;endsAt=sched.endsAt;
  }
  const pic=MODAL_PIC;
  m.appName=appName;m.price=roundedSelling;
@@ -2805,22 +3112,24 @@ function saveOfferItem(){
  const _b1=document.getElementById('offerItemSaveBtn'),_b2=document.getElementById('offerItemLibrarySaveBtn');
  _b1.disabled=true;_b2.disabled=true;_b2.textContent='⏳ SAVING…';
  const _lock=document.getElementById('onlineLock');if(_lock)_lock.classList.remove('hidden');
- saveBizMaster(m).then(()=>saveLibraryItem(m,pic,appName,{sellingPrice:roundedSelling,offerPrice:roundedOffer,offerKind:offerKind,durationHours:durationHours,comboItem:!!m.comboItem})).then(()=>{
+ saveBizMaster(m).then(()=>saveLibraryItem(m,pic,appName,{sellingPrice:roundedSelling,offerPrice:roundedOffer,offerKind:offerKind,durationHours:durationHours,startsAt:startsAt,endsAt:endsAt,comboItem:!!m.comboItem})).then(()=>{
   const S=shopOf(biz);
   const existing=existing0;
   if(existing){
    S.added=(S.added||[]).filter(o=>o.id===existing.id||!(o.barcode&&o.barcode===m.barcode));
    const added=(S.added||[]).find(o=>o.id===existing.id);
-   if(added){added.biz=biz;added.name=appName;added.appName=appName;added.masterName=m.name;added.price=rounded;added.sellingPrice=roundedSelling;added.offerPrice=roundedOffer;added.tag=roundedOffer?'OFFER':'';added.endsAt=endsAt||0;added.durationHours=durationHours;added.offerKind=offerKind;added.group=m.group;added.unit=m.unit;added.comboItem=!!m.comboItem;added.category=biz==='market'?itemCategory({name:m.name,group:m.group}):'';if(pic)added.img=pic;}
+   if(added){added.biz=biz;added.name=appName;added.appName=appName;added.masterName=m.name;added.price=rounded;added.sellingPrice=roundedSelling;added.offerPrice=roundedOffer;added.tag=roundedOffer?'OFFER':'';added.startsAt=startsAt||0;added.endsAt=endsAt||0;added.durationHours=durationHours;added.offerKind=offerKind;added.group=m.group;added.unit=m.unit;added.comboItem=!!m.comboItem;added.category=biz==='market'?itemCategory({name:m.name,group:m.group}):'';if(pic)added.img=pic;}
    delete S.prices[existing.id];
    if(S.pausedItems)delete S.pausedItems[existing.id];
-   if(!S.ends)S.ends={};
+   if(!S.ends)S.ends={};if(!S.starts)S.starts={};
    if(endsAt)S.ends[existing.id]=endsAt;else delete S.ends[existing.id];
+   if(startsAt)S.starts[existing.id]=startsAt;else delete S.starts[existing.id];
    return saveShop('Item updated',biz);
   }
   S.added=(S.added||[]).filter(o=>!(o.barcode&&o.barcode===m.barcode));
-  const item={id:'added-'+biz+'-'+Date.now(),biz:biz,masterId:m.id,libraryId:m.id,name:appName,appName:appName,masterName:m.name,barcode:m.barcode,group:m.group,category:biz==='market'?itemCategory({name:m.name,group:m.group}):'',unit:m.unit,price:rounded,sellingPrice:roundedSelling,offerPrice:roundedOffer,tag:roundedOffer?'OFFER':'',img:pic,t:Date.now(),endsAt:endsAt||0,durationHours:durationHours,offerKind:offerKind,comboItem:!!m.comboItem};
+  const item={id:'added-'+biz+'-'+Date.now(),biz:biz,masterId:m.id,libraryId:m.id,name:appName,appName:appName,masterName:m.name,barcode:m.barcode,group:m.group,category:biz==='market'?itemCategory({name:m.name,group:m.group}):'',unit:m.unit,price:rounded,sellingPrice:roundedSelling,offerPrice:roundedOffer,tag:roundedOffer?'OFFER':'',img:pic,t:Date.now(),startsAt:startsAt||0,endsAt:endsAt||0,durationHours:durationHours,offerKind:offerKind,comboItem:!!m.comboItem};
   if(endsAt){if(!S.ends)S.ends={};S.ends[item.id]=endsAt;}
+   if(startsAt){if(!S.starts)S.starts={};S.starts[item.id]=startsAt;}
   S.added=(S.added||[]).concat([item]);
   return saveShop('Added to app',biz);
  }).then(()=>{
@@ -2835,109 +3144,24 @@ function saveOfferItem(){
   err.textContent='Could not save online. Check connection and tap ADD TO APP again.';
  });
 }
+/* ITEM MASTER section (same utility shape as OFFERS): database tabs,
+   FIND ITEM opens the Find window -> full edit; ADD ITEM (Cafe/Gadgets
+   only; Market master is ERP-based) opens add-new. No inline list. */
 function renderItems(force){
  if(!ADMIN)return;
+ renderManageBizTabs();
  renderDeactivated();
- const listEl=document.getElementById('itemsList');if(!listEl)return;
- const ae=document.activeElement;
- if(!force&&ae&&ae.closest&&ae.closest('#itemsList'))return; /* don't wipe typing on sync echo */
- const countEl=document.getElementById('itemsCount');
- const filterEl=document.getElementById('itemsFilter');
- const filter=(filterEl.value||'').trim().toUpperCase();
- document.getElementById('itemsFilterClear').classList.toggle('hidden',!filter);
- MASTER=MASTERS[MANAGE_BIZ]||[];
- if(MANAGE_BIZ==='market'&&!MASTER_LOADED){
-  if(MASTER_ERROR){
-   countEl.textContent='Item master failed to load.';
-   listEl.innerHTML='<button class="w-full bg-sky-700 text-white font-black rounded-full py-3" onclick="loadMaster(true);renderItems(true)">↻ RETRY LOADING ITEMS</button>';
-  }else{
-   countEl.textContent='Loading item master...';
-   listEl.innerHTML='<div class="text-center py-6 text-slate-500 font-bold">Loading items...</div>';
-  }
-  return;
- }
- if(filter!==ITEMS_FILTER_SEEN){ITEMS_FILTER_SEEN=filter;ITEMS_LIMIT=30;}
- /* live items missing from master (cafe/mobile) come back into the list */
- if(MANAGE_BIZ!=='market'){
-  const known={};MASTER.forEach(m=>{known[m.barcode]=1;});
-  OFFERS.filter(o=>bizOf(o)===MANAGE_BIZ&&o.barcode&&!known[o.barcode]).forEach(o=>{
-   const syn={id:o.masterId||masterKey(o.barcode,MANAGE_BIZ),biz:MANAGE_BIZ,barcode:o.barcode,name:o.masterName||o.name,appName:o.appName||o.name,price:o.sellingPrice||o.price||0,group:o.group||'',unit:o.unit||'PCS',isMain:true,comboItem:!!o.comboItem,isCombo:!!o.isCombo,img:o.img||''};
-   MASTER=MASTER.concat([syn]);MASTER_BY_KEY[syn.id]=syn;known[o.barcode]=1;
-  });
- }
- const findBtn=document.getElementById('findItemsBtn');if(findBtn)findBtn.textContent=ITEMS_FIND?'🙈 HIDE':'🔍 FIND';
- if(!filter&&!ITEMS_FIND){
-  countEl.textContent=MASTER.length.toLocaleString()+' items';
-  listEl.innerHTML='';
-  return;
- }
- if(!MASTER.length){
-  countEl.textContent='0 items';
-  listEl.innerHTML='';
-  return;
- }
- const words=filter.split(/\s+/).filter(Boolean);
- const query=words.join(' ');
- const rank=o=>{
-  const name=String(o.name||'').trim().toUpperCase().replace(/\s+/g,' ');
-  const appN=String(o.appName||'').trim().toUpperCase().replace(/\s+/g,' ');
-  if(appN&&appN===query)return [0,0,appN.length];
-  if(appN&&appN.indexOf(query)===0)return [1,0,appN.length];
-  if(name===query)return [0,0,name.length];
-  if(name.indexOf(query)===0)return [1,0,name.length];
-  if(String(o.barcode||'').toUpperCase()===query)return [2,0,name.length];
-  const nameWords=name.split(/[^A-Z0-9]+/).filter(Boolean);
-  const starts=words.filter(w=>nameWords.some(nw=>nw.indexOf(w)===0)).length;
-  const exactWords=words.filter(w=>nameWords.indexOf(w)>=0).length;
-  const pos=name.indexOf(words[0]);
-  if(starts===words.length)return [3,exactWords===words.length?0:1,pos<0?999:pos,name.length];
-  if(pos>=0)return [4,0,pos,name.length];
-  return [5,0,0,name.length]; /* barcode/group-only match */
- };
- const matched=MASTER.filter(o=>{
-  if(LIBRARY[o.id]&&LIBRARY[o.id].deactivated)return false;
-  const hay=(o.name+' '+(o.appName||'')+' '+((LIBRARY[o.id]&&LIBRARY[o.id].appName)||'')+' '+o.barcode+' '+o.group).toUpperCase();
-  return !words.length||words.every(w=>hay.indexOf(w)>=0);
- }).sort((a,b)=>{
-  const ra=rank(a),rb=rank(b);
-  for(let i=0;i<Math.max(ra.length,rb.length);i++){const d=(ra[i]||0)-(rb[i]||0);if(d)return d;}
-  return a.name.localeCompare(b.name);
- });
- const list=matched.slice(0,ITEMS_LIMIT);
- countEl.textContent=matched.length?(MASTER.length.toLocaleString()+' items'+(filter?' • showing '+list.length+' of '+matched.length.toLocaleString()+' matching':'')):'No matching item';
- if(listCollapsed('items',matched.length)){listEl.innerHTML='<div class="items-wide">'+expandBarHtml('items',matched.length)+'</div>';return;}
- listEl.innerHTML=(matched.length>1?'<div class="items-wide">'+expandBarHtml('items',matched.length)+'</div>':'')+list.map(m=>{
-  const inOffer=offerForMaster(m);
-  const livePaused=!!(inOffer&&shopOf(MANAGE_BIZ).pausedItems&&shopOf(MANAGE_BIZ).pausedItems[inOffer.id]);
-  const lib=LIBRARY[m.id]||{};
-  const dispApp=lib.appName||m.appName||m.name;
-  const dispPrice=(inOffer&&inOffer.sellingPrice>0)?inOffer.sellingPrice:((lib.sellingPrice>0)?lib.sellingPrice:m.price);
-  const dispOffer=(inOffer&&inOffer.offerPrice>0)?inOffer.offerPrice:((lib.offerPrice>0&&lib.offerPrice<dispPrice)?lib.offerPrice:0);
-  const img=(inOffer&&inOffer.img)||resolveLibImg(LIBRARY[m.id])||m.img||'';
-  const liveIcon=livePaused?'⏸':(inOffer?'●':'○');
-  const liveBg=livePaused?'#fee2e2':(inOffer?'#dcfce7':'#fff');
-  const liveColor=livePaused?'#b91c1c':(inOffer?'#15803d':'#94a3b8');
-  const liveTitle=livePaused?'Paused — tap to enable':(inOffer?'Live — tap to disable':'Disabled — tap to enable');
-  return '<div class="manage-card bg-sky-50 rounded-2xl overflow-hidden flex flex-col">'
-  +'<div class="relative cursor-pointer" title="Tap photo to add / change" onclick="openPhotoUtility(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">'
-  +(img?'<img src="'+esc(img)+'" alt="" loading="lazy" class="w-full object-contain bg-white" style="height:58px">':'<div class="w-full flex items-center justify-center text-3xl bg-white" style="height:58px">📦</div>')
-  +'<span class="absolute bottom-1 right-1 bg-white rounded-full shadow flex items-center justify-center" style="width:22px;height:22px;font-size:12px">📷</span>'
-  +(inOffer?'<span class="absolute top-1 left-1 '+(livePaused?'bg-amber-500':'bg-green-600')+' text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">'+(livePaused?'⏸ PAUSE':'● ENABLE')+'</span>':'')
-  +'</div>'
-  +'<div class="px-2 pb-2 pt-1 flex flex-col flex-1"><div class="mc-name font-bold">'+esc(dispApp)+(m.isMain?'':' <span class="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">CF</span>')+'</div>'
-  +'<div class="mc-meta font-bold text-slate-400">'+esc([m.barcode,displayGroup(m.group),m.unit].filter(Boolean).join(' • '))+'</div>'
-  +'<div class="mc-meta font-black text-sky-800">'+(dispPrice>0?('AED '+Number(dispPrice).toFixed(2)+(dispOffer>0?' <span class="text-red-600">• Offer '+Number(dispOffer).toFixed(2)+'</span>':'')):'<span class="text-slate-400">Price not set</span>')+'</div>'
-  +'<div class="flex-1"></div>'
-  +'<div class="flex items-center justify-center gap-2">'
-  +'<button type="button" class="round-icon" aria-label="'+liveTitle+'" title="'+liveTitle+'" style="background:'+liveBg+';color:'+liveColor+'" onclick="toggleInApp(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">'+liveIcon+'</button>'
-  +(MANAGE_BIZ==='market'
-    ?'<button type="button" class="round-icon" aria-label="Deactivate" title="Deactivate" onclick="deactivateItem(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">🚫</button>'
-    :'<button type="button" class="round-icon" aria-label="Delete" title="Delete" onclick="deleteBizItem(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">🗑️</button>')
-  +'<button type="button" class="round-icon" aria-label="Edit" title="Edit" style="background:#e0f2fe;color:#155e86" onclick="openOfferItem(\''+esc(m.barcode)+'\',\''+MANAGE_BIZ+'\')">✏️</button>'
-  +'</div></div></div>';
- }).join('');
- ensureLibImages(list.map(m=>m.id));
- listEl.innerHTML+=(matched.length>list.length?'<div class="items-wide flex gap-2 pt-1"><button class="flex-1 bg-sky-700 text-white font-black rounded-full py-3" onclick="showMoreItems()">⬇ SHOW MORE ('+Math.min(100,matched.length-list.length)+' more)</button><button class="flex-1 bg-green-600 text-white font-black rounded-full py-3" onclick="showAllItems()">SHOW ALL '+matched.length.toLocaleString()+'</button></div>':'');
+ const el=document.getElementById('itemsBizActions');if(!el)return;
+ const b=bizDef(MANAGE_BIZ);
+ let countText;
+ if(MANAGE_BIZ==='market'&&!MASTER_LOADED)countText=MASTER_ERROR?'ITEM MASTER FAILED TO LOAD':'LOADING ITEM MASTER...';
+ else countText=(MASTERS[MANAGE_BIZ]||[]).length.toLocaleString()+' ITEMS';
+ el.innerHTML='<div class="text-xs font-black text-slate-500 mt-2">'+countText+'</div>'
+ +'<div class="offer-act-row"><button type="button" class="std-btn btn-green offer-act" onclick="openFindMasterItems(\''+b.id+'\')">🔍 FIND ITEM</button>'
+ +(b.id==='market'
+   ?''
+   :'<button type="button" class="std-btn btn-neutral offer-act" onclick="openNewBizItem()">➕ ADD ITEM</button>')
+ +'</div>';
 }
 function saveAppName(barcode,biz){
  biz=biz||MANAGE_BIZ;
@@ -2972,10 +3196,10 @@ function startShopSync(){
    const d=(doc.exists&&doc.data())||{};
    if(d.version===2){
     SHOPS[bd.id]={version:2,paused:!!d.paused,cleared:!!d.cleared,clearedAt:d.clearedAt||0,
-     prices:d.prices||{},hidden:d.hidden||{},pausedItems:d.pausedItems||{},tags:d.tags||{},added:Array.isArray(d.added)?d.added:[],offerEndsAt:d.offerEndsAt||0,ends:d.ends||{}};
+     prices:d.prices||{},hidden:d.hidden||{},pausedItems:d.pausedItems||{},tags:d.tags||{},added:Array.isArray(d.added)?d.added:[],offerEndsAt:d.offerEndsAt||0,ends:d.ends||{},starts:d.starts||{}};
     if(bd.id==='market'){SHOP=SHOPS.market;SHOP.bizLive=d.bizLive||{market:true,cafe:true,mobile:true};}
    }else if(bd.id==='market'){
-    if(!(SHOP.added&&SHOP.added.length)){SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{},bizLive:{market:true,cafe:true,mobile:true}};SHOPS.market=SHOP;}
+    if(!(SHOP.added&&SHOP.added.length)){SHOP={version:2,paused:false,cleared:false,clearedAt:0,prices:{},hidden:{},pausedItems:{},tags:{},added:[],offerEndsAt:0,ends:{},starts:{},bizLive:{market:true,cafe:true,mobile:true}};SHOPS.market=SHOP;}
     if(ADMIN&&doc.exists)saveShop();
    }else{
     SHOPS[bd.id]=emptyShop();
