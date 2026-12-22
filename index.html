@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z25';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z26';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -219,6 +219,23 @@ body.admin #shopBanner,body.admin #catTabs,body.admin #groupTabs{display:none!im
 body.admin #headerLogo{display:none}
 body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .admin-card img,.manage-card img{background:linear-gradient(180deg,#fff,#eef3f8)}
+
+.sec-head{text-transform:uppercase;letter-spacing:.02em}
+body.admin .biz-tab,body.admin .manage-biz-tab{text-transform:uppercase}
+.biz-live-card{position:relative;border:1px solid #dbeafe;background:linear-gradient(180deg,#fff,#f4faff);border-radius:18px;padding:10px 8px 9px;text-align:center;box-shadow:0 3px 10px rgba(15,122,185,.10);color:#155e86}
+.biz-live-card.on{border-color:#86efac;background:linear-gradient(180deg,#f0fdf4,#dcfce7)}
+.biz-live-card .bl-name{font-weight:900;font-size:12px;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.biz-live-card .bl-count{font-size:11px;font-weight:800;color:#64748b;margin:2px 0 7px}
+.biz-switch{display:block;margin:0 auto;width:52px;height:30px;border-radius:999px;background:#cbd5e1;position:relative;box-shadow:inset 0 2px 5px rgba(15,23,42,.25)}
+.biz-live-card.on .biz-switch{background:#16a34a}
+.biz-switch i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(15,23,42,.35);transition:transform .22s ease}
+.biz-live-card.on .biz-switch i{transform:translateX(22px)}
+.biz-live-card .bl-state{font-weight:900;font-size:11px;margin-top:5px;color:#94a3b8}
+.biz-live-card.on .bl-state{color:#15803d}
+.offer-biz-box{border:1px solid #dbeafe;background:#f8fcff;border-radius:16px;padding:10px;margin-top:10px}
+.offer-biz-head{font-weight:900;color:#155e86;text-transform:uppercase;letter-spacing:.02em}
+.offer-act-row{display:flex;gap:6px;margin-top:8px}
+.offer-act{flex:1;min-width:0;border-radius:999px;padding:9px 2px;font-weight:900;font-size:10px;line-height:1.15;color:#fff;white-space:normal}
 </style></head>
 <body class="text-slate-800">
 <header id="appHeader" class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
@@ -263,7 +280,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:#111"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z25"></script>
+  <script async src="default-banner.js?v=20261223z26"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -278,7 +295,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
    <div id="pausedText" class="text-slate-500 font-bold mt-2">Sorry, we are fixing a technical issue.<br>Please check again soon.</div>
    <a href="tel:0562393777" class="inline-block mt-4 bg-yellow-400 text-slate-900 font-black rounded-full px-5 py-3">📞 Call 056 239 3777</a>
   </div>
-  <div id="adminLiveBar" class="hidden items-center gap-2 mb-2"><div id="adminLiveTitle" class="font-black text-sky-800 flex-1 min-w-0">Live Items</div><button type="button" id="liveExpandBtn" class="expand-btn hidden" onclick="toggleExpand('live')">👁 VIEW</button><button type="button" id="adminFilterBtn" class="fs-btn" onclick="openAdminFilter()">🔍 Filter</button></div>
+  <div id="adminLiveBar" class="hidden items-center gap-2 mb-2"><div id="adminLiveTitle" class="font-black text-sky-800 flex-1 min-w-0 sec-head">LIVE ITEMS</div><button type="button" id="liveExpandBtn" class="expand-btn hidden" onclick="toggleExpand('live')">👁 VIEW</button><button type="button" id="adminFilterBtn" class="fs-btn" onclick="openAdminFilter()">🔍 Filter</button></div>
   <div id="adminFsModal" class="hidden fixed inset-0 z-[90] bg-black/50 items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeAdminFs()"><div class="fs-sheet"><div class="flex items-center gap-2 px-4 pt-4 pb-2" style="flex:0 0 auto"><div id="adminFsTitle" class="font-black text-xl text-slate-900 flex-1">Filters</div><button type="button" class="w-9 h-9 rounded-full bg-slate-100 font-black" onclick="closeAdminFs()">✕</button></div><div id="adminFsBody"></div><div id="adminFsFoot"></div></div></div>
   <div id="offerGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
  </section>
@@ -350,7 +367,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
    <div id="bizLiveBtns" class="grid grid-cols-3 gap-2 mt-3"></div>
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
-   <div class="flex items-center justify-between gap-2"><div class="font-black text-sky-800">🔔 Notifications</div><button type="button" id="secNotifyBtn" class="expand-btn" onclick="toggleSection('notify')">👁 VIEW</button></div>
+   <div class="flex items-center justify-between gap-2"><div class="font-black text-sky-800">🔔 NOTIFICATIONS</div><button type="button" id="secNotifyBtn" class="expand-btn" onclick="toggleSection('notify')">👁 VIEW</button></div>
    <div id="notifyState" class="text-xs font-bold text-slate-500 mt-0.5">Checking notification status...</div>
    <div id="secNotifyBody" class="hidden">
    <div class="flex items-center gap-2 mt-2"><span class="font-black text-sky-800 text-sm shrink-0">🎵 Sound</span><select id="notifySoundSel" class="flex-1 min-w-0 border-2 border-sky-100 rounded-full px-3 py-2.5 font-black outline-none" onchange="setNotifySound(this.value)"><option value="loud">🔊 Loud beep</option><option value="double">🔔 Double beep</option><option value="alarm">🚨 Alarm tone</option><option value="silent">🔇 Silent (vibrate only)</option></select><button type="button" class="bg-sky-100 text-sky-800 font-black rounded-full px-4 py-2.5 shrink-0" onclick="testNotifySound()">▶ TEST</button></div>
@@ -360,7 +377,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div class="flex items-center justify-between gap-2">
-    <div class="font-black text-sky-800 text-lg">🖼️ BANNERS <span id="bannerSecCount" class="text-slate-500 text-sm"></span></div>
+    <div class="font-black text-sky-800 text-lg sec-head">🖼️ BANNERS <span id="bannerSecCount" class="text-slate-500 text-sm"></span></div>
     <button type="button" id="secBannersBtn" class="expand-btn" onclick="toggleSection('banners')">👁 VIEW</button>
    </div>
    <div id="secBannersBody" class="hidden">
@@ -369,7 +386,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
    </div>
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
-   <div class="flex items-center justify-between gap-2 mb-2"><div class="font-black text-sky-800 text-lg">📦 Item Master <span id="itemsSecCount" class="text-slate-500 text-sm"></span></div><button type="button" id="secItemsBtn" class="expand-btn" onclick="toggleSection('items')">👁 VIEW</button></div>
+   <div class="flex items-center justify-between gap-2 mb-2"><div class="font-black text-sky-800 text-lg">📦 ITEM MASTER <span id="itemsSecCount" class="text-slate-500 text-sm"></span></div><button type="button" id="secItemsBtn" class="expand-btn" onclick="toggleSection('items')">👁 VIEW</button></div>
    <div id="secItemsBody" class="hidden">
    <div id="manageBizTabs" class="flex gap-2 mb-2"></div>
    <div class="flex items-center gap-2">
@@ -386,13 +403,17 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
    <div id="deactivatedList" class="hidden space-y-2 mt-2"></div>
    </div>
   </div>
-  <div class="bg-white rounded-2xl shadow p-4 mt-4">
-   <button id="clearAllBtn" class="w-full bg-red-600 text-white font-black rounded-full py-3.5" onclick="clearAllOffers()">🧹 CLEAR ALL OFFERS</button>
-   <button id="addComboBtn" class="hidden w-full bg-amber-500 text-white font-black rounded-full py-3.5 mt-2" onclick="openComboOffer()">➕ ADD COMBO OFFER</button>
+  <div class="bg-white rounded-2xl shadow p-4 mb-3">
+   <div class="flex items-center justify-between gap-2"><div class="font-black text-sky-800 text-lg sec-head">🔥 OFFERS <span id="offersSecCount" class="text-slate-500 text-sm"></span></div><button type="button" id="secOffersBtn" class="expand-btn" onclick="toggleSection('offers')">👁 VIEW</button></div>
+   <div id="secOffersBody" class="hidden">
+    <button id="clearAllBtn" class="w-full bg-red-600 text-white font-black rounded-full py-3.5 mt-3" onclick="clearAllOffers()">🧹 CLEAR ALL OFFERS</button>
+    <button id="addComboBtn" class="w-full bg-amber-500 text-white font-black rounded-full py-3.5 mt-2" onclick="openComboOffer()">➕ ADD COMBO OFFER</button>
+    <div id="offersBizActions"></div>
+   </div>
   </div>
  </section>
  <section id="tab-orders" class="hidden">
-  <div class="font-black text-sky-800 mb-2">Customer Orders <span id="ordersCount" class="text-slate-500 text-sm"></span></div>
+  <div class="font-black text-sky-800 mb-2">CUSTOMER ORDERS <span id="ordersCount" class="text-slate-500 text-sm"></span></div>
   <div id="mergeBar" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mb-3">
    <div id="mergeSelInfo" class="text-xs font-bold text-slate-600">No orders selected</div>
    <button id="mergeOrdersBtn" class="hidden w-full mt-2 font-black rounded-full py-3 bg-amber-500 text-white" onclick="mergeSelectedOrders()">🔗 MERGE SELECTED ORDERS</button>
@@ -400,11 +421,11 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
   <div id="ordersList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">Loading orders...</div></div>
  </section>
  <section id="tab-delivered" class="hidden">
-  <div class="font-black text-sky-800 mb-2">⚠️ Complaints <span id="deliveredCount" class="text-slate-500 text-sm"></span></div>
+  <div class="font-black text-sky-800 mb-2">⚠️ COMPLAINTS <span id="deliveredCount" class="text-slate-500 text-sm"></span></div>
   <div id="deliveredList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No complaints</div></div>
  </section>
  <section id="tab-history" class="hidden">
-  <div class="font-black text-sky-800 mb-2">🕘 Order History <span id="historyCount" class="text-slate-500 text-sm"></span></div>
+  <div class="font-black text-sky-800 mb-2">🕘 ORDER HISTORY <span id="historyCount" class="text-slate-500 text-sm"></span></div>
   <div id="historyList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No delivered orders yet</div></div>
  </section>
 </main>
@@ -1255,7 +1276,7 @@ function renderOffers(){
  const catList=(CURRENT_BIZ!=='market'||OFFER_CAT==='all')?(OFFER_GROUP?bizOffers.filter(o=>String(o.group||'').trim()===OFFER_GROUP):bizOffers):bizOffers.filter(o=>itemCategory(o)===OFFER_CAT);
  let list=words.length?catList.filter(o=>{const hay=(o.name+' '+(o.masterName||'')+' '+(o.barcode||'')).toUpperCase();return words.every(w=>hay.indexOf(w)>=0);}):catList;
  if(ADMIN){list=list.filter(adminMatchesFilters);adminSortList(list);}
- const _lb=document.getElementById('adminLiveBar');if(_lb){_lb.classList.toggle('hidden',!ADMIN);_lb.classList.toggle('flex',!!ADMIN);const _lt=document.getElementById('adminLiveTitle');if(_lt)_lt.textContent='Live Items ('+list.length+')';const _fc=adminFilterCount()+(ADMIN_SORT!=='default'?1:0),_fb=document.getElementById('adminFilterBtn');if(_fb){_fb.textContent='🔍 Filter'+(_fc?' ('+_fc+')':'');_fb.classList.toggle('active',_fc>0);}const _eb=document.getElementById('liveExpandBtn');if(_eb){_eb.classList.toggle('hidden',!(ADMIN&&list.length>1));_eb.textContent=EXPANDED.live?'🙈 HIDE':'👁 VIEW ('+list.length+')';}}
+ const _lb=document.getElementById('adminLiveBar');if(_lb){_lb.classList.toggle('hidden',!ADMIN);_lb.classList.toggle('flex',!!ADMIN);const _lt=document.getElementById('adminLiveTitle');if(_lt)_lt.textContent='LIVE ITEMS ('+list.length+')';const _fc=adminFilterCount()+(ADMIN_SORT!=='default'?1:0),_fb=document.getElementById('adminFilterBtn');if(_fb){_fb.textContent='🔍 Filter'+(_fc?' ('+_fc+')':'');_fb.classList.toggle('active',_fc>0);}const _eb=document.getElementById('liveExpandBtn');if(_eb){_eb.classList.toggle('hidden',!(ADMIN&&list.length>1));_eb.textContent=EXPANDED.live?'🙈 HIDE':'👁 VIEW ('+list.length+')';}}
  if(!list.length&&words.length){
   document.getElementById('offerGrid').innerHTML='<div class="col-span-2 sm:col-span-3 text-center py-10 text-slate-500 font-bold">🔍 No item found for &quot;'+esc(OFFER_SEARCH)+'&quot;<br><span class="text-sm">Try another name, or call <a class="text-sky-700" href="tel:0562393777">056 239 3777</a></span></div>';
   return;
@@ -1423,6 +1444,7 @@ function adminFilterCount(){return Object.keys(ADMIN_FILTER).filter(k=>k!=='pric
 function adminDiscount(o){return o.offerPrice>0&&o.sellingPrice>o.price&&o.sellingPrice>0?(o.sellingPrice-o.price)/o.sellingPrice*100:0;}
 function adminMatchesFilters(o){
  const f=ADMIN_FILTER,k=dealKind(o);
+ if(f.offer==='any'&&!(o.offerPrice>0))return false;
  if(['happy','today','weekend'].includes(f.offer)&&k!==f.offer)return false;
  if(f.offer==='today1'&&!(k==='today'&&Number(o.durationHours)===24))return false;
  if(f.offer==='today2'&&!(k==='today'&&Number(o.durationHours)===48))return false;
@@ -2113,6 +2135,12 @@ function saveBannerAdmin(){
   bannerFileError('Could not save online. Check connection and try again.');
  });
 }
+
+function bizOfferItems(b){return OFFERS.filter(o=>bizOf(o)===b&&o.offerPrice>0);}
+function viewBizOffers(b){CURRENT_BIZ=b;Object.keys(ADMIN_FILTER).forEach(k=>ADMIN_FILTER[k]='');ADMIN_FILTER.offer='any';EXPANDED.live=true;setTab('offers');renderOffers();}
+function addBizOffer(b){MANAGE_BIZ=b;EXPANDED['sec-items']=true;const body=document.getElementById('secItemsBody'),btn=document.getElementById('secItemsBtn');if(body)body.classList.remove('hidden');if(btn)btn.textContent='🙈 HIDE';ITEMS_FIND=true;renderManageBizTabs();renderItems(true);toast('Select an item, tap EDIT and set the offer price');const el=document.getElementById('secItemsBody');if(el&&el.parentElement)el.parentElement.scrollIntoView({behavior:'smooth',block:'start'});}
+function pauseAllBizOffers(b){const items=bizOfferItems(b);if(!items.length){toast('No running offers in '+bizDef(b).label);return;}const S=shopOf(b);if(!S.pausedItems)S.pausedItems={};const resume=items.every(o=>S.pausedItems[o.id]);items.forEach(o=>{if(resume)delete S.pausedItems[o.id];else S.pausedItems[o.id]=true;});saveShop((resume?'▶️ RESUMED ':'⏸️ PAUSED ')+items.length+' '+bizDef(b).label.toUpperCase()+' OFFER(S)',b);renderManage();renderOffers();}
+function renderOffersSection(){const el=document.getElementById('offersBizActions');if(!el)return;const total=BIZS.reduce((n,b)=>n+bizOfferItems(b.id).length,0);const c=document.getElementById('offersSecCount');if(c)c.textContent='• '+total;el.innerHTML=BIZS.map(b=>{const items=bizOfferItems(b.id);const S=shopOf(b.id);const allPaused=items.length&&items.every(o=>S.pausedItems&&S.pausedItems[o.id]);return '<div class="offer-biz-box"><div class="flex items-center justify-between gap-2"><div class="offer-biz-head">'+b.icon+' '+b.label+'</div><div class="text-xs font-black text-slate-500">'+items.length+' OFFER(S)</div></div><div class="offer-act-row"><button type="button" class="offer-act" style="background:#0F7AB9" onclick="viewBizOffers(\''+b.id+'\')">👁 VIEW OFFER</button><button type="button" class="offer-act" style="background:#16a34a" onclick="addBizOffer(\''+b.id+'\')">➕ ADD OFFER</button><button type="button" class="offer-act" style="background:'+(allPaused?'#16a34a':'#f59e0b')+'" onclick="pauseAllBizOffers(\''+b.id+'\')">'+(allPaused?'▶ RESUME ALL OFFER':'⏸ PAUSE ALL OFFER')+'</button></div></div>';}).join('');}
 function renderManage(){
  if(!ADMIN)return;
  const st=document.getElementById('promoState');
@@ -2128,14 +2156,14 @@ function renderManage(){
  if(lab){lab.textContent=SHOP.paused?'OFF':'ON';lab.className='font-black text-sm mt-1 '+(SHOP.paused?'text-red-600':'text-green-600');}
  const bb=document.getElementById('bizLiveBtns');
  if(bb)bb.innerHTML=BIZS.map(b=>{const on=bizLiveOn(b.id);const cnt=OFFERS.filter(o=>bizOf(o)===b.id).length;
-  return '<button type="button" class="font-black text-xs rounded-2xl px-2 py-2.5 '+(on?'bg-green-600 text-white':'bg-slate-200 text-slate-500')+'" onclick="toggleBizLive(\''+b.id+'\')">'+b.icon+' '+b.label.toUpperCase()+'<br>'+(on?'🟢 LIVE ON':'🔴 LIVE OFF')+'<br><span style="opacity:.85">'+cnt+' items</span></button>';}).join('');
+  return '<button type="button" role="switch" aria-checked="'+on+'" aria-label="'+b.label+' live on or off" class="biz-live-card'+(on?' on':'')+'" onclick="toggleBizLive(\''+b.id+'\')"><div class="bl-name">'+b.icon+' '+b.label+'</div><div class="bl-count">'+cnt+' ITEMS</div><span class="biz-switch"><i></i></span><div class="bl-state">'+(on?'LIVE ON':'LIVE OFF')+'</div></button>';}).join('');
+ renderOffersSection();
  renderManageBizTabs();
 }
 function renderManageBizTabs(){
  const el=document.getElementById('manageBizTabs');if(!el)return;
- el.innerHTML=BIZS.map(b=>'<button type="button" class="manage-biz-tab'+(MANAGE_BIZ===b.id?' active':'')+'" onclick="setManageBiz(\''+b.id+'\')">'+b.icon+' '+b.label+' Items'+(!bizLiveOn(b.id)?' OFF':'')+'</button>').join('');
+ el.innerHTML=BIZS.map(b=>'<button type="button" class="manage-biz-tab'+(MANAGE_BIZ===b.id?' active':'')+'" onclick="setManageBiz(\''+b.id+'\')">'+b.icon+' '+b.label.toUpperCase()+' ITEMS'+(!bizLiveOn(b.id)?' OFF':'')+'</button>').join('');
  const add=document.getElementById('addNewBizItemBtn');if(add)add.classList.toggle('hidden',MANAGE_BIZ==='market');
- const combo=document.getElementById('addComboBtn');if(combo)combo.classList.toggle('hidden',MANAGE_BIZ!=='cafe');
  const find=document.getElementById('findItemsBtn');if(find)find.textContent=ITEMS_FIND?'🙈 HIDE':'🔍 FIND';
 }
 function setManageBiz(b){
