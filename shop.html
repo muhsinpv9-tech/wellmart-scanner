@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z30';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z31';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -249,6 +249,16 @@ body.admin .fs-btn.active{background:#dcfce7;border-color:#86efac;color:#15803d}
 body.admin .fs-show{background:#dcfce7;color:#15803d;border-color:#86efac}
 body.admin .fs-chip.sel{border-color:#86efac;color:#15803d;background:#f0fdf4;box-shadow:inset 0 0 0 1px #86efac}
 body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#22c55e}
+
+/* ===== CRM (Delivery Complaints / Item Request / Feedback and Suggestion) ===== */
+.crm-subtabs{display:flex;gap:6px;margin-bottom:10px}
+.crm-subtab{flex:1;min-width:0;min-height:48px;border-radius:16px;border:1px solid #bae6fd;background:#e0f2fe;color:#155e86;font-weight:900;font-size:11px;line-height:1.25;padding:6px 4px}
+.crm-subtab.active{background:#dcfce7;color:#15803d;border-color:#86efac}
+.crm-count{display:inline-block;background:#dc2626;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;line-height:18px;vertical-align:1px}
+.crm-count.hidden{display:none}
+.crm-cart-btn{min-height:50px;border-radius:999px;border:2px solid #bae6fd;color:#155e86;font-weight:900;font-size:13px;line-height:1.2;padding:8px 6px;box-shadow:0 2px 8px rgba(15,122,185,.12)}
+.crm-kind-btn{flex:1;min-height:48px;border-radius:999px;border:2px solid #bae6fd;background:#e0f2fe;color:#155e86;font-weight:900;font-size:13px;padding:8px 4px}
+.crm-kind-btn.active{background:#dcfce7;color:#15803d;border-color:#86efac}
 </style></head>
 <body class="text-slate-800">
 <header id="appHeader" class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
@@ -271,7 +281,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
    <button id="cartTab" class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="manageTab" class="tab-btn hidden" data-tab="manage" onclick="setTab('manage')">🛠️ MANAGE</button>
   <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS <span id="ordersBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
-  <button id="deliveredTab" class="tab-btn hidden" data-tab="delivered" onclick="setTab('delivered')" style="font-size:9px">⚠️ COMPLAINTS <span id="deliveredBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
+  <button id="deliveredTab" class="tab-btn hidden" data-tab="delivered" onclick="setTab('delivered')">💬 CRM <span id="deliveredBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="historyTab" class="tab-btn" data-tab="history" onclick="setTab('history')">🕘 HISTORY</button>
  </nav>
 </header>
@@ -293,7 +303,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:#111"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z30"></script>
+  <script async src="default-banner.js?v=20261223z31"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -341,6 +351,10 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-cart" class="hidden">
   <div id="trackCard" class="hidden bg-white rounded-2xl shadow p-4 mb-3"></div>
+  <div class="grid grid-cols-2 gap-2 mb-3">
+   <button type="button" class="crm-cart-btn bg-white" onclick="openCrmForm('request')">📦 ITEM REQUEST</button>
+   <button type="button" class="crm-cart-btn bg-white" onclick="openCrmForm('feedback')">💬 SUGGESTION / FEEDBACK</button>
+  </div>
   <div id="cartList" class="space-y-2"></div>
   <div id="cartEmpty" class="text-center py-10 text-slate-500 font-bold">🧺 Your cart is empty<br><span class="text-sm">Add items from SHOP</span></div>
   <div id="cartForm" class="hidden">
@@ -436,8 +450,21 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
   <div id="ordersList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">Loading orders...</div></div>
  </section>
  <section id="tab-delivered" class="hidden">
-  <div class="font-black text-sky-800 mb-2">⚠️ COMPLAINTS <span id="deliveredCount" class="text-slate-500 text-sm"></span></div>
-  <div id="deliveredList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No complaints</div></div>
+  <div class="font-black text-sky-800 mb-2">💬 CRM <span id="deliveredCount" class="text-slate-500 text-sm"></span></div>
+  <div class="crm-subtabs" role="tablist" aria-label="CRM">
+   <button type="button" id="crmTabComplaints" class="crm-subtab active" onclick="setCrmTab('complaints')">⚠️ DELIVERY COMPLAINTS <span id="crmCountComplaints" class="crm-count hidden">0</span></button>
+   <button type="button" id="crmTabRequests" class="crm-subtab" onclick="setCrmTab('requests')">📦 ITEM REQUEST <span id="crmCountRequests" class="crm-count hidden">0</span></button>
+   <button type="button" id="crmTabFeedback" class="crm-subtab" onclick="setCrmTab('feedback')">💬 FEEDBACK AND SUGGESTION <span id="crmCountFeedback" class="crm-count hidden">0</span></button>
+  </div>
+  <div id="crmPaneComplaints">
+   <div id="deliveredList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No complaints</div></div>
+  </div>
+  <div id="crmPaneRequests" class="hidden">
+   <div id="crmRequestList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">Loading item requests...</div></div>
+  </div>
+  <div id="crmPaneFeedback" class="hidden">
+   <div id="crmFeedbackList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">Loading feedback...</div></div>
+  </div>
  </section>
  <section id="tab-history" class="hidden">
   <div class="font-black text-sky-800 mb-2">🕘 ORDER HISTORY <span id="historyCount" class="text-slate-500 text-sm"></span></div>
@@ -741,6 +768,34 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
   <div class="h-2.5 bg-sky-100 rounded-full overflow-hidden mt-5" aria-hidden="true"><div class="fix-progress h-full w-2/5 rounded-full" style="background:linear-gradient(90deg,#0F7AB9,#FFD400)"></div></div>
   <a href="tel:0562393777" class="inline-block mt-5 bg-yellow-400 text-slate-900 font-black rounded-full px-5 py-3">📞 Call 056 239 3777</a>
   <div><button type="button" class="mt-4 text-slate-400 font-bold text-xs underline" onclick="showStaffLogin()">Staff login</button></div>
+ </div>
+</div>
+<div id="crmModal" class="hidden fixed inset-0 z-[70] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closeCrmForm()">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim max-h-[92vh] overflow-y-auto">
+  <div class="flex items-center gap-2">
+   <div id="crmModalTitle" class="font-black text-xl text-sky-800 flex-1 min-w-0">📦 ITEM REQUEST</div>
+   <button type="button" aria-label="Close" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-black shrink-0" onclick="closeCrmForm()">✕</button>
+  </div>
+  <div id="crmWho" class="text-sm font-bold text-slate-500 mt-1"></div>
+  <div id="crmRequestFields" class="space-y-2 mt-4">
+   <div class="font-black text-sky-800 text-sm">Item name *</div>
+   <input id="crmItemName" maxlength="120" placeholder="Which item do you need?" autocomplete="off" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none font-bold">
+   <div class="font-black text-sky-800 text-sm">Quantity <span class="text-slate-400">(optional)</span></div>
+   <input id="crmQty" maxlength="40" placeholder="e.g. 2 pcs / 1 kg" autocomplete="off" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none font-bold">
+   <div class="font-black text-sky-800 text-sm">Note <span class="text-slate-400">(optional)</span></div>
+   <textarea id="crmNote" rows="2" maxlength="300" placeholder="Any note for the shop?" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none"></textarea>
+  </div>
+  <div id="crmFeedbackFields" class="hidden space-y-2 mt-4">
+   <div class="flex gap-2">
+    <button type="button" id="crmKindFeedback" class="crm-kind-btn active" onclick="setCrmKind('FEEDBACK')">💬 FEEDBACK</button>
+    <button type="button" id="crmKindSuggestion" class="crm-kind-btn" onclick="setCrmKind('SUGGESTION')">💡 SUGGESTION</button>
+   </div>
+   <div class="font-black text-sky-800 text-sm">Your message *</div>
+   <textarea id="crmMessage" rows="4" maxlength="1000" placeholder="Write your feedback or suggestion..." class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none"></textarea>
+  </div>
+  <div id="crmErr" class="text-red-600 text-sm font-bold mt-2"></div>
+  <button type="button" id="crmSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveCrmForm()">✅ SEND</button>
+  <button type="button" class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeCrmForm()">Cancel</button>
  </div>
 </div>
 <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 bg-slate-900 text-white font-bold px-4 py-2.5 rounded-full shadow-lg hidden z-50 text-sm"></div>
@@ -1069,6 +1124,7 @@ function updateAppLiveUI(){
   document.getElementById('floatOrder').classList.add('hidden');
   const mm=document.getElementById('mergeModal');if(mm)mm.classList.add('hidden');
   const pm=document.getElementById('profileModal');if(pm)pm.classList.add('hidden');
+  const cm=document.getElementById('crmModal');if(cm)cm.classList.add('hidden');
  }else{
   STAFF_LOGIN=false;
   updateCustomerUI();
@@ -1286,7 +1342,7 @@ function remarksHtml(o){
 var EXPANDED={};
 function expandBarHtml(key,count){if(count<=1)return '';return '<div class="flex justify-center py-1"><button type="button" class="expand-btn" onclick="toggleExpand(\''+key+'\')">'+(EXPANDED[key]?'🙈 HIDE':'👁 VIEW ('+count+')')+'</button></div>';}
 function listCollapsed(key,count){return count>1&&!EXPANDED[key];}
-function toggleExpand(key){EXPANDED[key]=!EXPANDED[key];const f={live:renderOffers,orders:renderOrders,complaints:renderDelivered,history:renderHistory,banners:renderBannerAdmin,items:function(){renderItems(true);}}[key];if(f)f();}
+function toggleExpand(key){EXPANDED[key]=!EXPANDED[key];const f={live:renderOffers,orders:renderOrders,complaints:renderDelivered,crmreq:function(){renderCrmRequests();},crmfb:function(){renderCrmFeedback();},history:renderHistory,banners:renderBannerAdmin,items:function(){renderItems(true);}}[key];if(f)f();}
 const MANAGE_SECTIONS=['settings','banners','items','offers'];
 function setManageSection(key,open){EXPANDED['sec-'+key]=!!open;const cap=key.charAt(0).toUpperCase()+key.slice(1);const body=document.getElementById('sec'+cap+'Body'),btn=document.getElementById('sec'+cap+'Btn');if(body)body.classList.toggle('hidden',!open);if(btn)btn.textContent=open?'🙈 HIDE':'👁 VIEW';}
 /* Accordion: only one MANAGE section open at a time. */
@@ -1340,7 +1396,7 @@ function setTab(t){
  sec.classList.add(t==='item'?'page-slide':'page-anim');
  if(t==='deals')renderDeals(); if(t==='cart')renderCart(); if(t==='orders'){loadOrders();NEW_ORDER_COUNT=0;updateOrdersBadge();} if(t==='manage'){loadMaster();renderManage();renderItems();}
  if(t==='history'){if(ADMIN)loadOrders();renderHistory();}
- if(t==='delivered'){loadOrders();renderDelivered();}
+ if(t==='delivered'){loadOrders();loadCrm();setCrmTab(CRM_TAB||'complaints');}
  if(t==='viewoffers')renderViewOffers();
  updateFloatOrder();
  window.scrollTo(0,0);
@@ -3276,7 +3332,7 @@ function endOrderOnline(){ORDER_BUSY=false;const el=document.getElementById('onl
 function refreshShopSide(){
  if(!ADMIN)return;
  if(ORDER_BUSY){toast('⏳ Updating online… please wait');return;}
- renderOrders();renderHistory();renderDelivered();renderManage();renderBannerAdmin();toast('↻ Refreshed');
+ renderOrders();renderHistory();renderDelivered();renderCrmRequests();renderCrmFeedback();updateCrmCounts();renderManage();renderBannerAdmin();toast('↻ Refreshed');
 }
 function cancelOrderAdmin(id){
  const o=ORDERS[id];if(!o||!DB||ORDER_BUSY)return;
@@ -3484,7 +3540,7 @@ function reopenDeliveredOrder(id){
  DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
   o.feedback=feedback;o.reopenedBy='customer';o.reopenedAt=feedback.time;o.reopenedBy='shop';o.reopenedAt=now;
   endOrderOnline();renderHistory();renderDelivered();
-  toast('Order reopened — see COMPLAINTS');
+  toast('Order reopened — see CRM');
   setTab('delivered');
  }).catch(e=>{console.error(e);endOrderOnline();toast('Could not reopen order');});
 }
@@ -3510,7 +3566,7 @@ function renderHistory(){
    +'<div class="text-xs font-bold text-slate-500">'+status+' • '+when+' • '+money(o.total)+'</div></div>'
    +'<button class="bg-sky-700 text-white font-black text-xs rounded-full px-3 py-2 shrink-0" onclick="toggleHistoryView(\''+o.id+'\')">'+(open?'HIDE':'VIEW')+'</button>'
    +(!merged&&!cancelled?(o.feedback&&o.feedback.status!=='resolved'
-     ?'<button class="bg-purple-600 text-white font-black text-xs rounded-full px-3 py-2 shrink-0" onclick="setTab(\'delivered\')">COMPLAINTS</button>'
+     ?'<button class="bg-purple-600 text-white font-black text-xs rounded-full px-3 py-2 shrink-0" onclick="setTab(\'delivered\')">CRM</button>'
      :'<button class="font-black text-xs rounded-full px-3 py-2 shrink-0 text-white '+(REOPEN_CONFIRM===o.id?'bg-red-600':'bg-purple-600')+'" onclick="reopenDeliveredOrder(\''+o.id+'\')">'+(REOPEN_CONFIRM===o.id?'TAP AGAIN':'REOPEN')+'</button>'):'')
    +'</div>'
    +(open?'<div class="mt-2 border-t border-slate-100 pt-2">'
@@ -3541,7 +3597,7 @@ const cs=ADMIN?null:custStatus(o);
   +(ADMIN&&o.feedback&&o.feedback.status!=='resolved'?'<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3"><div class="font-black text-amber-700">💬 '+(reopenedByOf(o)==='shop'?'Shop reopened':'Customer feedback')+': '+esc(o.feedback.type||'Issue')+'</div>'+(o.feedback.text?'<div class="text-sm font-bold text-slate-700 mt-1">'+esc(o.feedback.text)+'</div>':'')+feedbackItemsHtml(o.feedback)+'</div>':'')
   +reopenLabelHtml(o)
   +(ADMIN&&!merged?(o.feedback&&o.feedback.status!=='resolved'
-    ?'<button class="w-full mt-3 font-black rounded-full py-3 bg-purple-600 text-white" onclick="setTab(\'delivered\')">↩️ OPEN IN COMPLAINTS</button>'
+    ?'<button class="w-full mt-3 font-black rounded-full py-3 bg-purple-600 text-white" onclick="setTab(\'delivered\')">↩️ OPEN IN CRM</button>'
     :'<button class="w-full mt-3 font-black rounded-full py-3 '+(REOPEN_CONFIRM===o.id?'bg-red-600':'bg-purple-600')+' text-white" onclick="reopenDeliveredOrder(\''+o.id+'\')">'+(REOPEN_CONFIRM===o.id?'⚠️ TAP AGAIN TO REOPEN':'↩️ REOPEN ORDER')+'</button>'):'')
   +'</div>';
  }).join('');
@@ -3636,10 +3692,7 @@ function renderDelivered(){
  const el=document.getElementById('deliveredList');
  const list=Object.values(ORDERS||{}).filter(isDeliveredIssue)
   .sort((a,b)=>((b.feedback&&b.feedback.time)||b.notDeliveredAt||b.time)-((a.feedback&&a.feedback.time)||a.notDeliveredAt||a.time));
- const badge=document.getElementById('deliveredBadge');
- if(badge){badge.textContent=list.length;badge.classList.toggle('hidden',!list.length);}
- const cnt=document.getElementById('deliveredCount');
- if(cnt)cnt.textContent=list.length?'• '+list.length+' issue order(s)':'';
+ updateCrmCounts();
  if(!el)return;
  if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No complaints</div>';return;}
  if(ADMIN&&listCollapsed('complaints',list.length)){el.innerHTML=expandBarHtml('complaints',list.length);return;}
@@ -3678,6 +3731,225 @@ function resolveFeedback(id){
   .then(()=>{endOrderOnline();toast('Feedback resolved');})
   .catch(e=>{console.error(e);endOrderOnline();toast('Could not update');});
 }
+/* ===== CRM: Delivery Complaints (existing) + Item Request + Feedback/Suggestion =====
+   Shared Firestore docs (same shape as native):
+   pettycash/crm-item-requests {requests:[{id,t,name,mobile,itemName,qty,note,status:'NEW'|'DONE'}]}
+   pettycash/crm-feedback      {entries:[{id,t,name,mobile,kind:'FEEDBACK'|'SUGGESTION',message,status:'NEW'|'DONE'}]}
+   Every write is a transaction read-modify-write: existing entries are never wiped. */
+let CRM_TAB='complaints',CRM_REQUESTS=[],CRM_FEEDBACK=[],CRM_REQ_UNSUB=null,CRM_FB_UNSUB=null;
+let CRM_LOADED={req:false,fb:false},CRM_DEL_ARM='',CRM_DEL_AT=0;
+let CRM_FORM='request',CRM_KIND='FEEDBACK',CRM_SAVING=false;
+function crmNewCount(list){return (list||[]).filter(x=>x&&x.status!=='DONE').length;}
+function updateCrmCounts(){
+ const complaints=Object.values(ORDERS||{}).filter(isDeliveredIssue).length;
+ const req=crmNewCount(CRM_REQUESTS),fb=crmNewCount(CRM_FEEDBACK);
+ const set=(id,n)=>{const el=document.getElementById(id);if(el){el.textContent=n;el.classList.toggle('hidden',!n);}};
+ set('crmCountComplaints',complaints);set('crmCountRequests',req);set('crmCountFeedback',fb);
+ const total=complaints+req+fb;
+ const badge=document.getElementById('deliveredBadge');
+ if(badge){badge.textContent=total;badge.classList.toggle('hidden',!total);}
+ const cnt=document.getElementById('deliveredCount');
+ if(cnt)cnt.textContent=total?'• '+total+' new':'';
+}
+function setCrmTab(t){
+ CRM_TAB=t;
+ [['complaints','crmTabComplaints','crmPaneComplaints'],['requests','crmTabRequests','crmPaneRequests'],['feedback','crmTabFeedback','crmPaneFeedback']].forEach(x=>{
+  const btn=document.getElementById(x[1]),pane=document.getElementById(x[2]);
+  if(btn)btn.classList.toggle('active',x[0]===t);
+  if(pane)pane.classList.toggle('hidden',x[0]!==t);
+ });
+ if(t==='complaints')renderDelivered();
+ if(t==='requests')renderCrmRequests();
+ if(t==='feedback')renderCrmFeedback();
+ updateCrmCounts();
+}
+function loadCrm(){
+ if(!ADMIN||!DB)return;
+ if(!CRM_REQ_UNSUB){
+  CRM_REQ_UNSUB=DB.collection('pettycash').doc('crm-item-requests').onSnapshot(doc=>{
+   const d=(doc.exists&&doc.data())||{};
+   CRM_REQUESTS=Array.isArray(d.requests)?d.requests:[];
+   CRM_LOADED.req=true;updateCrmCounts();renderCrmRequests();
+  },e=>{console.error('crm-item-requests',e);CRM_LOADED.req=true;renderCrmRequests();});
+ }
+ if(!CRM_FB_UNSUB){
+  CRM_FB_UNSUB=DB.collection('pettycash').doc('crm-feedback').onSnapshot(doc=>{
+   const d=(doc.exists&&doc.data())||{};
+   CRM_FEEDBACK=Array.isArray(d.entries)?d.entries:[];
+   CRM_LOADED.fb=true;updateCrmCounts();renderCrmFeedback();
+  },e=>{console.error('crm-feedback',e);CRM_LOADED.fb=true;renderCrmFeedback();});
+ }
+}
+function crmMutate(kind,fn){
+ if(!DB)return Promise.reject(new Error('No connection'));
+ const docId=kind==='req'?'crm-item-requests':'crm-feedback';
+ const field=kind==='req'?'requests':'entries';
+ const ref=DB.collection('pettycash').doc(docId);
+ return DB.runTransaction(tx=>tx.get(ref).then(doc=>{
+  const d=(doc.exists&&doc.data())||{};
+  const cur=Array.isArray(d[field])?d[field].slice():[];
+  const next=fn(cur);
+  if(next===null||next===undefined)return; /* no change: write nothing */
+  const out={};out[field]=next;
+  tx.set(ref,out,{merge:true});
+ }));
+}
+function crmWhen(t){return t?new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';}
+function crmStatusBadge(x){
+ return x.status==='DONE'
+  ?'<span class="bg-slate-200 text-slate-600 text-[11px] font-black rounded-full px-2 py-0.5 shrink-0">DONE</span>'
+  :'<span class="bg-red-600 text-white text-[11px] font-black rounded-full px-2 py-0.5 shrink-0">NEW</span>';
+}
+function crmWhoHtml(x){
+ const mobile=String(x.mobile||'');
+ const tel=mobile.replace(/[^0-9+]/g,'');
+ return '<div class="font-black mt-1">'+esc(x.name||'Customer')
+  +(mobile?' • <a class="text-sky-700" href="tel:'+esc(tel)+'">📞 '+esc(mobile)+'</a>':'')+'</div>';
+}
+function crmActionsHtml(kind,x){
+ const enc=encodeURIComponent(String(x.id||''));
+ const armed=CRM_DEL_ARM===kind+':'+enc&&Date.now()-CRM_DEL_AT<5000;
+ return '<div class="flex gap-2 mt-3">'
+  +(x.status==='DONE'
+    ?'<button type="button" class="std-btn btn-neutral flex-1" onclick="crmSetStatus(\''+kind+'\',\''+enc+'\',\'NEW\')">↩️ REOPEN</button>'
+    :'<button type="button" class="std-btn btn-green flex-1" onclick="crmSetStatus(\''+kind+'\',\''+enc+'\',\'DONE\')">✅ MARK DONE</button>')
+  +'<button type="button" class="std-btn btn-red flex-1" onclick="crmDelete(\''+kind+'\',\''+enc+'\')">'+(armed?'⚠️ TAP AGAIN TO DELETE':'🗑️ DELETE')+'</button>'
+  +'</div>';
+}
+function renderCrmRequests(){
+ const el=document.getElementById('crmRequestList');if(!el)return;
+ if(!CRM_LOADED.req){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">Loading item requests...</div>';return;}
+ const list=CRM_REQUESTS.filter(Boolean).slice().sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
+ if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No item requests yet</div>';return;}
+ if(ADMIN&&listCollapsed('crmreq',list.length)){el.innerHTML=expandBarHtml('crmreq',list.length);return;}
+ el.innerHTML=(ADMIN?expandBarHtml('crmreq',list.length):'')+list.map(x=>{
+  const done=x.status==='DONE';
+  return '<div class="bg-white rounded-2xl shadow p-3 border-2 '+(done?'border-slate-200 opacity-80':'border-green-400')+'">'
+  +'<div class="flex items-center gap-2"><div class="font-black flex-1 min-w-0">📦 '+esc(x.itemName||'Item')+'</div>'+crmStatusBadge(x)+'</div>'
+  +'<div class="text-xs font-bold text-slate-400 mt-0.5">'+esc(crmWhen(x.t))+'</div>'
+  +crmWhoHtml(x)
+  +(x.qty?'<div class="text-sm font-bold text-slate-700 mt-1">Qty: '+esc(x.qty)+'</div>':'')
+  +(x.note?'<div class="text-sm font-bold text-slate-700 mt-1" style="white-space:pre-wrap">📝 '+esc(x.note)+'</div>':'')
+  +crmActionsHtml('req',x)
+  +'</div>';
+ }).join('');
+}
+function renderCrmFeedback(){
+ const el=document.getElementById('crmFeedbackList');if(!el)return;
+ if(!CRM_LOADED.fb){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">Loading feedback...</div>';return;}
+ const list=CRM_FEEDBACK.filter(Boolean).slice().sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
+ if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No feedback or suggestions yet</div>';return;}
+ if(ADMIN&&listCollapsed('crmfb',list.length)){el.innerHTML=expandBarHtml('crmfb',list.length);return;}
+ el.innerHTML=(ADMIN?expandBarHtml('crmfb',list.length):'')+list.map(x=>{
+  const done=x.status==='DONE';
+  const kind=x.kind==='SUGGESTION'?'💡 SUGGESTION':'💬 FEEDBACK';
+  return '<div class="bg-white rounded-2xl shadow p-3 border-2 '+(done?'border-slate-200 opacity-80':'border-sky-300')+'">'
+  +'<div class="flex items-center gap-2"><div class="font-black flex-1 min-w-0">'+kind+'</div>'+crmStatusBadge(x)+'</div>'
+  +'<div class="text-xs font-bold text-slate-400 mt-0.5">'+esc(crmWhen(x.t))+'</div>'
+  +crmWhoHtml(x)
+  +(x.message?'<div class="text-sm font-bold text-slate-700 mt-1" style="white-space:pre-wrap">'+esc(x.message)+'</div>':'')
+  +crmActionsHtml('fb',x)
+  +'</div>';
+ }).join('');
+}
+function crmSetStatus(kind,encId,status){
+ const id=decodeURIComponent(encId);
+ if(!beginOrderOnline())return;
+ let found=false;
+ crmMutate(kind,cur=>{
+  if(!cur.some(x=>x&&String(x.id)===id))return null;
+  found=true;
+  return cur.map(x=>x&&String(x.id)===id?Object.assign({},x,{status:status}):x);
+ }).then(()=>{endOrderOnline();toast(found?(status==='DONE'?'✅ Marked done':'↩️ Reopened'):'Entry not found — list refreshed');})
+  .catch(e=>{console.error(e);endOrderOnline();toast('Could not update — try again');});
+}
+function crmDelete(kind,encId){
+ const key=kind+':'+encId;
+ if(CRM_DEL_ARM!==key||Date.now()-CRM_DEL_AT>=5000){
+  CRM_DEL_ARM=key;CRM_DEL_AT=Date.now();
+  renderCrmRequests();renderCrmFeedback();
+  toast('Tap DELETE again to confirm');
+  setTimeout(()=>{if(CRM_DEL_ARM===key){CRM_DEL_ARM='';renderCrmRequests();renderCrmFeedback();}},5100);
+  return;
+ }
+ CRM_DEL_ARM='';
+ const id=decodeURIComponent(encId);
+ if(!beginOrderOnline()){renderCrmRequests();renderCrmFeedback();return;}
+ let found=false;
+ crmMutate(kind,cur=>{
+  if(!cur.some(x=>x&&String(x.id)===id))return null;
+  found=true;
+  return cur.filter(x=>!(x&&String(x.id)===id));
+ }).then(()=>{endOrderOnline();toast(found?'🗑️ Deleted':'Entry not found — list refreshed');})
+  .catch(e=>{console.error(e);endOrderOnline();toast('Could not delete — try again');});
+}
+/* ----- Customer side: Item Request / Suggestion-Feedback form (cart tab) ----- */
+function openCrmForm(kind){
+ if(ADMIN)return;
+ if(!CUSTOMER){setTab('login');return;}
+ CRM_FORM=kind;CRM_KIND='FEEDBACK';
+ document.getElementById('crmModalTitle').textContent=kind==='request'?'📦 ITEM REQUEST':'💬 SUGGESTION / FEEDBACK';
+ document.getElementById('crmWho').textContent=CUSTOMER.name+' • '+CUSTOMER.mobile;
+ document.getElementById('crmRequestFields').classList.toggle('hidden',kind!=='request');
+ document.getElementById('crmFeedbackFields').classList.toggle('hidden',kind==='request');
+ document.getElementById('crmItemName').value='';
+ document.getElementById('crmQty').value='';
+ document.getElementById('crmNote').value='';
+ document.getElementById('crmMessage').value='';
+ document.getElementById('crmErr').textContent='';
+ setCrmKind('FEEDBACK');
+ const btn=document.getElementById('crmSaveBtn');
+ btn.disabled=false;btn.style.opacity='1';
+ btn.textContent=kind==='request'?'✅ SEND REQUEST':'✅ SEND';
+ document.getElementById('crmModal').classList.remove('hidden');
+ const first=document.getElementById(kind==='request'?'crmItemName':'crmMessage');
+ if(first)setTimeout(()=>{try{first.focus({preventScroll:true});}catch(e){}},60);
+}
+function closeCrmForm(){if(CRM_SAVING)return;document.getElementById('crmModal').classList.add('hidden');}
+function setCrmKind(k){
+ CRM_KIND=k;
+ document.getElementById('crmKindFeedback').classList.toggle('active',k==='FEEDBACK');
+ document.getElementById('crmKindSuggestion').classList.toggle('active',k==='SUGGESTION');
+}
+function saveCrmForm(){
+ if(CRM_SAVING)return;
+ const err=document.getElementById('crmErr');
+ if(!CUSTOMER){err.textContent='Please login first';return;}
+ if(!DB){err.textContent='No connection — please try again';return;}
+ const now=Date.now();
+ const id='crm-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,10);
+ let kind,entry;
+ if(CRM_FORM==='request'){
+  const itemName=document.getElementById('crmItemName').value.trim();
+  if(!itemName){err.textContent='Please enter the item name';document.getElementById('crmItemName').focus();return;}
+  kind='req';
+  entry={id:id,t:now,name:CUSTOMER.name,mobile:CUSTOMER.mobile,itemName:itemName,
+   qty:document.getElementById('crmQty').value.trim(),
+   note:document.getElementById('crmNote').value.trim(),status:'NEW'};
+ }else{
+  const message=document.getElementById('crmMessage').value.trim();
+  if(!message){err.textContent='Please write your message';document.getElementById('crmMessage').focus();return;}
+  kind='fb';
+  entry={id:id,t:now,name:CUSTOMER.name,mobile:CUSTOMER.mobile,kind:CRM_KIND,message:message,status:'NEW'};
+ }
+ err.textContent='';
+ CRM_SAVING=true;
+ const btn=document.getElementById('crmSaveBtn');
+ btn.disabled=true;btn.style.opacity='0.55';btn.textContent='⏳ SENDING…';
+ crmMutate(kind,cur=>cur.some(x=>x&&String(x.id)===id)?null:cur.concat([entry]))
+ .then(()=>{
+  CRM_SAVING=false;
+  document.getElementById('crmModal').classList.add('hidden');
+  toast(kind==='req'?'✅ Item request sent to shop':'✅ Thank you! Sent to shop');
+ })
+ .catch(e=>{
+  console.error(e);CRM_SAVING=false;
+  btn.disabled=false;btn.style.opacity='1';
+  btn.textContent=kind==='req'?'✅ SEND REQUEST':'✅ SEND';
+  err.textContent='Could not send — please check connection and try again';
+ });
+}
+
 function renderOrders(){
  const list=Object.values(ORDERS).filter(o=>o.status!=='DONE'&&o.status!=='MERGED'&&o.status!=='NOT_DELIVERED'&&o.status!=='CANCELLED').sort((a,b)=>b.time-a.time);
  renderMergeBar();
@@ -3901,7 +4173,7 @@ async function registerFcmToken(){
   messaging.onMessage(payload=>{const d=(payload&&payload.data)||{};playOrderSound();NEW_ORDER_COUNT++;updateOrdersBadge();toast('🔔 NEW ORDER');});
  }catch(e){console.error('FCM',e);}
 }
-if(ADMIN){loadOrders();notifyStateText();const _ns=document.getElementById('notifySoundSel');if(_ns)_ns.value=notifySoundChoice();if('Notification' in window&&Notification.permission==='granted')registerFcmToken();}
+if(ADMIN){loadOrders();loadCrm();notifyStateText();const _ns=document.getElementById('notifySoundSel');if(_ns)_ns.value=notifySoundChoice();if('Notification' in window&&Notification.permission==='granted')registerFcmToken();}
 
 startShopSync();startItemsSync();if(ADMIN){loadMaster();startBannerAdminSync();}
 updateCustomerUI();updateBadge();setPayment('CASH');startTracking();
