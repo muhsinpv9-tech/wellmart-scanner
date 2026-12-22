@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z18';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z19';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -189,6 +189,10 @@ body.admin #offerSearch{border:1px solid #cfe3f2;padding-top:10px;padding-bottom
 #cropFrame:after{top:33.33%;left:0;right:0;height:1px}
 .cam-btn{height:48px;border:1px solid #cfe3f2;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;width:100%;font-size:22px}
 .cam-btn img{width:100%;height:100%;object-fit:contain}
+body.admin #winterBanner,body.admin #catTabs,body.admin #groupTabs{display:none!important}
+body.admin #headerLogo{display:none}
+body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.admin-card img,.manage-card img{background:linear-gradient(180deg,#fff,#eef3f8)}
 </style></head>
 <body class="text-slate-800">
 <header id="appHeader" class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
@@ -233,7 +237,7 @@ body.admin #offerSearch{border:1px solid #cfe3f2;padding-top:10px;padding-bottom
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><div id="bannerSlides"><div class="banner-slide active" data-banner-type="builtin"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div></div><div id="bannerDots"></div><div id="bannerBuiltinHolder" style="display:none"></div></div>
-  <script async src="winter-banner.js?v=20261223z18"></script>
+  <script async src="winter-banner.js?v=20261223z19"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -621,7 +625,7 @@ function renderBizTabs(){
  const v=ensureCurrentBiz();
  if(v.length<=1){el.classList.add('hidden');el.innerHTML='';return;}
  el.classList.remove('hidden');
- el.innerHTML=v.map(id=>{const b=bizDef(id);if(!ADMIN)return '<button type="button" role="tab" aria-label="'+b.label+'" aria-selected="'+(CURRENT_BIZ===id)+'" class="biz-tab'+(CURRENT_BIZ===id?' active':'')+'" onclick="setBiz(\''+id+'\')"><img src="'+BIZ_TAB_IMGS[id]+'" alt="'+b.label+'"></button>';return '<button type="button" role="tab" aria-selected="'+(CURRENT_BIZ===id)+'" class="biz-tab'+(CURRENT_BIZ===id?' active':'')+'" onclick="setBiz(\''+id+'\')">'+b.icon+' '+b.label+'<small>'+b.sub+(!bizLiveOn(id)?' • LIVE OFF':'')+'</small></button>';}).join('');
+ el.innerHTML=v.map(id=>{const b=bizDef(id);if(!ADMIN)return '<button type="button" role="tab" aria-label="'+b.label+'" aria-selected="'+(CURRENT_BIZ===id)+'" class="biz-tab'+(CURRENT_BIZ===id?' active':'')+'" onclick="setBiz(\''+id+'\')"><img src="'+BIZ_TAB_IMGS[id]+'" alt="'+b.label+'"></button>';return '<button type="button" role="tab" aria-selected="'+(CURRENT_BIZ===id)+'" class="biz-tab'+(CURRENT_BIZ===id?' active':'')+'" onclick="setBiz(\''+id+'\')">'+b.icon+' '+(id==='mobile'?'Mobile':b.label)+(!bizLiveOn(id)?' OFF':'')+'</button>';}).join('');
 }
 function priceTagHtml(o,cls){
  const price=Number(o.price)||0,selling=Number(o.sellingPrice)||0;
@@ -745,9 +749,9 @@ if(ADMIN){
  const hs=document.getElementById('headerSub');if(hs)hs.textContent='🛵 DELIVERY MANAGEMENT';const _rb=document.getElementById('shopRefreshBtn');if(_rb)_rb.classList.remove('hidden');const _lb=document.getElementById('shopLogoutBtn');if(_lb)_lb.classList.remove('hidden');
  const wa=document.getElementById('headerWhatsApp');if(wa)wa.classList.add('hidden');
  const st=document.getElementById('shopTabBtn');if(st)st.textContent='🔥 OFFERS';
- const hn=document.getElementById('headerName');if(hn)hn.style.fontSize='16px';
+ const hn=document.getElementById('headerName');if(hn){hn.textContent='Well Mart';hn.style.fontSize='20px';}
  const hl=document.getElementById('headerLogo');if(hl){hl.classList.remove('w-12','h-12');hl.classList.add('w-10','h-10');}
- const os=document.getElementById('offerSearch');if(os)os.placeholder='🔍 Search offers...';
+ const os=document.getElementById('offerSearch');if(os)os.placeholder='🔍 Search item...';
  const lo=document.getElementById('shopLogoutBtn');if(lo)lo.classList.remove('hidden');
  document.getElementById('ordersTab').classList.remove('hidden');
  document.getElementById('deliveredTab').classList.remove('hidden');
@@ -1181,10 +1185,11 @@ function renderOffers(){
  document.getElementById('pausedCard').classList.toggle('hidden',!paused);
  document.getElementById('offerGrid').classList.toggle('hidden',paused);
  document.getElementById('offerSearchWrap').classList.toggle('hidden',paused);
- document.getElementById('winterBanner').classList.toggle('hidden',paused);
- document.getElementById('catTabs').classList.toggle('hidden',paused||CURRENT_BIZ!=='market');
+ document.getElementById('winterBanner').classList.toggle('hidden',paused||ADMIN);
+ document.getElementById('catTabs').classList.toggle('hidden',paused||ADMIN||CURRENT_BIZ!=='market');
  document.getElementById('bizTabs').classList.toggle('hidden',paused||visibleBizs().length<=1);
- document.getElementById('groupTabs').classList.toggle('hidden',paused||(CURRENT_BIZ==='market'&&OFFER_CAT!=='all'));
+ document.getElementById('groupTabs').classList.toggle('hidden',paused||ADMIN||(CURRENT_BIZ==='market'&&OFFER_CAT!=='all'));
+ if(ADMIN&&typeof ensureOfferImages==='function')ensureOfferImages();
  document.getElementById('adminPausedNote').classList.toggle('hidden',!(SHOP.paused&&ADMIN));
  if(paused&&ended&&!SHOP.paused){
   document.getElementById('pausedTitle').textContent='⏰ Offer Ended';
