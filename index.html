@@ -3,15 +3,15 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z33">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WELL MART">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z33">
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z32';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z33';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -4138,7 +4138,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg',badge:'icon.svg',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z33',badge:'icon.svg?v=20261223z33',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
