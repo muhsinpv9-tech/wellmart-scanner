@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261222z10';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261222z11';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -20,7 +20,7 @@
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;background:#eef6fb}
 .price-tag{background:#FFD400;color:#111;font-weight:900;border-radius:8px;padding:2px 8px;display:inline-block;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.ptag{display:inline-flex;align-items:stretch;overflow:hidden;border-radius:6px;box-shadow:0 2px 5px rgba(0,0,0,.28);font-weight:900;line-height:1;vertical-align:middle}
+.ptag{display:inline-flex;align-items:stretch;height:26px;overflow:hidden;border-radius:6px;box-shadow:0 2px 5px rgba(0,0,0,.28);font-weight:900;line-height:1;vertical-align:middle}
 .ptag-aed{background:#FFD400;color:#111;display:flex;align-items:center;padding:5px 6px;font-size:.62em;letter-spacing:.02em}
 .ptag-price{background:#E30613;color:#fff;display:flex;align-items:center;padding:4px 8px;font-size:1.05em}
 .was-line{font-size:11px;font-weight:900;color:#64748b;line-height:1.2;margin-bottom:2px}.was-line s{color:#94a3b8}.was-line .off-pct{color:#E30613}
@@ -32,8 +32,8 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#eef6fb}
 #profileBtn{display:flex;align-items:center;justify-content:center}
 #profileBtn.hidden,#profileModal.hidden{display:none!important}
 .tab-btn.active{color:#FFD400;border-bottom-color:#FFD400}
-.add-btn{background:#0F7AB9;color:#fff;font-weight:900;border-radius:999px;padding:7px 16px;font-size:13px}
-.qty-btn{width:32px;height:32px;border-radius:999px;background:#0F7AB9;color:#fff;font-weight:900;font-size:18px;line-height:1}
+.add-btn{background:#0F7AB9;color:#fff;font-weight:900;border-radius:999px;height:26px;min-width:48px;padding:0 14px;font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.qty-btn{width:26px;height:26px;border-radius:999px;background:#0F7AB9;color:#fff;font-weight:900;font-size:18px;line-height:1}
 input,textarea{font-size:16px}
 button{transition:transform .12s ease,opacity .12s ease}
 button:active{transform:scale(.94)}
@@ -134,7 +134,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261222z10"></script>
+  <script async src="winter-banner.js?v=20261222z11"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -165,7 +165,7 @@ button:active{transform:scale(.94)}
     <div id="itemName" class="font-black text-2xl leading-tight"></div>
     <div id="itemUnit" class="font-bold text-slate-500 mt-1 hidden"></div>
     <div class="mt-3"><span id="itemPrice" class="price-tag text-xl"></span></div>
-    <div id="itemCountdown" class="hidden mt-3 bg-red-50 border-2 border-red-200 text-red-700 font-black rounded-xl px-3 py-2 text-center"></div>
+    <div id="itemCountdown" class="hidden mt-2 text-red-600 font-black text-sm"></div>
     <div id="itemQtyRow" class="flex items-center justify-between mt-5">
      <span class="font-black text-slate-600">Quantity</span>
      <div class="flex items-center gap-3">
@@ -484,7 +484,7 @@ function dealCardHtml(o,i){
  +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight">'+esc(o.name)+'</div>'
  +(o.unit?'<div class="text-[11px] font-bold text-slate-400">'+esc(o.unit)+'</div>':'')
  +'<div class="text-[11px] font-black text-sky-700">'+bizDef(bizOf(o)).icon+' '+bizDef(bizOf(o)).sub+'</div><div class="flex-1"></div>'
- +(o.endsAt?'<div class="bg-red-50 border border-red-200 text-red-700 font-black text-[11px] rounded-full px-2 py-1 text-center" data-countdown-end="'+o.endsAt+'" data-countdown-duration="'+(o.durationHours||0)+'">'+countdownText(o.endsAt,o.durationHours)+'</div>':'')
+ +(o.endsAt?'<div class="text-red-600 font-black text-[11px]" data-countdown-end="'+o.endsAt+'" data-countdown-duration="'+(o.durationHours||0)+'">'+countdownText(o.endsAt,o.durationHours)+'</div>':'')
  +'<div class="flex items-center justify-between gap-1"><span>'+priceTagHtml(o)+'</span>'+qtyControl(o.id)+'</div>'
  +'</div></div>';
 }
@@ -748,8 +748,7 @@ function countdownText(end,durationHours){
  if(isThreeDay&&ms>24*3600000){const days=Math.ceil(ms/86400000);return '⏰ Offer ends in '+days+(days===1?' day':' days');}
  const sec=Math.floor(ms/1000),d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60),ss=sec%60;
  const pad=n=>String(n).padStart(2,'0');
- if(ms<=24*3600000)return '⏰ Offer ends in '+pad(Math.floor(sec/3600))+':'+pad(m)+':'+pad(ss);
- return '⏰ Offer ends in '+(d?d+'d ':'')+pad(h)+':'+pad(m)+':'+pad(ss);
+ return '⏰ Ends in '+pad(Math.floor(sec/3600))+':'+pad(m)+':'+pad(ss);
 }
 function endLabel(end){return new Date(end).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
 function toLocalInput(ms){const d=new Date(ms),pad=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
@@ -828,7 +827,7 @@ function qtyControl(key){
  const q=CART[key]?CART[key].qty:0;
  if(ADMIN) return '';
  if(key.indexOf('master-')!==0&&(SHOP.paused||promoEnded())) return '';
- if(!q) return '<button class="add-btn" onclick="event.stopPropagation();addItem(\''+key+'\')">+ ADD</button>';
+ if(!q) return '<button class="add-btn" onclick="event.stopPropagation();addItem(\''+key+'\')" aria-label="Add to cart">+</button>';
  return '<div class="flex items-center gap-2"><button class="qty-btn" onclick="event.stopPropagation();changeQty(\''+key+'\',-1)">−</button><span class="font-black text-lg min-w-[24px] text-center '+(LAST_QTY_KEY===key?'qty-pop':'')+'">'+q+'</span><button class="qty-btn" onclick="event.stopPropagation();changeQty(\''+key+'\',1)">+</button></div>';
 }
 const CATALOG={};
@@ -971,7 +970,7 @@ function renderOffers(){
   +(ADMIN&&o.paused?'<span class="absolute '+((o.weekend||o.happy||o.today)?'top-2 right-2':(o.tag?'top-8 left-2':'top-2 left-2'))+' bg-slate-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">⏸️ LIVE: PAUSE</span>':'')
   +'</div>'
   +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight">'+esc(o.name)+'</div>'+(o.unit?'<div class="text-[11px] font-bold text-slate-400">'+esc(o.unit)+'</div>':'')+'<div class="flex-1"></div>'
-  +(o.endsAt&&!o.expired?'<div class="bg-red-50 border border-red-200 text-red-700 font-black text-[11px] rounded-full px-2 py-1 text-center" data-countdown-end="'+o.endsAt+'" data-countdown-duration="'+(o.durationHours||0)+'">'+countdownText(o.endsAt,o.durationHours)+'</div>':'')
+  +(o.endsAt&&!o.expired?'<div class="text-red-600 font-black text-[11px]" data-countdown-end="'+o.endsAt+'" data-countdown-duration="'+(o.durationHours||0)+'">'+countdownText(o.endsAt,o.durationHours)+'</div>':'')
   +(ADMIN
      ?'<div>'+priceTagHtml(o)+'</div>'
      :'<div class="flex items-center justify-between gap-1"><span>'+priceTagHtml(o)+'</span>'+qtyControl(o.id)+'</div>')
