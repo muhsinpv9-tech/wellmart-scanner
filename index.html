@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261222z15';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261222z16';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -199,7 +199,7 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><div id="bannerSlides"><div class="banner-slide active" data-banner-type="builtin"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div></div><div id="bannerDots"></div><div id="bannerBuiltinHolder" style="display:none"></div></div>
-  <script async src="winter-banner.js?v=20261222z15"></script>
+  <script async src="winter-banner.js?v=20261222z16"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -289,6 +289,14 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
    <button id="notifyBtn" class="w-full bg-sky-700 text-white font-black rounded-full py-3 mt-2" onclick="enableOrderNotifications()">🔔 ENABLE NOTIFICATIONS + SOUND</button>
    <button id="installBtn" class="hidden w-full bg-green-600 text-white font-black rounded-full py-3 mt-2" onclick="installApp()">📲 INSTALL APP ON THIS PHONE</button>
    <div class="text-xs font-bold text-slate-500 mt-1.5">Install this page on the home screen (Share → Add to Home Screen on iPhone), then enable notifications. New orders ring and show a badge while the shop app is open or in the background.</div>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-4 mb-3">
+   <div class="flex items-center justify-between gap-2">
+    <div class="font-black text-sky-800 text-lg">🖼️ BANNERS</div>
+    <button type="button" class="bg-green-600 text-white font-black text-sm rounded-full px-4 py-2.5" onclick="openBannerEditor('')">➕ ADD BANNER</button>
+   </div>
+   <div class="text-xs font-bold text-slate-500 mt-0.5">Customer app / web banner. Multiple ON banners change every 5 seconds.</div>
+   <div id="bannerAdminList" class="space-y-2 mt-3"><div class="text-slate-500 font-bold text-sm py-3">Loading banners...</div></div>
   </div>
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div id="manageBizTabs" class="flex gap-2 mb-2"></div>
@@ -389,6 +397,24 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
   <input id="tagModalInput" maxlength="18" placeholder="Tag text (e.g. BEST DEAL)" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none font-black uppercase mt-3" onkeydown="if(event.key==='Enter')saveTagEdit()">
   <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveTagEdit()">✅ SAVE TAG</button>
   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeTagEdit()">Cancel</button>
+ </div>
+</div>
+<div id="bannerModal" class="hidden fixed inset-0 z-[70] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closeBannerEditor()">
+ <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim max-h-[92vh] overflow-y-auto">
+  <div id="bannerModalTitle" class="font-black text-xl text-sky-800">➕ Add Banner</div>
+  <div class="font-black text-sky-800 text-sm mt-4">Banner title</div>
+  <input id="bannerTitle" placeholder="Banner title *" autocomplete="off" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none font-bold mt-1">
+  <label class="flex items-center gap-2 font-black text-sky-800 mt-3 cursor-pointer"><input id="bannerEnabled" type="checkbox" checked class="w-5 h-5"> Banner ON</label>
+  <div id="bannerFileWrap">
+   <div class="font-black text-sky-800 text-sm mt-4">Image or MP4 video <span class="text-slate-400">(video max 8 MB)</span></div>
+   <div id="bannerPreview" class="rounded-xl overflow-hidden bg-slate-100 border-2 border-sky-100 mt-2 min-h-[90px] flex items-center justify-center text-slate-500 font-bold text-sm text-center p-3">No file selected</div>
+   <input id="bannerFile" type="file" accept="image/*,video/mp4,.mp4" class="hidden" onchange="onBannerFile(this)">
+   <button type="button" class="w-full bg-sky-700 text-white font-black rounded-full py-3 mt-2" onclick="document.getElementById('bannerFile').click()">📁 CHOOSE IMAGE / VIDEO</button>
+  </div>
+  <div id="bannerBuiltinNote" class="hidden text-xs font-bold text-slate-500 mt-3">Built-in banner — only the title and ON/OFF can be changed.</div>
+  <div id="bannerErr" class="text-red-600 text-sm font-bold mt-2"></div>
+  <button id="bannerSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveBannerAdmin()">✅ SAVE BANNER</button>
+  <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeBannerEditor()">Cancel</button>
  </div>
 </div>
 <div id="endModal" class="hidden fixed inset-0 z-[70] bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closeEndEdit()">
@@ -1427,6 +1453,207 @@ function compressImageFile(file,cb){
   img.src=reader.result;
  };
  reader.readAsDataURL(file);
+}
+
+/* ---------- BANNERS (admin utility, same schema as Manage app) ---------- */
+let ADMIN_BANNERS=null,BANNER_EDIT_ID=null,BANNER_PENDING=null,BANNER_BUSY=false,BANNER_DELETE_ARM='',BANNER_DELETE_AT=0;
+const BANNER_PREVIEW_CACHE={};
+function builtinBannerAdmin(){return {id:'builtin-winter',title:'Merry Christmas',type:'builtin',mime:'',enabled:true,order:0,chunks:0,updatedAt:0};}
+function normalizeBanners(list){
+ list=(Array.isArray(list)?list:[]).filter(b=>b&&b.id).map(b=>({id:String(b.id),title:String(b.title||b.id),type:String(b.type||'image'),mime:String(b.mime||''),enabled:b.enabled!==false,order:Number(b.order)||0,chunks:Math.max(0,parseInt(b.chunks,10)||0),updatedAt:Number(b.updatedAt)||0}));
+ if(!list.length)list=[builtinBannerAdmin()];
+ if(!list.some(b=>b.id==='builtin-winter')){const bb=builtinBannerAdmin();bb.order=Math.min.apply(null,list.map(b=>b.order))-1;list.push(bb);}
+ return list.sort((a,b)=>(a.order-b.order)||a.title.localeCompare(b.title));
+}
+function bannerTypeLabel(b){return b.type==='builtin'?'Built-in':(b.type==='video'?'Video':'Image');}
+function startBannerAdminSync(){
+ if(!ADMIN||!DB)return;
+ DB.collection('pettycash').doc('shop-banners-index').onSnapshot(doc=>{
+  ADMIN_BANNERS=normalizeBanners(doc.exists?(doc.data()||{}).banners:null);
+  renderBannerAdmin();
+ },e=>{console.error('banner admin',e);const el=document.getElementById('bannerAdminList');if(el)el.innerHTML='<div class="text-red-600 font-bold text-sm py-3">Banners could not be loaded. Check connection.</div>';});
+}
+function fetchBannerMediaAdmin(b){
+ const key=b.id+'|'+(b.updatedAt||'')+'|'+(b.chunks||0);
+ if(BANNER_PREVIEW_CACHE[key])return BANNER_PREVIEW_CACHE[key];
+ const jobs=[];for(let i=0;i<(b.chunks||0);i++)jobs.push(DB.collection('pettycash').doc('shop-banner-'+b.id+'-'+i).get());
+ BANNER_PREVIEW_CACHE[key]=Promise.all(jobs).then(docs=>{
+  const data=docs.map(d=>d.exists?String((d.data()||{}).data||''):'' ).join('').replace(/\s+/g,'').replace(/^data:[^,]*,/,'');
+  if(!data)throw new Error('empty banner media');
+  return 'data:'+(b.mime||(b.type==='video'?'video/mp4':'image/jpeg'))+';base64,'+data;
+ }).catch(e=>{delete BANNER_PREVIEW_CACHE[key];throw e;});
+ return BANNER_PREVIEW_CACHE[key];
+}
+function renderBannerAdmin(){
+ const el=document.getElementById('bannerAdminList');if(!el||!ADMIN)return;
+ if(!ADMIN_BANNERS){el.innerHTML='<div class="text-slate-500 font-bold text-sm py-3">Loading banners...</div>';return;}
+ const dis=BANNER_BUSY?' disabled style="opacity:.45"':'';
+ el.innerHTML=ADMIN_BANNERS.map((b,i)=>{
+  const builtin=b.type==='builtin'||b.id==='builtin-winter';
+  const delArmed=BANNER_DELETE_ARM===b.id&&Date.now()-BANNER_DELETE_AT<5000;
+  return '<div class="flex gap-3 items-center border-2 border-sky-100 rounded-2xl p-2.5">'
+  +'<div id="bannerPrev-'+esc(b.id)+'" class="w-24 h-14 shrink-0 rounded-lg overflow-hidden bg-slate-100 flex items-center justify-center text-2xl">'+(builtin?'🎄':(b.type==='video'?'🎬':'🖼️'))+'</div>'
+  +'<div class="flex-1 min-w-0"><div class="font-black text-slate-800 truncate">'+esc(b.title)+'</div>'
+  +'<div class="text-xs font-bold text-slate-500">'+bannerTypeLabel(b)+' • '+(b.enabled?'<span class="text-green-600">ON</span>':'<span class="text-red-600">OFF</span>')+'</div>'
+  +'<div class="flex flex-wrap gap-1.5 mt-2">'
+  +'<button type="button" aria-label="Move banner up"'+dis+' class="bg-slate-100 text-slate-700 font-black text-xs rounded-full px-2.5 py-1.5" onclick="moveBannerAdmin(\''+esc(b.id)+'\',-1)">↑</button>'
+  +'<button type="button" aria-label="Move banner down"'+dis+' class="bg-slate-100 text-slate-700 font-black text-xs rounded-full px-2.5 py-1.5" onclick="moveBannerAdmin(\''+esc(b.id)+'\',1)">↓</button>'
+  +'<button type="button"'+dis+' class="'+(b.enabled?'bg-green-600':'bg-slate-200 text-slate-600')+' text-white font-black text-xs rounded-full px-3 py-1.5" onclick="toggleBannerAdmin(\''+esc(b.id)+'\')">'+(b.enabled?'ON':'OFF')+'</button>'
+  +'<button type="button"'+dis+' class="bg-[#0F7AB9] text-white font-black text-xs rounded-full px-3 py-1.5" onclick="openBannerEditor(\''+esc(b.id)+'\')">✏️ EDIT</button>'
+  +(builtin?'':'<button type="button"'+dis+' class="'+(delArmed?'bg-red-600 text-white':'bg-red-50 text-red-600')+' font-black text-xs rounded-full px-3 py-1.5" onclick="deleteBannerAdmin(\''+esc(b.id)+'\')">'+(delArmed?'DELETE?':'🗑️')+'</button>')
+  +'</div></div></div>';
+ }).join('');
+ ADMIN_BANNERS.forEach(b=>{
+  if(b.type==='builtin'||b.id==='builtin-winter'||!b.chunks)return;
+  fetchBannerMediaAdmin(b).then(src=>{
+   const box=document.getElementById('bannerPrev-'+b.id);if(!box)return;
+   box.innerHTML=b.type==='video'
+    ?'<video muted loop playsinline autoplay preload="metadata" style="width:100%;height:100%;object-fit:cover" src="'+src+'"></video>'
+    :'<img alt="" style="width:100%;height:100%;object-fit:cover" src="'+src+'">';
+  }).catch(()=>{});
+ });
+}
+function writeBannerIndexAdmin(list){
+ const clean=list.map((b,i)=>({id:b.id,title:b.title,type:b.type,mime:b.mime||'',enabled:!!b.enabled,order:i,chunks:b.chunks||0,updatedAt:b.updatedAt||0}));
+ return DB.collection('pettycash').doc('shop-banners-index').set({version:1,banners:clean});
+}
+function persistBannersAdmin(list,okMsg,deleteId,deleteChunks){
+ if(BANNER_BUSY){toast('⏳ Updating online… please wait');return Promise.resolve(false);}
+ BANNER_BUSY=true;renderBannerAdmin();
+ return writeBannerIndexAdmin(list).then(()=>{
+  ADMIN_BANNERS=normalizeBanners(list);
+  if(deleteId){const jobs=[];for(let i=0;i<(deleteChunks||0);i++)jobs.push(DB.collection('pettycash').doc('shop-banner-'+deleteId+'-'+i).delete().catch(()=>{}));return Promise.all(jobs);}
+ }).then(()=>{BANNER_BUSY=false;renderBannerAdmin();if(okMsg)toast(okMsg);return true;})
+ .catch(e=>{console.error(e);BANNER_BUSY=false;renderBannerAdmin();toast('Could not save online. Check connection and try again.');return false;});
+}
+function moveBannerAdmin(id,dir){
+ if(BANNER_BUSY||!ADMIN_BANNERS)return;
+ const list=ADMIN_BANNERS.map(b=>Object.assign({},b));
+ const i=list.findIndex(b=>b.id===id),j=i+dir;
+ if(i<0||j<0||j>=list.length)return;
+ const t=list[i];list[i]=list[j];list[j]=t;
+ persistBannersAdmin(list,'✅ Banner order saved');
+}
+function toggleBannerAdmin(id){
+ if(BANNER_BUSY||!ADMIN_BANNERS)return;
+ const list=ADMIN_BANNERS.map(b=>Object.assign({},b));
+ const b=list.find(x=>x.id===id);if(!b)return;
+ b.enabled=!b.enabled;b.updatedAt=Date.now();
+ persistBannersAdmin(list,b.enabled?'✅ Banner ON':'✅ Banner OFF');
+}
+function deleteBannerAdmin(id){
+ if(BANNER_BUSY||!ADMIN_BANNERS)return;
+ if(BANNER_DELETE_ARM!==id||Date.now()-BANNER_DELETE_AT>=5000){
+  BANNER_DELETE_ARM=id;BANNER_DELETE_AT=Date.now();renderBannerAdmin();
+  setTimeout(()=>{if(BANNER_DELETE_ARM===id){BANNER_DELETE_ARM='';renderBannerAdmin();}},5100);
+  toast('Tap DELETE? again to delete this banner');return;
+ }
+ BANNER_DELETE_ARM='';
+ const removed=ADMIN_BANNERS.find(b=>b.id===id);
+ const list=ADMIN_BANNERS.filter(b=>b.id!==id).map(b=>Object.assign({},b));
+ persistBannersAdmin(list,'✅ Banner deleted',id,removed?removed.chunks:0);
+}
+function openBannerEditor(id){
+ if(!ADMIN||BANNER_BUSY)return;
+ BANNER_EDIT_ID=id||null;BANNER_PENDING=null;
+ const b=id&&ADMIN_BANNERS?ADMIN_BANNERS.find(x=>x.id===id):null;
+ const builtin=!!b&&(b.type==='builtin'||b.id==='builtin-winter');
+ document.getElementById('bannerModalTitle').textContent=b?'✏️ Edit Banner':'➕ Add Banner';
+ document.getElementById('bannerTitle').value=b?b.title:'';
+ document.getElementById('bannerEnabled').checked=b?!!b.enabled:true;
+ document.getElementById('bannerFile').value='';
+ document.getElementById('bannerErr').textContent='';
+ document.getElementById('bannerFileWrap').classList.toggle('hidden',builtin);
+ document.getElementById('bannerBuiltinNote').classList.toggle('hidden',!builtin);
+ const prev=document.getElementById('bannerPreview');
+ prev.innerHTML=b?(b.type==='video'?'🎬 Current video — choose a file to replace it':'🖼️ Current image — choose a file to replace it'):'No file selected';
+ if(b&&!builtin&&b.chunks)fetchBannerMediaAdmin(b).then(src=>{
+  if(BANNER_EDIT_ID!==b.id||BANNER_PENDING)return;
+  prev.innerHTML=b.type==='video'?'<video muted loop playsinline autoplay controls style="width:100%;max-height:220px;object-fit:contain" src="'+src+'"></video>':'<img alt="" style="width:100%;max-height:220px;object-fit:contain" src="'+src+'">';
+ }).catch(()=>{});
+ const btn=document.getElementById('bannerSaveBtn');btn.disabled=false;btn.textContent='✅ SAVE BANNER';
+ document.getElementById('bannerModal').classList.remove('hidden');
+}
+function closeBannerEditor(){
+ if(BANNER_BUSY)return;
+ BANNER_EDIT_ID=null;BANNER_PENDING=null;
+ document.getElementById('bannerModal').classList.add('hidden');
+}
+function bannerFileError(m){document.getElementById('bannerErr').textContent=m;}
+function onBannerFile(input){
+ const f=input.files&&input.files[0];if(!f)return;
+ bannerFileError('⏳ Reading file…');
+ const isVideo=(f.type&&f.type.indexOf('video/')===0)||/\.mp4$/i.test(f.name||'');
+ if(isVideo){
+  if((f.type&&f.type!=='video/mp4')||!/\.mp4$/i.test(f.name||'')){bannerFileError('Video must be MP4 only. Choose an .mp4 video.');return;}
+  if(f.size>8*1024*1024){bannerFileError('Video is too large — maximum is 8 MB. Choose a smaller MP4 video.');return;}
+  const reader=new FileReader();
+  reader.onload=()=>{
+   const src=String(reader.result||'');
+   BANNER_PENDING={type:'video',mime:'video/mp4',base64:src.replace(/^data:[^,]*,/,''),name:f.name,size:f.size};
+   document.getElementById('bannerPreview').innerHTML='<video muted loop playsinline autoplay controls style="width:100%;max-height:220px;object-fit:contain" src="'+src+'"></video>';
+   bannerFileError('');
+  };
+  reader.onerror=()=>bannerFileError('Could not read this video.');
+  reader.readAsDataURL(f);return;
+ }
+ if(f.type&&f.type.indexOf('image/')!==0){bannerFileError('Choose an image or an MP4 video (max 8 MB).');return;}
+ const reader=new FileReader();
+ reader.onload=()=>{
+  const img=new Image();
+  img.onload=()=>{
+   const scale=Math.min(1,1440/Math.max(1,img.width));
+   const c=document.createElement('canvas');
+   c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+   const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+   ctx.drawImage(img,0,0,c.width,c.height);
+   const src=c.toDataURL('image/jpeg',0.82);
+   BANNER_PENDING={type:'image',mime:'image/jpeg',base64:src.replace(/^data:[^,]*,/,''),name:f.name,size:Math.round(src.length*3/4)};
+   document.getElementById('bannerPreview').innerHTML='<img alt="" style="width:100%;max-height:220px;object-fit:contain" src="'+src+'">';
+   bannerFileError('');
+  };
+  img.onerror=()=>bannerFileError('Could not read this image.');
+  img.src=reader.result;
+ };
+ reader.onerror=()=>bannerFileError('Could not read this image.');
+ reader.readAsDataURL(f);
+}
+function saveBannerAdmin(){
+ if(BANNER_BUSY){toast('⏳ Updating online… please wait');return;}
+ const title=document.getElementById('bannerTitle').value.trim();
+ if(!title){bannerFileError('Enter banner title');return;}
+ const isNew=!BANNER_EDIT_ID;
+ if(isNew&&!BANNER_PENDING){bannerFileError('Choose an image or an MP4 video first');return;}
+ const list=(ADMIN_BANNERS||[builtinBannerAdmin()]).map(b=>Object.assign({},b));
+ let entry=isNew?null:list.find(b=>b.id===BANNER_EDIT_ID);
+ if(!entry){entry={id:'banner-'+Date.now()+'-'+Math.floor(Math.random()*100000),title:title,type:'image',mime:'',enabled:true,order:list.length,chunks:0,updatedAt:0};list.push(entry);}
+ const oldChunks=entry.chunks||0,pending=BANNER_PENDING;
+ entry.title=title;
+ entry.enabled=document.getElementById('bannerEnabled').checked;
+ entry.updatedAt=Date.now();
+ if(entry.type==='builtin'||entry.id==='builtin-winter'){entry.type='builtin';entry.mime='';entry.chunks=0;}
+ else if(pending){entry.type=pending.type;entry.mime=pending.mime;entry.chunks=Math.ceil(pending.base64.length/650000);}
+ const btn=document.getElementById('bannerSaveBtn');
+ BANNER_BUSY=true;btn.disabled=true;btn.textContent='⏳ SAVING BANNER...';bannerFileError('');
+ let chain=Promise.resolve();
+ if(pending&&entry.type!=='builtin'){
+  for(let i=0;i<entry.chunks;i++){
+   (function(i){chain=chain.then(()=>DB.collection('pettycash').doc('shop-banner-'+entry.id+'-'+i).set({version:1,data:pending.base64.slice(i*650000,(i+1)*650000)}));})(i);
+  }
+ }
+ chain.then(()=>writeBannerIndexAdmin(list)).then(()=>{
+  const jobs=[];
+  if(pending)for(let i=entry.chunks;i<oldChunks;i++)jobs.push(DB.collection('pettycash').doc('shop-banner-'+entry.id+'-'+i).delete().catch(()=>{}));
+  return Promise.all(jobs);
+ }).then(()=>{
+  ADMIN_BANNERS=normalizeBanners(list);BANNER_BUSY=false;
+  document.getElementById('bannerModal').classList.add('hidden');
+  BANNER_EDIT_ID=null;BANNER_PENDING=null;renderBannerAdmin();
+  toast(isNew?'✅ Banner added':'✅ Banner saved');
+ }).catch(e=>{
+  console.error(e);BANNER_BUSY=false;btn.disabled=false;btn.textContent='✅ SAVE BANNER';
+  bannerFileError('Could not save online. Check connection and try again.');
+ });
 }
 function renderManage(){
  if(!ADMIN)return;
@@ -2645,7 +2872,7 @@ async function registerFcmToken(){
 }
 if(ADMIN){loadOrders();notifyStateText();if('Notification' in window&&Notification.permission==='granted')registerFcmToken();}
 
-startShopSync();startItemsSync();if(ADMIN)loadMaster();
+startShopSync();startItemsSync();if(ADMIN){loadMaster();startBannerAdminSync();}
 updateCustomerUI();updateBadge();setPayment('CASH');startTracking();
 if(!ADMIN&&!CUSTOMER)setTab('login');
 </script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("service-worker.js").catch(function(){});}</script>
