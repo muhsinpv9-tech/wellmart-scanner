@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261222z13';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261222z14';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -124,6 +124,8 @@ body.cust .img-tile img{width:100%;height:104px;object-fit:contain;padding:4px;d
 @keyframes wmStep{to{transform:rotate(360deg)}}
 #winterBanner{transition:max-height .26s ease,opacity .26s ease,margin .26s ease;max-height:300px}
 #winterBanner.collapsed{max-height:0!important;opacity:0;margin-bottom:0!important;pointer-events:none}
+html,body{overscroll-behavior-y:none}
+#winterBanner{overflow-anchor:none}
 body.cust #offerSearchWrap{position:sticky;top:118px;z-index:30}
 .item-back-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .item-back-btn{width:40px;height:40px;border-radius:999px;background:#fff;color:#155e86;font-weight:900;font-size:20px;box-shadow:0 2px 8px rgba(15,60,90,.18);border:1px solid #d7e7f3;flex:0 0 auto}
@@ -190,7 +192,7 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261222z13"></script>
+  <script async src="winter-banner.js?v=20261222z14"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -507,7 +509,7 @@ function visibleBizs(){
  return BIZS.filter(b=>bizLiveOn(b.id)&&OFFERS.some(o=>bizOf(o)===b.id&&!o.paused)).map(b=>b.id);
 }
 function ensureCurrentBiz(){const v=visibleBizs();if(v.length&&v.indexOf(CURRENT_BIZ)<0)CURRENT_BIZ=v[0];return v;}
-function setBiz(b){CURRENT_BIZ=b;OFFER_CAT='all';OFFER_GROUP='';renderOffers();}
+function setBiz(b){CURRENT_BIZ=b;OFFER_CAT='all';OFFER_GROUP='';if(window.resetWinterBanner)resetWinterBanner();renderOffers();window.scrollTo(0,0);}
 function renderBizTabs(){
  const el=document.getElementById('bizTabs');if(!el)return;
  const v=ensureCurrentBiz();
@@ -829,11 +831,22 @@ function updateCountdowns(){
 }
 setInterval(updateCountdowns,1000);
 /* Christmas banner collapses fully once item scrolling starts; search stays sticky. */
-(function(){if(ADMIN)return;let collapsed=false;window.addEventListener('scroll',function(){
- const b=document.getElementById('winterBanner');if(!b||TAB!=='offers')return;
+(function(){if(ADMIN)return;let collapsed=false,lockUntil=0;
+function setC(c){collapsed=c;const b=document.getElementById('winterBanner');if(b)b.classList.toggle('collapsed',c);const v=document.getElementById('winterBannerVideo');if(v){if(c&&v.pause)v.pause();else if(!c&&v.play)v.play().catch(function(){});}}
+window.resetWinterBanner=function(){lockUntil=Date.now()+400;if(collapsed)setC(false);};
+window.addEventListener('scroll',function(){
+ if(TAB!=='offers'||Date.now()<lockUntil)return;
+ const b=document.getElementById('winterBanner');if(!b)return;
  const y=window.scrollY||0;
- if(!collapsed&&y>12){collapsed=true;b.classList.add('collapsed');const v=document.getElementById('winterBannerVideo');if(v&&v.pause)v.pause();}
- else if(collapsed&&y<=2){collapsed=false;b.classList.remove('collapsed');const v=document.getElementById('winterBannerVideo');if(v&&v.play)v.play().catch(function(){});}
+ if(!collapsed&&y>40){
+  /* Few items (Cafe/Mobile): collapsing would shrink the page below the
+     viewport, scroll would snap to top and re-expand the banner in a loop.
+     Only collapse when enough content remains to stay scrollable. */
+  const bh=b.offsetHeight+12,docH=document.documentElement.scrollHeight,vh=window.innerHeight||0;
+  if(docH-bh<=vh+80)return;
+  lockUntil=Date.now()+350;setC(true);
+ }
+ else if(collapsed&&y<=2){lockUntil=Date.now()+350;setC(false);}
 },{passive:true});})();
 
 function remarksHtml(o){
