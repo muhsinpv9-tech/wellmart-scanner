@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261222z6';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261222z7';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -126,7 +126,7 @@ button:active{transform:scale(.94)}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div>
-  <script async src="winter-banner.js?v=20261222z6"></script>
+  <script async src="winter-banner.js?v=20261222z7"></script>
   <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
   <div id="offerSearchWrap" class="relative mb-3">
@@ -146,7 +146,7 @@ button:active{transform:scale(.94)}
   <button class="font-black text-sky-800 bg-white rounded-full px-4 py-2 shadow mb-3" onclick="backFromItem()">← BACK</button>
   <div class="bg-white rounded-3xl shadow overflow-hidden">
    <div class="relative bg-white"><div id="itemNoImg" class="hidden w-full h-80 items-center justify-center text-8xl">📦</div><img id="itemImg" class="w-full h-80 object-contain p-4" alt="">
-   <span id="itemTag" class="absolute top-3 left-3 bg-red-600 text-white text-xs font-black px-3 py-1 rounded-full">OFFER</span><img id="itemWeekendTag" class="hidden absolute top-3 left-3 w-36 max-w-[45%] pointer-events-none" alt="WEEKEND DEALS"><img id="itemHappyTag" class="hidden absolute top-3 left-3 w-36 max-w-[45%] pointer-events-none" alt="HAPPY HOUR"></div>
+   <span id="itemTag" class="absolute top-3 left-3 bg-red-600 text-white text-xs font-black px-3 py-1 rounded-full">OFFER</span><img id="itemWeekendTag" class="hidden absolute top-3 left-3 w-28 max-w-[36%] pointer-events-none" alt="WEEKEND DEALS"><img id="itemHappyTag" class="hidden absolute top-3 left-3 w-36 max-w-[45%] pointer-events-none" alt="HAPPY HOUR"></div>
    <div class="p-4">
     <div id="itemName" class="font-black text-2xl leading-tight"></div>
     <div id="itemUnit" class="font-bold text-slate-500 mt-1 hidden"></div>
@@ -633,11 +633,15 @@ function updateAppLiveUI(){
  updateFloatOrder();
 }
 function showStaffLogin(){STAFF_LOGIN=true;updateAppLiveUI();setTab('login');const n=document.getElementById('loginName');if(n)n.focus();}
-function countdownText(end){
+function countdownText(end,durationHours){
  const ms=Number(end||0)-Date.now();
  if(ms<=0)return '⏰ Offer ended';
+ /* 3-day (Weekend) offer: days only while more than 24h remains, time countdown in the last 24h. */
+ const isThreeDay=Number(durationHours)===72||(!Number(durationHours)&&ms>48*3600000);
+ if(isThreeDay&&ms>24*3600000){const days=Math.ceil(ms/86400000);return '⏰ Offer ends in '+days+(days===1?' day':' days');}
  const sec=Math.floor(ms/1000),d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60),ss=sec%60;
  const pad=n=>String(n).padStart(2,'0');
+ if(ms<=24*3600000)return '⏰ Offer ends in '+pad(Math.floor(sec/3600))+':'+pad(m)+':'+pad(ss);
  return '⏰ Offer ends in '+(d?d+'d ':'')+pad(h)+':'+pad(m)+':'+pad(ss);
 }
 function endLabel(end){return new Date(end).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
@@ -647,7 +651,7 @@ function updateCountdowns(){
  let itemExpired=false;
  document.querySelectorAll('[data-countdown-end]').forEach(el=>{
   const end=Number(el.getAttribute('data-countdown-end'));
-  el.textContent=countdownText(end);
+  el.textContent=countdownText(end,el.getAttribute('data-countdown-duration'));
   if(end&&Date.now()>end&&el.id!=='promoCountdown')itemExpired=true;
  });
  const ended=promoEnded();
@@ -752,7 +756,7 @@ function openItem(id){
  document.getElementById('itemAddBtn').classList.toggle('hidden',blocked);
  document.getElementById('itemQtyRow').classList.toggle('hidden',blocked);
  const cd=document.getElementById('itemCountdown');
- if(o.endsAt){cd.classList.remove('hidden');cd.setAttribute('data-countdown-end',o.endsAt);cd.textContent=countdownText(o.endsAt);}
+ if(o.endsAt){cd.classList.remove('hidden');cd.setAttribute('data-countdown-end',o.endsAt);cd.setAttribute('data-countdown-duration',o.durationHours||0);cd.textContent=countdownText(o.endsAt,o.durationHours);}
  else{cd.classList.add('hidden');cd.removeAttribute('data-countdown-end');}
  setTab('item');
 }
@@ -843,13 +847,13 @@ function renderOffers(){
    :'';
   return '<div class="offer-card bg-white rounded-2xl shadow overflow-hidden flex flex-col cursor-pointer'+(o.paused?' opacity-75':'')+'" style="animation-delay:'+Math.min(i*35,350)+'ms" onclick="openItem(\''+o.id+'\')">'
   +'<div class="relative bg-white">'+(o.img?'<img src="'+esc(o.img)+'" alt="'+esc(o.name)+'" loading="lazy" class="w-full h-36 object-contain p-2'+(o.paused?' grayscale':'')+'">':'<div class="w-full h-36 flex items-center justify-center text-5xl">🛒</div>')
-  +(o.weekend?'<img src="'+WEEKEND_TAG+'" alt="WEEKEND DEALS" class="absolute top-1 left-1 w-[48%] max-w-[100px] pointer-events-none" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))">':(o.happy?'<img src="'+HAPPY_TAG+'" alt="HAPPY HOUR" class="absolute top-1 left-1 w-[48%] max-w-[100px] pointer-events-none" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))">':(o.tag?(ADMIN
+  +(o.weekend?'<img src="'+WEEKEND_TAG+'" alt="WEEKEND DEALS" class="absolute top-1 left-1 w-[38%] max-w-[76px] pointer-events-none" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))">':(o.happy?'<img src="'+HAPPY_TAG+'" alt="HAPPY HOUR" class="absolute top-1 left-1 w-[48%] max-w-[100px] pointer-events-none" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))">':(o.tag?(ADMIN
      ?'<button class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full" title="Tap to edit tag" onclick="event.stopPropagation();openTagEdit(\''+o.id+'\')">'+esc(o.tag)+' ✏️</button>'
      :'<span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">'+esc(o.tag)+'</span>'):'')))
   +(ADMIN&&o.paused?'<span class="absolute '+((o.weekend||o.happy)?'top-2 right-2':(o.tag?'top-8 left-2':'top-2 left-2'))+' bg-slate-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">⏸️ LIVE: PAUSE</span>':'')
   +'</div>'
   +'<div class="p-2.5 flex flex-col gap-1.5 flex-1"><div class="font-bold text-[13px] leading-tight">'+esc(o.name)+'</div>'+(o.unit?'<div class="text-[11px] font-bold text-slate-400">'+esc(o.unit)+'</div>':'')+'<div class="flex-1"></div>'
-  +(o.endsAt&&!o.expired?'<div class="bg-red-50 border border-red-200 text-red-700 font-black text-[11px] rounded-full px-2 py-1 text-center" data-countdown-end="'+o.endsAt+'">'+countdownText(o.endsAt)+'</div>':'')
+  +(o.endsAt&&!o.expired?'<div class="bg-red-50 border border-red-200 text-red-700 font-black text-[11px] rounded-full px-2 py-1 text-center" data-countdown-end="'+o.endsAt+'" data-countdown-duration="'+(o.durationHours||0)+'">'+countdownText(o.endsAt,o.durationHours)+'</div>':'')
   +(ADMIN
      ?'<div class="flex items-center gap-1.5">'+(o.offerPrice&&o.sellingPrice>o.price?'<span class="text-slate-400 line-through font-bold text-xs">'+money(o.sellingPrice)+'</span>':'')+'<span class="font-black text-base text-sky-800">'+money(o.price)+'</span>'
        +'</div>'
