@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z24';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z25';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -263,7 +263,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:#111"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z24"></script>
+  <script async src="default-banner.js?v=20261223z25"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -278,7 +278,7 @@ body.admin #headerName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
    <div id="pausedText" class="text-slate-500 font-bold mt-2">Sorry, we are fixing a technical issue.<br>Please check again soon.</div>
    <a href="tel:0562393777" class="inline-block mt-4 bg-yellow-400 text-slate-900 font-black rounded-full px-5 py-3">📞 Call 056 239 3777</a>
   </div>
-  <div id="adminLiveBar" class="hidden items-center gap-2 mb-2"><div id="adminLiveTitle" class="font-black text-sky-800 flex-1 min-w-0">Live Items</div><button type="button" id="liveExpandBtn" class="expand-btn hidden" onclick="toggleExpand('live')">👁 VIEW</button><button type="button" id="adminFilterBtn" class="fs-btn" onclick="openAdminFilter()">🔍 Filter</button><button type="button" id="adminSortBtn" class="fs-btn" onclick="openAdminSort()">↕️ Sort</button></div>
+  <div id="adminLiveBar" class="hidden items-center gap-2 mb-2"><div id="adminLiveTitle" class="font-black text-sky-800 flex-1 min-w-0">Live Items</div><button type="button" id="liveExpandBtn" class="expand-btn hidden" onclick="toggleExpand('live')">👁 VIEW</button><button type="button" id="adminFilterBtn" class="fs-btn" onclick="openAdminFilter()">🔍 Filter</button></div>
   <div id="adminFsModal" class="hidden fixed inset-0 z-[90] bg-black/50 items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeAdminFs()"><div class="fs-sheet"><div class="flex items-center gap-2 px-4 pt-4 pb-2" style="flex:0 0 auto"><div id="adminFsTitle" class="font-black text-xl text-slate-900 flex-1">Filters</div><button type="button" class="w-9 h-9 rounded-full bg-slate-100 font-black" onclick="closeAdminFs()">✕</button></div><div id="adminFsBody"></div><div id="adminFsFoot"></div></div></div>
   <div id="offerGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
  </section>
@@ -1255,7 +1255,7 @@ function renderOffers(){
  const catList=(CURRENT_BIZ!=='market'||OFFER_CAT==='all')?(OFFER_GROUP?bizOffers.filter(o=>String(o.group||'').trim()===OFFER_GROUP):bizOffers):bizOffers.filter(o=>itemCategory(o)===OFFER_CAT);
  let list=words.length?catList.filter(o=>{const hay=(o.name+' '+(o.masterName||'')+' '+(o.barcode||'')).toUpperCase();return words.every(w=>hay.indexOf(w)>=0);}):catList;
  if(ADMIN){list=list.filter(adminMatchesFilters);adminSortList(list);}
- const _lb=document.getElementById('adminLiveBar');if(_lb){_lb.classList.toggle('hidden',!ADMIN);_lb.classList.toggle('flex',!!ADMIN);const _lt=document.getElementById('adminLiveTitle');if(_lt)_lt.textContent='Live Items ('+list.length+')';const _fc=adminFilterCount(),_fb=document.getElementById('adminFilterBtn');if(_fb){_fb.textContent='🔍 Filter'+(_fc?' ('+_fc+')':'');_fb.classList.toggle('active',_fc>0);}const _sb=document.getElementById('adminSortBtn');if(_sb)_sb.classList.toggle('active',ADMIN_SORT!=='default');const _eb=document.getElementById('liveExpandBtn');if(_eb){_eb.classList.toggle('hidden',!(ADMIN&&list.length>1));_eb.textContent=EXPANDED.live?'🙈 HIDE':'👁 VIEW ('+list.length+')';}}
+ const _lb=document.getElementById('adminLiveBar');if(_lb){_lb.classList.toggle('hidden',!ADMIN);_lb.classList.toggle('flex',!!ADMIN);const _lt=document.getElementById('adminLiveTitle');if(_lt)_lt.textContent='Live Items ('+list.length+')';const _fc=adminFilterCount()+(ADMIN_SORT!=='default'?1:0),_fb=document.getElementById('adminFilterBtn');if(_fb){_fb.textContent='🔍 Filter'+(_fc?' ('+_fc+')':'');_fb.classList.toggle('active',_fc>0);}const _eb=document.getElementById('liveExpandBtn');if(_eb){_eb.classList.toggle('hidden',!(ADMIN&&list.length>1));_eb.textContent=EXPANDED.live?'🙈 HIDE':'👁 VIEW ('+list.length+')';}}
  if(!list.length&&words.length){
   document.getElementById('offerGrid').innerHTML='<div class="col-span-2 sm:col-span-3 text-center py-10 text-slate-500 font-bold">🔍 No item found for &quot;'+esc(OFFER_SEARCH)+'&quot;<br><span class="text-sm">Try another name, or call <a class="text-sky-700" href="tel:0562393777">056 239 3777</a></span></div>';
   return;
@@ -1533,7 +1533,6 @@ function setAdminFsValue(k,v){if(k==='sort')ADMIN_SORT=v;else ADMIN_FILTER[k]=v;
 function openAdminFilter(){openAdminFs('offer');}
 function setAdminFilter(k,v){setAdminFsValue(k,v);}
 function clearAdminFilters(){Object.keys(ADMIN_FILTER).forEach(k=>ADMIN_FILTER[k]='');ADMIN_SORT='default';renderOffers();renderAdminFs();}
-function openAdminSort(){openAdminFs('sort');}
 function setAdminSort(v){setAdminFsValue('sort',v);}
 function toggleFindItems(){ITEMS_FIND=!ITEMS_FIND;renderItems(true);}
 function syncItemNames(src){
