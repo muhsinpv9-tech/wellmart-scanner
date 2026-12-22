@@ -11,7 +11,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261222z16';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261222z17';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -156,6 +156,7 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
  body.cust .border-sky-100,body.cust .border-sky-200{border-color:#2a3d55!important}
  body.cust .item-back-btn{background:#182435;color:#7cc4ee;border-color:#2a3d55}
 }
+button{transition:transform .08s ease,filter .08s ease}button:active{transform:scale(.94);filter:brightness(.92)}#onlineLock{position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center}#onlineLock.hidden{display:none}.online-spin{width:44px;height:44px;border-radius:999px;border:6px solid #bae6fd;border-top-color:#0284c7;animation:wmspin .8s linear infinite;margin:0 auto 10px}@keyframes wmspin{to{transform:rotate(360deg)}}
 </style></head>
 <body class="text-slate-800">
 <header id="appHeader" class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
@@ -169,6 +170,7 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
    </div>
   </div>
   <button id="profileBtn" type="button" aria-label="Change customer name or mobile number" title="Change name / mobile number" class="hidden shrink-0 w-10 h-10 rounded-full bg-white/20 text-white text-xl leading-none" onclick="openProfile()">👤</button>
+  <button id="shopRefreshBtn" type="button" class="hidden shrink-0 bg-white/20 text-white font-black rounded-full px-3 py-1.5 text-xs whitespace-nowrap" onclick="refreshShopSide()">↻ Refresh</button>
   <button id="shopLogoutBtn" type="button" class="hidden ml-auto shrink-0 bg-white/20 text-white font-black rounded-full px-3 py-1.5 text-xs whitespace-nowrap" onclick="shopLogout()">🚪 LOGOUT</button>
  </div>
  <nav id="mainNav" class="max-w-3xl mx-auto flex" style="background:rgba(0,0,0,.18)">
@@ -177,7 +179,7 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
    <button id="cartTab" class="tab-btn" data-tab="cart" onclick="setTab('cart')">🧺 CART <span id="cartBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="manageTab" class="tab-btn hidden" data-tab="manage" onclick="setTab('manage')">🛠️ MANAGE</button>
   <button id="ordersTab" class="tab-btn hidden" data-tab="orders" onclick="setTab('orders')">📋 ORDERS <span id="ordersBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
-  <button id="deliveredTab" class="tab-btn hidden" data-tab="delivered" onclick="setTab('delivered')" style="font-size:9px">✅ DELIVERED ORDERS <span id="deliveredBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
+  <button id="deliveredTab" class="tab-btn hidden" data-tab="delivered" onclick="setTab('delivered')" style="font-size:9px">⚠️ COMPLAINTS <span id="deliveredBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[11px] hidden">0</span></button>
   <button id="historyTab" class="tab-btn" data-tab="history" onclick="setTab('history')">🕘 HISTORY</button>
  </nav>
 </header>
@@ -199,7 +201,7 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
  </section>
  <section id="tab-offers">
   <div id="winterBanner" class="rounded-xl overflow-hidden mb-3" style="background:#7d0a1e"><div id="bannerSlides"><div class="banner-slide active" data-banner-type="builtin"><video id="winterBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="Merry Christmas offers" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#7d0a1e"></video></div></div><div id="bannerDots"></div><div id="bannerBuiltinHolder" style="display:none"></div></div>
-  <script async src="winter-banner.js?v=20261222z16"></script>
+  <script async src="winter-banner.js?v=20261222z17"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -286,6 +288,7 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
   <div class="bg-white rounded-2xl shadow p-4 mb-3">
    <div class="font-black text-sky-800 text-lg">🔔 NEW ORDER NOTIFICATIONS</div>
    <div id="notifyState" class="text-xs font-bold text-slate-500 mt-0.5">Checking notification status...</div>
+   <div class="flex items-center gap-2 mt-2"><span class="font-black text-sky-800 text-sm shrink-0">🎵 Sound</span><select id="notifySoundSel" class="flex-1 min-w-0 border-2 border-sky-100 rounded-full px-3 py-2.5 font-black outline-none" onchange="setNotifySound(this.value)"><option value="loud">🔊 Loud beep</option><option value="double">🔔 Double beep</option><option value="alarm">🚨 Alarm tone</option><option value="silent">🔇 Silent (vibrate only)</option></select><button type="button" class="bg-sky-100 text-sky-800 font-black rounded-full px-4 py-2.5 shrink-0" onclick="testNotifySound()">▶ TEST</button></div>
    <button id="notifyBtn" class="w-full bg-sky-700 text-white font-black rounded-full py-3 mt-2" onclick="enableOrderNotifications()">🔔 ENABLE NOTIFICATIONS + SOUND</button>
    <button id="installBtn" class="hidden w-full bg-green-600 text-white font-black rounded-full py-3 mt-2" onclick="installApp()">📲 INSTALL APP ON THIS PHONE</button>
    <div class="text-xs font-bold text-slate-500 mt-1.5">Install this page on the home screen (Share → Add to Home Screen on iPhone), then enable notifications. New orders ring and show a badge while the shop app is open or in the background.</div>
@@ -320,17 +323,15 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
  </section>
  <section id="tab-orders" class="hidden">
   <div class="font-black text-sky-800 mb-2">Customer Orders <span id="ordersCount" class="text-slate-500 text-sm"></span></div>
-  <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mb-3">
-   <div class="font-black text-amber-800 text-sm">🔗 Merge orders: select 2 orders from the same customer</div>
-   <div id="mergeSelInfo" class="text-xs font-bold text-slate-600 mt-1">No orders selected</div>
+  <div id="mergeBar" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mb-3">
+   <div id="mergeSelInfo" class="text-xs font-bold text-slate-600">No orders selected</div>
    <button id="mergeOrdersBtn" class="hidden w-full mt-2 font-black rounded-full py-3 bg-amber-500 text-white" onclick="mergeSelectedOrders()">🔗 MERGE SELECTED ORDERS</button>
   </div>
   <div id="ordersList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">Loading orders...</div></div>
  </section>
  <section id="tab-delivered" class="hidden">
-  <div class="font-black text-sky-800 mb-2">✅ Delivered Orders — Feedback / Issues <span id="deliveredCount" class="text-slate-500 text-sm"></span></div>
-  <div class="text-xs font-bold text-slate-500 mb-3">Orders that came back: not received, item missing or any customer feedback.</div>
-  <div id="deliveredList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No feedback / returned orders</div></div>
+  <div class="font-black text-sky-800 mb-2">⚠️ Complaints <span id="deliveredCount" class="text-slate-500 text-sm"></span></div>
+  <div id="deliveredList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No complaints</div></div>
  </section>
  <section id="tab-history" class="hidden">
   <div class="font-black text-sky-800 mb-2">🕘 Order History <span id="historyCount" class="text-slate-500 text-sm"></span></div>
@@ -338,6 +339,7 @@ body.cust #itemAddBtn{padding-top:10px;padding-bottom:10px;font-size:16px}
  </section>
 </main>
 <button id="floatOrder" class="hidden fixed right-3 bottom-4 z-40 w-auto max-w-[calc(100%-24px)] bg-green-600 text-white font-black text-sm rounded-full py-2.5 px-4 whitespace-nowrap" onclick="goToCart()"></button>
+<div id="onlineLock" class="hidden"><div class="bg-white rounded-3xl shadow-2xl px-8 py-6 text-center"><div class="online-spin"></div><div class="font-black text-sky-800">⏳ Updating online… Please wait</div></div></div>
 <div id="mergeModal" class="hidden fixed inset-0 z-[60] bg-black/60 flex items-end sm:items-center justify-center p-3">
  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 page-anim">
   <div class="text-4xl text-center">➕📦</div>
@@ -668,7 +670,7 @@ const ADMIN=false; /* customer root: shop side is not available here */
 function shopLogout(){try{localStorage.removeItem('wellmart_customer');}catch(e){}location.href='./';}
 if(ADMIN){
  document.getElementById('appHeader').style.background='linear-gradient(135deg,#16a34a,#14532d)';
- const hs=document.getElementById('headerSub');if(hs)hs.textContent='🛵 DELIVERY MANAGEMENT';
+ const hs=document.getElementById('headerSub');if(hs)hs.textContent='🛵 DELIVERY MANAGEMENT';const _rb=document.getElementById('shopRefreshBtn');if(_rb)_rb.classList.remove('hidden');const _lb=document.getElementById('shopLogoutBtn');if(_lb)_lb.classList.remove('hidden');
  const wa=document.getElementById('headerWhatsApp');if(wa)wa.classList.add('hidden');
  const st=document.getElementById('shopTabBtn');if(st)st.textContent='🔥 OFFERS';
  const hn=document.getElementById('headerName');if(hn)hn.style.fontSize='16px';
@@ -2311,10 +2313,66 @@ function orderItemLineHtml(i){
 function orderItemsListHtml(items){
  return '<div class="mt-2 space-y-0.5">'+(items||[]).map(orderItemLineHtml).join('')+'</div>';
 }
+
+/* Manage-app order rules on web: qty staging, online lock, cancel, sound */
+let ORDER_BUSY=false,CANCEL_ARM='',CANCEL_AT=0,HISTORY_VIEW={};
+let STAGED_QTY={};try{STAGED_QTY=JSON.parse(localStorage.getItem('wellmart_staged_qty')||'{}')||{};}catch(e){STAGED_QTY={};}
+function saveStagedQty(){try{localStorage.setItem('wellmart_staged_qty',JSON.stringify(STAGED_QTY));}catch(e){}}
+function stagedItems(o){
+ const st=STAGED_QTY[o.id];
+ return (o.items||[]).map((i,idx)=>{const c=Object.assign({},i);if(st&&st[idx]!=null){c.qty=Math.max(0,Math.min(itemOrigQty(c),Number(st[idx])||0));c.noStock=c.qty===0;}return c;});
+}
+function hasStagedQty(o){
+ const st=STAGED_QTY[o.id];if(!st)return false;
+ return (o.items||[]).some((i,idx)=>st[idx]!=null&&(Number(st[idx])||0)!==(Number(i.qty)||0));
+}
+function stagedTotal(o){return Math.round(stagedItems(o).reduce((sum,i)=>sum+(Number(i.price)||0)*(Number(i.qty)||0),0)*100)/100;}
+function stagedHasItems(o){return stagedItems(o).some(i=>(Number(i.qty)||0)>0);}
+function beginOrderOnline(){
+ if(ORDER_BUSY)return false;
+ ORDER_BUSY=true;const el=document.getElementById('onlineLock');if(el)el.classList.remove('hidden');return true;
+}
+function endOrderOnline(){ORDER_BUSY=false;const el=document.getElementById('onlineLock');if(el)el.classList.add('hidden');}
+function refreshShopSide(){
+ if(!ADMIN)return;
+ if(ORDER_BUSY){toast('⏳ Updating online… please wait');return;}
+ renderOrders();renderHistory();renderDelivered();renderManage();renderBannerAdmin();toast('↻ Refreshed');
+}
+function cancelOrderAdmin(id){
+ const o=ORDERS[id];if(!o||!DB||ORDER_BUSY)return;
+ if(CANCEL_ARM!==id||Date.now()-CANCEL_AT>=5000){
+  CANCEL_ARM=id;CANCEL_AT=Date.now();renderOrders();
+  setTimeout(()=>{if(CANCEL_ARM===id){CANCEL_ARM='';renderOrders();}},5100);
+  toast('Tap CANCEL ORDER again to confirm');return;
+ }
+ CANCEL_ARM='';
+ if(!beginOrderOnline())return;
+ const items=stagedItems(o);
+ const ref=DB.collection('pettycash').doc('customer-orders');
+ DB.runTransaction(tx=>tx.get(ref).then(doc=>{
+  const orders=(doc.exists&&doc.data().orders)||{};const ord=orders[id];
+  if(!ord)throw new Error('missing');
+  if(['NEW','ACCEPTED','PROCESSING'].indexOf(ord.status)<0)throw new Error('status');
+  const upd={};
+  upd['orders.'+id+'.items']=items;upd['orders.'+id+'.total']=0;
+  upd['orders.'+id+'.status']='CANCELLED';upd['orders.'+id+'.cancelledAt']=Date.now();
+  upd['orders.'+id+'.itemsUpdatedAt']=Date.now();
+  tx.update(ref,upd);
+ })).then(()=>{
+  delete STAGED_QTY[id];saveStagedQty();endOrderOnline();toast('✖ Order cancelled — NO STOCK');
+ }).catch(e=>{console.error(e);endOrderOnline();toast('Could not cancel order');});
+}
+function toggleHistoryView(id){HISTORY_VIEW[id]=!HISTORY_VIEW[id];renderHistory();}
+function notifySoundChoice(){try{return localStorage.getItem('wellmart_notify_sound')||'loud';}catch(e){return 'loud';}}
+function setNotifySound(v){
+ try{localStorage.setItem('wellmart_notify_sound',v);}catch(e){}
+ playOrderSound();
+}
+function testNotifySound(){playOrderSound();toast('🔔 Test notification sound');}
 function shopOrderItemsHtml(o){
  const editable=['NEW','ACCEPTED','PROCESSING'].indexOf(o.status)>=0;
  if(!editable)return orderItemsListHtml(o.items);
- return '<div class="mt-2 space-y-1.5">'+(o.items||[]).map((i,idx)=>{
+ return '<div class="mt-2 space-y-1.5">'+stagedItems(o).map((i,idx)=>{
   const qty=Number(i.qty)||0,orig=itemOrigQty(i);
   const nameHtml=qty<=0
    ?'<s class="text-slate-400">'+esc(i.name)+'</s> <span class="inline-block bg-red-600 text-white font-black text-[11px] rounded-full px-2 py-0.5 align-middle">NO STOCK</span>'
@@ -2326,31 +2384,18 @@ function shopOrderItemsHtml(o){
   +'<button aria-label="Restore quantity" class="w-9 h-9 rounded-full bg-green-100 text-green-700 font-black text-xl leading-none" '+(qty>=orig?'disabled style="opacity:.35"':'')+' onclick="adjustOrderItemQty(\''+o.id+'\','+idx+',1)">+</button>'
   +'</span><span class="ord-amt font-bold">'+money(i.price*qty)+'</span></div>';
  }).join('')+'</div>'
- +'<div class="text-[11px] font-bold text-slate-400 mt-1">Tap − to reduce quantity. 0 = NO STOCK for customer.</div>';
+ +(hasStagedQty(o)?'<div class="bg-amber-50 border-2 border-amber-300 rounded-xl px-3 py-2 mt-2 font-black text-amber-700 text-xs text-center">⏳ Quantity change NOT sent to customer yet — tap ACCEPT ORDER / MARK SHIPPED below to send it</div>':'<div class="text-[11px] font-bold text-slate-400 mt-1">Tap − to reduce quantity. 0 = NO STOCK. Change goes to customer only on Accept / Shipped.</div>');
 }
 function adjustOrderItemQty(id,idx,delta){
- if(!ADMIN||!DB)return;
+ if(!ADMIN)return;
  const o=ORDERS[id];if(!o)return;
  if(['NEW','ACCEPTED','PROCESSING'].indexOf(o.status)<0){toast('Order already shipped — items cannot be changed');return;}
- const ref=DB.collection('pettycash').doc('customer-orders');
- DB.runTransaction(tx=>tx.get(ref).then(doc=>{
-  const orders=(doc.exists&&doc.data().orders)||{};
-  const ord=orders[id];if(!ord)throw new Error('missing');
-  if(['NEW','ACCEPTED','PROCESSING'].indexOf(ord.status)<0)throw new Error('shipped');
-  const items=(ord.items||[]).map(i=>Object.assign({},i));
-  const it=items[idx];if(!it)throw new Error('missing');
-  const orig=itemOrigQty(it);
-  const qty=Math.max(0,Math.min(orig,(Number(it.qty)||0)+delta));
-  it.origQty=orig;it.qty=qty;it.noStock=(qty===0);
-  const total=Math.round(items.reduce((sum,i)=>sum+(Number(i.price)||0)*(Number(i.qty)||0),0)*100)/100;
-  const upd={};
-  upd['orders.'+id+'.items']=items;
-  upd['orders.'+id+'.total']=total;
-  upd['orders.'+id+'.itemsUpdatedAt']=Date.now();
-  tx.update(ref,upd);
-  return {qty:qty,name:it.name};
- })).then(r=>{toast(r.qty===0?'🚫 NO STOCK: '+r.name:'Quantity updated: '+r.name+' × '+r.qty);})
- .catch(e=>{console.error(e);toast(e&&e.message==='shipped'?'Order already shipped — items cannot be changed':'Could not update item');});
+ const items=stagedItems(o);const it=items[idx];if(!it)return;
+ const orig=itemOrigQty(it);
+ const qty=Math.max(0,Math.min(orig,(Number(it.qty)||0)+delta));
+ if(!STAGED_QTY[id])STAGED_QTY[id]={};
+ STAGED_QTY[id][idx]=qty;saveStagedQty();
+ renderOrders();
 }
 function renderTrackOrders(allList){
  const list=(allList||[]).filter(o=>o.status!=='DONE'&&o.status!=='MERGED'&&o.status!=='CANCELLED'&&orderHasItems(o));
@@ -2428,6 +2473,7 @@ function renderMergeBar(){
  if(!info||!btn)return;
  MERGE_SEL=MERGE_SEL.filter(id=>ORDERS[id]&&ORDERS[id].status!=='DONE'&&ORDERS[id].status!=='MERGED'&&ORDERS[id].status!=='NOT_DELIVERED');
  if(MERGE_SEL.length===2&&!sameMobileOrders(ORDERS[MERGE_SEL[0]],ORDERS[MERGE_SEL[1]]))MERGE_SEL=[MERGE_SEL[0]];
+ const bar=document.getElementById('mergeBar');if(bar)bar.classList.toggle('hidden',!MERGE_SEL.length);
  info.textContent=MERGE_SEL.length?MERGE_SEL.length+' order(s) selected • 📱 '+(ORDERS[MERGE_SEL[0]].mobile||ORDERS[MERGE_SEL[0]].phone||'')+(MERGE_SEL.length===1?' — select one more with same mobile number':' — same mobile, ready to merge'):'No orders selected — merge only same mobile number';
  btn.classList.toggle('hidden',MERGE_SEL.length!==2);
 }
@@ -2439,6 +2485,8 @@ function mergeSelectedOrders(){
  if(!sameMobileOrders(target,other)){toast('Merge only orders with the same mobile number');MERGE_SEL=[];renderOrders();return;}
  if([target,other].some(o=>o.status==='SHIPPED'||o.status==='DONE'||o.status==='MERGED'||o.status==='NOT_DELIVERED')){toast('Shipped/delivered orders cannot be merged');return;}
  if([target,other].some(o=>o.mergeRequest&&o.mergeRequest.status==='pending')){toast('Decide the pending add-items request first');return;}
+ if(hasStagedQty(target)||hasStagedQty(other)){toast('Accept the order first — quantity change is not sent yet');return;}
+ if(!beginOrderOnline())return;
  const items=(target.items||[]).map(i=>Object.assign({},i));
  (other.items||[]).forEach(mi=>{
   const ex=items.find(i=>i.name===mi.name&&Number(i.price)===Number(mi.price));
@@ -2459,8 +2507,8 @@ function mergeSelectedOrders(){
  upd['orders.'+other.id+'.mergedInto']=target.id;
  upd['orders.'+other.id+'.mergedAt']=Date.now();
  DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
-  MERGE_SEL=[];toast('Orders merged into one');
- }).catch(e=>{console.error(e);toast('Could not merge orders');});
+  MERGE_SEL=[];endOrderOnline();toast('Orders merged into one');
+ }).catch(e=>{console.error(e);endOrderOnline();toast('Could not merge orders');});
 }
 function reopenedByOf(o){
  if(o.reopenedBy==='shop'||o.reopenedBy==='customer')return o.reopenedBy;
@@ -2484,6 +2532,7 @@ function reopenDeliveredOrder(id){
  if(REOPEN_CONFIRM!==id){REOPEN_CONFIRM=id;renderHistory();setTimeout(()=>{if(REOPEN_CONFIRM===id){REOPEN_CONFIRM=null;renderHistory();}},4000);return;}
  REOPEN_CONFIRM=null;
  if(!DB){toast('No connection');return;}
+ if(!beginOrderOnline())return;
  const now=Date.now();
  const feedback={type:'Reopened by shop',text:'Shop reopened this delivered order for checking.',items:[],time:now,status:'open',by:'shop'};
  const upd={};
@@ -2494,10 +2543,10 @@ function reopenDeliveredOrder(id){
  upd['orders.'+id+'.reopenedAt']=now;
  DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
   o.feedback=feedback;o.reopenedBy='customer';o.reopenedAt=feedback.time;o.reopenedBy='shop';o.reopenedAt=now;
-  renderHistory();renderDelivered();
-  toast('Order reopened — see DELIVERED ORDERS');
+  endOrderOnline();renderHistory();renderDelivered();
+  toast('Order reopened — see COMPLAINTS');
   setTab('delivered');
- }).catch(e=>{console.error(e);toast('Could not reopen order');});
+ }).catch(e=>{console.error(e);endOrderOnline();toast('Could not reopen order');});
 }
 function renderHistory(){
  const el=document.getElementById('historyList');if(!el)return;
@@ -2508,6 +2557,31 @@ function renderHistory(){
  const cnt=document.getElementById('historyCount');
  if(cnt)cnt.textContent=list.length?'• '+list.length+' order(s)':'';
  if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No delivered orders yet</div>';return;}
+ if(ADMIN){
+  el.innerHTML=list.map(o=>{
+   const d=new Date(o.deliveredAt||o.mergedAt||o.cancelledAt||o.time);
+   const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+   const merged=o.status==='MERGED',cancelled=o.status==='CANCELLED'||orderAllCut(o);
+   const status=merged?'🔗 Merged':cancelled?'✖ Cancelled — NO STOCK':(orderPartial(o)?'✅ Partially Delivered':'✅ Delivered');
+   const open=!!HISTORY_VIEW[o.id];
+   return '<div class="bg-white rounded-2xl shadow p-3">'
+   +'<div class="flex items-center gap-2"><div class="flex-1 min-w-0"><div class="font-black truncate">'+esc(o.name||'Customer')+' • '+esc(o.id)+'</div>'
+   +'<div class="text-xs font-bold text-slate-500">'+status+' • '+when+' • '+money(o.total)+'</div></div>'
+   +'<button class="bg-sky-700 text-white font-black text-xs rounded-full px-3 py-2 shrink-0" onclick="toggleHistoryView(\''+o.id+'\')">'+(open?'HIDE':'VIEW')+'</button>'
+   +(!merged&&!cancelled?(o.feedback&&o.feedback.status!=='resolved'
+     ?'<button class="bg-purple-600 text-white font-black text-xs rounded-full px-3 py-2 shrink-0" onclick="setTab(\'delivered\')">COMPLAINTS</button>'
+     :'<button class="font-black text-xs rounded-full px-3 py-2 shrink-0 text-white '+(REOPEN_CONFIRM===o.id?'bg-red-600':'bg-purple-600')+'" onclick="reopenDeliveredOrder(\''+o.id+'\')">'+(REOPEN_CONFIRM===o.id?'TAP AGAIN':'REOPEN')+'</button>'):'')
+   +'</div>'
+   +(open?'<div class="mt-2 border-t border-slate-100 pt-2">'
+     +(o.phone?'<div class="font-bold text-sm"><a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • '+esc(o.payment):'')+'</div>':'')
+     +(o.building?'<div class="text-sm text-slate-600">📍 '+esc(o.building)+', Flat '+esc(o.flat)+'</div>':'')
+     +orderItemsListHtml(o.items)+remarksHtml(o)+reopenLabelHtml(o)
+     +(o.feedback&&o.feedback.status!=='resolved'?'<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3"><div class="font-black text-amber-700">💬 '+esc(o.feedback.type||'Issue')+'</div>'+(o.feedback.text?'<div class="text-sm font-bold text-slate-700 mt-1">'+esc(o.feedback.text)+'</div>':'')+feedbackItemsHtml(o.feedback)+'</div>':'')
+     +'</div>':'')
+   +'</div>';
+  }).join('');
+  return;
+ }
  el.innerHTML=list.map(o=>{
   const d=new Date(o.deliveredAt||o.mergedAt||o.time);
   const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
@@ -2526,7 +2600,7 @@ const cs=ADMIN?null:custStatus(o);
   +(ADMIN&&o.feedback&&o.feedback.status!=='resolved'?'<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3"><div class="font-black text-amber-700">💬 '+(reopenedByOf(o)==='shop'?'Shop reopened':'Customer feedback')+': '+esc(o.feedback.type||'Issue')+'</div>'+(o.feedback.text?'<div class="text-sm font-bold text-slate-700 mt-1">'+esc(o.feedback.text)+'</div>':'')+feedbackItemsHtml(o.feedback)+'</div>':'')
   +reopenLabelHtml(o)
   +(ADMIN&&!merged?(o.feedback&&o.feedback.status!=='resolved'
-    ?'<button class="w-full mt-3 font-black rounded-full py-3 bg-purple-600 text-white" onclick="setTab(\'delivered\')">↩️ OPEN IN DELIVERED ORDERS</button>'
+    ?'<button class="w-full mt-3 font-black rounded-full py-3 bg-purple-600 text-white" onclick="setTab(\'delivered\')">↩️ OPEN IN COMPLAINTS</button>'
     :'<button class="w-full mt-3 font-black rounded-full py-3 '+(REOPEN_CONFIRM===o.id?'bg-red-600':'bg-purple-600')+' text-white" onclick="reopenDeliveredOrder(\''+o.id+'\')">'+(REOPEN_CONFIRM===o.id?'⚠️ TAP AGAIN TO REOPEN':'↩️ REOPEN ORDER')+'</button>'):'')
   +'</div>';
  }).join('');
@@ -2626,7 +2700,7 @@ function renderDelivered(){
  const cnt=document.getElementById('deliveredCount');
  if(cnt)cnt.textContent=list.length?'• '+list.length+' issue order(s)':'';
  if(!el)return;
- if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No feedback / returned orders</div>';return;}
+ if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No complaints</div>';return;}
  el.innerHTML=list.map(o=>{
   const d=new Date(o.time);
   const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
@@ -2654,15 +2728,16 @@ function renderDelivered(){
 }
 function resolveFeedback(id){
  const o=ORDERS[id];if(!o||!DB||!o.feedback)return;
+ if(!beginOrderOnline())return;
  const upd={};
  upd['orders.'+id+'.feedback.status']='resolved';
  upd['orders.'+id+'.feedback.resolvedAt']=Date.now();
  DB.collection('pettycash').doc('customer-orders').update(upd)
-  .then(()=>toast('Feedback resolved'))
-  .catch(e=>{console.error(e);toast('Could not update');});
+  .then(()=>{endOrderOnline();toast('Feedback resolved');})
+  .catch(e=>{console.error(e);endOrderOnline();toast('Could not update');});
 }
 function renderOrders(){
- const list=Object.values(ORDERS).filter(o=>o.status!=='DONE'&&o.status!=='MERGED'&&o.status!=='NOT_DELIVERED').sort((a,b)=>b.time-a.time);
+ const list=Object.values(ORDERS).filter(o=>o.status!=='DONE'&&o.status!=='MERGED'&&o.status!=='NOT_DELIVERED'&&o.status!=='CANCELLED').sort((a,b)=>b.time-a.time);
  renderMergeBar();
  document.getElementById('ordersCount').textContent='• '+list.length+' active';
  if(!list.length){document.getElementById('ordersList').innerHTML='<div class="text-slate-500 font-bold text-center py-8">No active orders</div>';return;}
@@ -2673,18 +2748,18 @@ function renderOrders(){
   const NEXT={NEW:['ACCEPTED','👍 ACCEPT ORDER'],ACCEPTED:['SHIPPED','🚚 MARK SHIPPED'],PROCESSING:['SHIPPED','🚚 MARK SHIPPED'],SHIPPED:['DONE','✅ MARK DELIVERED'],NOT_DELIVERED:['SHIPPED','🚚 MARK SHIPPED AGAIN']};
   const nxt=NEXT[o.status];
   const sel=MERGE_SEL.indexOf(o.id)>=0;
-  const allCut=!orderHasItems(o);
+  const allCut=!stagedHasItems(o);
   return '<div class="order-card bg-white rounded-2xl shadow p-3 '+(sel?'border-4 border-amber-400':o.status==='NOT_DELIVERED'?'border-4 border-red-500':'border-2 border-green-400')+'">'
   +'<div class="order-head"><span class="ord-status font-black '+(done?'text-slate-500':'text-green-600')+'">'+(STEP_LABEL[o.status]||o.status)+'</span>'
   +'<span class="ord-when text-xs text-slate-400 font-bold">'+when+'</span>'
-  +'<span class="ml-auto price-tag">'+money(o.total)+'</span></div>'
+  +'<span class="ml-auto price-tag">'+money(hasStagedQty(o)?stagedTotal(o):o.total)+'</span></div>'
   +(o.status==='NOT_DELIVERED'?'<div class="bg-red-50 border-2 border-red-400 rounded-2xl p-3 mt-2 font-black text-red-700 text-center">⚠️ CUSTOMER SAYS ORDER NOT RECEIVED'+(o.notDeliveredAt?' • '+new Date(o.notDeliveredAt).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')+'</div>':'')
   +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • <span class="price-tag text-xs">'+esc(o.payment)+'</span>':'')+'</div>'
   +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
   +shopOrderItemsHtml(o)
   +remarksHtml(o)
   +adminMergeHtml(o)
-  +(nxt&&allCut?'<button class="w-full mt-3 font-black rounded-full py-3 bg-red-600 text-white text-base" onclick="toast(\'All items are NO STOCK — call the customer\')">⚠️ ALL ITEMS NO STOCK — CALL CUSTOMER</button>':nxt?'<button class="w-full mt-3 font-black rounded-full py-3 bg-green-600 text-white text-base" onclick="setOrderStatus(\''+o.id+'\',\''+nxt[0]+'\')">'+nxt[1]+'</button>':'')
+  +(nxt&&allCut?'<button class="w-full mt-3 font-black rounded-full py-3 bg-red-600 text-white text-base" onclick="cancelOrderAdmin(\''+o.id+'\')">'+(CANCEL_ARM===o.id&&Date.now()-CANCEL_AT<5000?'⚠️ TAP AGAIN TO CANCEL ORDER':'✖ CANCEL ORDER')+'</button>':nxt?'<button class="w-full mt-3 font-black rounded-full py-3 bg-green-600 text-white text-base" onclick="setOrderStatus(\''+o.id+'\',\''+nxt[0]+'\')">'+nxt[1]+'</button>':'')
   +(o.status==='NOT_DELIVERED'?'':'<button class="w-full mt-2 font-black rounded-full py-2.5 '+(sel?'bg-amber-500 text-white':'bg-amber-100 text-amber-800')+'" onclick="toggleMergeSelect(\''+o.id+'\')">'+(sel?'✅ SELECTED FOR MERGE':'🔗 SELECT TO MERGE')+'</button>')
   +'</div>';
  }).join('');
@@ -2709,6 +2784,8 @@ function adminMergeHtml(o){
 function acceptMerge(id){
  const o=ORDERS[id];if(!o||!DB||!o.mergeRequest||o.mergeRequest.status!=='pending')return;
  if(o.status==='SHIPPED'||o.status==='DONE'||o.status==='NOT_DELIVERED'){toast('Already shipped — use NEW ORDER');return;}
+ if(hasStagedQty(o)){toast('Accept the order first — quantity change is not sent yet');return;}
+ if(!beginOrderOnline())return;
  const items=(o.items||[]).map(i=>Object.assign({},i));
  (o.mergeRequest.items||[]).forEach(mi=>{
   const ex=items.find(i=>i.name===mi.name&&Number(i.price)===Number(mi.price));
@@ -2723,11 +2800,12 @@ function acceptMerge(id){
  upd['orders.'+id+'.mergeRequest.status']='accepted';
  upd['orders.'+id+'.mergeRequest.decidedAt']=Date.now();
  DB.collection('pettycash').doc('customer-orders').update(upd)
-  .then(()=>toast('Items merged into order'))
-  .catch(e=>{console.error(e);toast('Could not merge');});
+  .then(()=>{endOrderOnline();toast('Items merged into order');})
+  .catch(e=>{console.error(e);endOrderOnline();toast('Could not merge');});
 }
 function rejectMerge(id){
  const o=ORDERS[id];if(!o||!DB||!o.mergeRequest||o.mergeRequest.status!=='pending')return;
+ if(!beginOrderOnline())return;
  const m=o.mergeRequest;
  const newId='ord-'+Date.now();
  const building=m.building||o.building||'',flat=m.flat||o.flat||'';
@@ -2742,25 +2820,34 @@ function rejectMerge(id){
  upd['orders.'+id+'.mergeRequest.decidedAt']=Date.now();
  upd['orders.'+id+'.mergeRequest.newOrderId']=newId;
  DB.collection('pettycash').doc('customer-orders').update(upd)
-  .then(()=>toast('Placed as separate new order'))
-  .catch(e=>{console.error(e);toast('Could not create new order');});
+  .then(()=>{endOrderOnline();toast('Placed as separate new order');})
+  .catch(e=>{console.error(e);endOrderOnline();toast('Could not create new order');});
 }
 function setOrderStatus(id,status){
- const o=ORDERS[id];if(!o||!DB)return;
- /* Delivered order status itself never resets/goes backwards.
-    Reopening (shop REOPEN in HISTORY, or customer feedback) only moves it
-    to the DELIVERED ORDERS feedback/issue page, status stays DONE. */
- if(o.status==='DONE'||o.status==='MERGED'){toast('Delivered order cannot be changed');return;}
+ const o=ORDERS[id];if(!o||!DB||ORDER_BUSY)return;
+ if(o.status==='DONE'||o.status==='MERGED'||o.status==='CANCELLED'){toast('Delivered order cannot be changed');return;}
  const ALLOWED={NEW:['ACCEPTED'],ACCEPTED:['PROCESSING','SHIPPED'],PROCESSING:['SHIPPED'],NOT_DELIVERED:['SHIPPED'],SHIPPED:['DONE']};
  if(!ALLOWED[o.status]||ALLOWED[o.status].indexOf(status)<0){toast('Order status cannot go backwards');return;}
- if((status==='ACCEPTED'||status==='SHIPPED')&&!orderHasItems(o)){toast('All items are NO STOCK — call the customer');return;}
- const upd={};upd['orders.'+id+'.status']=status;
- if(status==='ACCEPTED')upd['orders.'+id+'.acceptedAt']=Date.now();
- if(status==='SHIPPED')upd['orders.'+id+'.shippedAt']=Date.now();
- if(status==='DONE')upd['orders.'+id+'.deliveredAt']=Date.now();
- DB.collection('pettycash').doc('customer-orders').update(upd).then(()=>{
+ const commitStaged=(status==='ACCEPTED'||status==='SHIPPED')&&hasStagedQty(o);
+ if((status==='ACCEPTED'||status==='SHIPPED')&&!stagedHasItems(o)){toast('All items are NO STOCK — tap CANCEL ORDER');return;}
+ if(!beginOrderOnline())return;
+ const items=stagedItems(o),total=stagedTotal(o);
+ const ref=DB.collection('pettycash').doc('customer-orders');
+ DB.runTransaction(tx=>tx.get(ref).then(doc=>{
+  const orders=(doc.exists&&doc.data().orders)||{};const ord=orders[id];
+  if(!ord)throw new Error('missing');
+  if(!ALLOWED[ord.status]||ALLOWED[ord.status].indexOf(status)<0)throw new Error('status');
+  const upd={};upd['orders.'+id+'.status']=status;
+  if(commitStaged){upd['orders.'+id+'.items']=items;upd['orders.'+id+'.total']=total;upd['orders.'+id+'.itemsUpdatedAt']=Date.now();}
+  if(status==='ACCEPTED')upd['orders.'+id+'.acceptedAt']=Date.now();
+  if(status==='SHIPPED')upd['orders.'+id+'.shippedAt']=Date.now();
+  if(status==='DONE')upd['orders.'+id+'.deliveredAt']=Date.now();
+  tx.update(ref,upd);
+ })).then(()=>{
+  if(commitStaged){delete STAGED_QTY[id];saveStagedQty();}
+  endOrderOnline();
   if(status==='ACCEPTED')setTimeout(()=>{if(ORDERS[id]&&ORDERS[id].status==='ACCEPTED')setOrderStatus(id,'PROCESSING');},6000);
- }).catch(e=>{console.error(e);toast('Could not update');});
+ }).catch(e=>{console.error(e);endOrderOnline();toast('Could not update');});
 }
 
 /* ---------- Full catalogue (item master: final_merged_list.xlsx, 5,047 items) ---------- */
@@ -2814,7 +2901,8 @@ function unlockAudio(){try{if(!AUDIO_CTX)AUDIO_CTX=new (window.AudioContext||win
 document.addEventListener('pointerdown',unlockAudio,{once:false});
 function playOrderSound(){
  unlockAudio();if(!AUDIO_CTX)return;
- try{const t=AUDIO_CTX.currentTime;[880,1174,880,1174,1568].forEach((f,i)=>{const o=AUDIO_CTX.createOscillator(),g=AUDIO_CTX.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.001,t+i*0.22);g.gain.exponentialRampToValueAtTime(0.35,t+i*0.22+0.03);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.22+0.2);o.connect(g);g.connect(AUDIO_CTX.destination);o.start(t+i*0.22);o.stop(t+i*0.22+0.22);});}catch(e){}
+ const choice=notifySoundChoice();if(choice==='silent'){if(navigator.vibrate)navigator.vibrate([200,100,200,100,400]);return;}
+ try{const t=AUDIO_CTX.currentTime;const notes=choice==='double'?[880,880]:choice==='alarm'?[1568,1174,1568,1174,1568,1174]:[880,1174,880,1174,1568];notes.forEach((f,i)=>{const o=AUDIO_CTX.createOscillator(),g=AUDIO_CTX.createGain();o.type=choice==='alarm'?'square':'sine';o.frequency.value=f;g.gain.setValueAtTime(0.001,t+i*0.22);g.gain.exponentialRampToValueAtTime(choice==='alarm'?0.18:0.35,t+i*0.22+0.03);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.22+0.2);o.connect(g);g.connect(AUDIO_CTX.destination);o.start(t+i*0.22);o.stop(t+i*0.22+0.22);});}catch(e){}
  if(navigator.vibrate)navigator.vibrate([200,100,200,100,400]);
 }
 function updateOrdersBadge(){
@@ -2870,7 +2958,7 @@ async function registerFcmToken(){
   messaging.onMessage(payload=>{const d=(payload&&payload.data)||{};playOrderSound();NEW_ORDER_COUNT++;updateOrdersBadge();toast('🔔 NEW ORDER');});
  }catch(e){console.error('FCM',e);}
 }
-if(ADMIN){loadOrders();notifyStateText();if('Notification' in window&&Notification.permission==='granted')registerFcmToken();}
+if(ADMIN){loadOrders();notifyStateText();const _ns=document.getElementById('notifySoundSel');if(_ns)_ns.value=notifySoundChoice();if('Notification' in window&&Notification.permission==='granted')registerFcmToken();}
 
 startShopSync();startItemsSync();if(ADMIN){loadMaster();startBannerAdminSync();}
 updateCustomerUI();updateBadge();setPayment('CASH');startTracking();
