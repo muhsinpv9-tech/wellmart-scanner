@@ -109,7 +109,10 @@ body.cust .offer-card .card-count{height:15px;overflow:hidden;white-space:nowrap
 body.cust .offer-card .was-line{height:15px;overflow:hidden;white-space:nowrap;margin:0}
 body.cust .img-tile{margin:6px 6px 0;border-radius:12px;border:1px solid #e2e8f0;background:linear-gradient(180deg,#fff,#eef3f8);box-shadow:0 2px 6px rgba(15,60,90,.10);overflow:hidden}
 body.cust .img-tile img{width:100%;height:104px;object-fit:contain;padding:4px;display:block}
-.wm-spinner{position:relative;width:104px;height:104px;margin:0 auto}
+.wm-spinner{position:relative;width:104px;height:104px;margin:0 auto;flex:0 0 auto}
+#itemNoImg .wm-spinner{transform:scale(1.7)}
+.cart-spinner{display:flex;align-items:center;justify-content:center}
+.cart-spinner .wm-spinner{transform:scale(.58)}
 .wm-spinner .spokes{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:wmStep 1.2s steps(12) infinite}
 .wm-spinner .wmlogo{position:absolute;left:50%;top:50%;width:56%;height:56%;transform:translate(-50%,-50%);object-fit:contain}
 @keyframes wmStep{to{transform:rotate(360deg)}}
@@ -1042,7 +1045,7 @@ function renderCart(){
  document.getElementById('cartForm').classList.toggle('hidden',!keys.length);
  document.getElementById('cartList').innerHTML=keys.map(k=>{const i=CART[k];
   const oi=findOffer(k)||MASTER_BY_KEY[k];
-  const img=(oi&&oi.img)?'<img src="'+esc(oi.img)+'" alt="'+esc(i.name)+'" class="w-16 h-16 object-contain rounded-lg bg-white shrink-0 cursor-pointer" onclick="openItem(\''+k+'\')">':'<div class="w-16 h-16 shrink-0 overflow-hidden rounded-lg img-tile" style="margin:0">'+spinnerHtml()+'</div>';
+  const img=(oi&&oi.img)?'<img src="'+esc(oi.img)+'" alt="'+esc(i.name)+'" class="w-16 h-16 object-contain rounded-lg bg-white shrink-0 cursor-pointer" onclick="openItem(\''+k+'\')">':'<div class="w-16 h-16 shrink-0 overflow-hidden rounded-lg img-tile cart-spinner" style="margin:0">'+spinnerHtml()+'</div>';
   return '<div class="bg-white rounded-xl shadow px-3 py-2.5 flex items-center gap-2">'+img
   +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight">'+esc(i.name)+'</div>'
   +'<div class="text-xs text-slate-500 font-bold">'+money(i.price)+' × '+i.qty+' = <span class="text-sky-700">'+money(i.price*i.qty)+'</span></div></div>'
