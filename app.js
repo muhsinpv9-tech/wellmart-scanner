@@ -2059,6 +2059,13 @@ function bankTotal(){ return bankBal('magnetic')+bankBal('network')+bankBal('leg
 function shiftName(n){ return 'Shift '+n; }
 function paymentsLabel(n){ return 'Payments ('+shiftName(n)+')'; }
 function cashToCounterLabel(n){ return 'Less: Previous Shift Amount - Cash to Counter ('+shiftName(n)+')'; }
+
+function businessDayT(){ return (CASH.dayOpen&&CASH.dayStartT)?Number(CASH.dayStartT):Date.now(); }
+function fmtDayDate(t){ return new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}); }
+function fmtDayTime(t){ return new Date(t).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}); }
+function businessDayLine(){ const t=businessDayT(); return '📅 BUSINESS DAY: '+fmtDayDate(t)+(CASH.dayOpen&&CASH.dayStartT?' • Opened '+fmtDayTime(t):'')+' • Now '+fmtDayTime(Date.now()); }
+function updateCashDateTime(){ const el=document.getElementById('cashDateTime'); if(el) el.textContent='📅 '+fmtDayDate(Date.now())+'  •  🕙 '+fmtDayTime(Date.now()); const b=document.getElementById('businessDayLine'); if(b) b.textContent=businessDayLine(); }
+setInterval(updateCashDateTime,1000);
 function pettyReport(){
   const shifts=dayShifts();
   let since=CASH.dayStartT||0; const shiftRows=[]; let shiftTotals=0;
@@ -2175,7 +2182,7 @@ function dailyReportSections(){
 }
 function dailyReportHtml(){
   const {R,S,status,date}=dailyReportSections();
-  const ds=date.toLocaleDateString('en-GB')+'  '+date.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+  const ds='BUSINESS DAY: '+fmtDayDate(businessDayT())+'<br>Generated '+fmtDayDate(Date.now())+' '+fmtDayTime(Date.now());
   const cards=[['TOTAL CASH IN HAND',dispBal(R.cashTotal)],['SYSTEM SALE',R.system],['EXPENSES',R.totalExp],['BANK RECEIVED',R.card]]
     .map(x=>`<div class="card"><small>${x[0]}</small><b>AED ${fmt(x[1])}</b></div>`).join('');
   const secs=S.map(s=>`<section><h2>${escHtml(s.title)}</h2><table>${s.rows.map(r=>`<tr class="${r[2]?'total':''}"><td>${escHtml(r[0])}${r[3]&&r[3]!=='status'?` <span>${escHtml(r[3])}</span>`:''}</td><td>${r[3]==='status'?escHtml(r[1]):'AED '+fmt(r[1])}</td></tr>`).join('')}</table></section>`).join('');
@@ -2205,7 +2212,7 @@ function printDailyReport(){
 }
 async function shareDailyReport(){
   const {R,S,status,date}=dailyReportSections();
-  const lines=['WELLMART SUPERMARKET','DAILY REPORT - '+date.toLocaleDateString('en-GB'),''];
+  const lines=['WELLMART SUPERMARKET','DAILY REPORT - BUSINESS DAY: '+fmtDayDate(businessDayT())+' • Generated '+fmtDayTime(Date.now()),''];
   S.forEach(s=>{lines.push(s.title);s.rows.forEach(r=>lines.push('  '+r[0]+': '+(r[3]==='status'?r[1]:'AED '+fmt(r[1]))));lines.push('');});
   const text=lines.join('\n');
   try{
@@ -2385,6 +2392,7 @@ function ensureCloseLayout(rec){
   return {card,dyn,details,cashier,givenRow,closeBtn};
 }
 function renderCash(){
+  updateCashDateTime();
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=v;};
   ensureCashLayout();
   const openTxt='AED '+fmt(CASH.petty); set('mainCashTotal',openTxt); set('mainCashTotal2',openTxt);
@@ -3237,7 +3245,7 @@ function closeDay(){
   const R=pettyReport();
   CASH.bankMagBalance=(CASH.bankMagBalance||0)+dayCardMag;
   CASH.bankNetBalance=(CASH.bankNetBalance||0)+dayCardNet;
-  CASH.days=[...(CASH.days||[]),{date:new Date().toLocaleDateString(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,bankMagBalance:CASH.bankMagBalance,bankNetBalance:CASH.bankNetBalance,bankBalance:bankTotal(),openingChange:CASH.openingChange||0,counterChange:finalChange(),report:{grand:R.grand,totalExp:R.totalExp,cashOffice:R.cashOffice,cashTotal:R.cashTotal,system:R.system,reportTotal:R.reportTotal,expected:R.expected,diff:R.diff,tempCR:R.tempCR,tempDB:R.tempDB},t:Date.now(),snapshot:{petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expenses:CASH.expenses||[],incomes:CASH.incomes||[],transfers:CASH.transfers||[],bankToMain:CASH.bankToMain||0,bankMainEntries:CASH.bankMainEntries||[],openingChange:CASH.openingChange||0,counterAdds:CASH.counterAdds||[],shiftStarts:CASH.shiftStarts||[],dayStartT:CASH.dayStartT||0,lastCounterCloseT:CASH.lastCounterCloseT||0}}];
+  CASH.days=[...(CASH.days||[]),{date:fmtDayDate(businessDayT()),businessDayT:businessDayT(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,bankMagBalance:CASH.bankMagBalance,bankNetBalance:CASH.bankNetBalance,bankBalance:bankTotal(),openingChange:CASH.openingChange||0,counterChange:finalChange(),report:{grand:R.grand,totalExp:R.totalExp,cashOffice:R.cashOffice,cashTotal:R.cashTotal,system:R.system,reportTotal:R.reportTotal,expected:R.expected,diff:R.diff,tempCR:R.tempCR,tempDB:R.tempDB},t:Date.now(),snapshot:{petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expenses:CASH.expenses||[],incomes:CASH.incomes||[],transfers:CASH.transfers||[],bankToMain:CASH.bankToMain||0,bankMainEntries:CASH.bankMainEntries||[],openingChange:CASH.openingChange||0,counterAdds:CASH.counterAdds||[],shiftStarts:CASH.shiftStarts||[],dayStartT:CASH.dayStartT||0,lastCounterCloseT:CASH.lastCounterCloseT||0}}];
   CASH.petty=0; CASH.openingChange=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.counterAdds=[]; CASH.shiftStarts=[]; CASH.lastCounterCloseT=Date.now();
   const pe=document.getElementById('physicalCash'); if(pe) pe.value='';
   await saveCash(); showToast('✅ Day closed'); },'CLOSE DAY');
