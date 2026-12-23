@@ -88,6 +88,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     <div class="font-black tracking-wide text-sm whitespace-nowrap text-sky-900">UTILITY</div>
   </div>
   <div class="flex-1 overflow-y-auto px-6 py-8"><div class="w-full max-w-sm mx-auto space-y-3">
+    <button data-util="viewonly" onclick="openSection('viewonly')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#dcfce7;color:#166534;border:1px solid #86efac">👁 ITEM VIEW ONLY</button>
     <button data-util="check" onclick="openSection('check')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">🔎 ITEM CHECK</button>
     <button data-util="customer" onclick="openSection('customer')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#e2e8f0;color:#334155;border:1px solid #cbd5e1">👁️ CUSTOMER PREVIEW</button>
     <button onclick="openOrderHistory()" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🧾 ORDER HISTORY</button>
@@ -440,9 +441,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <div class="wmItemHeader bg-emerald-700 text-white sticky top-0 z-40">
   <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
     <div class="flex items-center gap-3">
-      <button onclick="backHome()" title="Home" class="w-12 h-12 bg-slate-900 rounded-2xl flex items-center justify-center text-2xl shrink-0 active:scale-95 transition-transform">🏠</button>
+      <button id="itemHomeBtn" onclick="itemHeaderBack()" title="Back" class="w-12 h-12 bg-slate-900 rounded-2xl flex items-center justify-center text-2xl shrink-0 active:scale-95 transition-transform">🏠</button>
       <div>
-        <div class="font-black text-lg leading-none">WELLMART</div>
+        <div id="itemHeaderTitle" class="font-black text-lg leading-none">WELLMART</div>
         <div class="text-[12px] text-emerald-200 leading-tight">Supermarket • Item<br>Master</div>
       </div>
     </div>
@@ -459,14 +460,14 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   <div class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
     <div class="flex items-center justify-between mb-3">
       <div class="text-xs tracking-widest text-slate-400 font-bold">SEARCH</div>
-      <div class="gseg">
+      <div class="gseg" id="modeSeg">
         <button id="mode-view-btn" onclick="setMode('view')">View</button>
         <button id="mode-add-btn" onclick="setMode('add')">To List</button>
       </div>
     </div>
     <div class="flex gap-2">
       <input id="unified-search-input" oninput="handleSearch()" onkeydown="searchEnter(event)" onpaste="handlePaste(event)" type="search" name="wellmart-item-search" placeholder="Search name / barcode..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-700 border border-slate-600 outline-none focus:border-emerald-500 text-[15px] text-white placeholder:text-slate-400" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" data-lpignore="true" data-1p-ignore>
-      <button onclick="openManualPopup()" title="Add item manually" class="w-12 h-12 shrink-0 rounded-2xl text-2xl font-black text-slate-900 shadow-lg shadow-amber-500/30 active:scale-95 transition-transform" style="background:linear-gradient(145deg,#fcd34d,#f59e0b)">+</button>
+      <button id="manualAddBtn" onclick="openManualPopup()" title="Add item manually" class="w-12 h-12 shrink-0 rounded-2xl text-2xl font-black text-slate-900 shadow-lg shadow-amber-500/30 active:scale-95 transition-transform" style="background:linear-gradient(145deg,#fcd34d,#f59e0b)">+</button>
       <button onclick="toggleCamera()" title="Scan barcode with camera" class="w-12 h-12 shrink-0 rounded-2xl text-xl text-white shadow-lg shadow-emerald-600/30 active:scale-95 transition-transform" style="background:linear-gradient(145deg,#10b981,#059669)">📷</button>
     </div>
     <div id="reader-container" class="hidden mt-3">
@@ -491,7 +492,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     <div class="text-4xl mb-2">🔍</div>
     <p class="font-bold">Item not found</p>
     <p class="text-xs text-slate-400 mt-1">Spelling / Barcode onnu koodi nokku</p>
-    <button onclick="openManualPopup()" class="mt-3 bg-amber-500 text-slate-900 px-4 py-2 rounded-xl font-bold text-sm">+ Manual Add Cheyyu</button>
+    <button id="noResultManualBtn" onclick="openManualPopup()" class="mt-3 bg-amber-500 text-slate-900 px-4 py-2 rounded-xl font-bold text-sm">+ Manual Add Cheyyu</button>
   </div>
 
   <div id="myListCard" class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
@@ -533,7 +534,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     </div>
   </div>
 
-  <div class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
+  <div id="orderStatusCard" class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
     <div class="flex items-center gap-1.5">
       <span class="font-black tracking-wide text-[13px] whitespace-nowrap">ORDER STATUS <span id="orderStatusCount"></span></span>
       <button onclick="startOrders();renderOrderStatus()" title="Reload" class="w-9 h-7 rounded-full font-black text-sm shrink-0" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">↻</button>
@@ -553,7 +554,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     </div>
   </div>
 
-  <div class="rounded-3xl overflow-hidden border border-slate-700">
+  <div id="itemBannerCard" class="rounded-3xl overflow-hidden border border-slate-700">
     <img src="banner.jpg" class="block w-full h-auto" alt="WellMart Supermarket - Shop Smart, Live Better">
   </div>
 
@@ -608,7 +609,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z81"></script>
+<script src="app.js?v=20261223z82"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

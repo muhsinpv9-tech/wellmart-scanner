@@ -106,6 +106,14 @@ let html5QrCode = null;
 let cameraOn = false;
 let lastDotTime = 0;
 let MODE = localStorage.getItem('wellmart_mode') === 'view' ? 'view' : 'add';
+let VIEW_ONLY=false;
+function itemHeaderBack(){ if(VIEW_ONLY){ VIEW_ONLY=false; applyViewOnly(); backUtility(); } else backHome(); }
+function applyViewOnly(){
+  ['modeSeg','manualAddBtn','noResultManualBtn','myListCard','orderStatusCard','itemBannerCard'].forEach(id=>{const el=document.getElementById(id); if(el) el.style.display=VIEW_ONLY?'none':'';});
+  const t=document.getElementById('itemHeaderTitle'); if(t) t.textContent=VIEW_ONLY?'ITEM VIEW ONLY':'WELLMART';
+  const hb=document.getElementById('itemHomeBtn'); if(hb) hb.textContent=VIEW_ONLY?'←':'🏠';
+  if(VIEW_ONLY){ MODE='view'; const h=document.getElementById('match-heading'); if(h) h.textContent='Matching Items - Tap to View'; }
+}
 let LIST_VIEW = localStorage.getItem('wellmart_list_view') === 'detailed' ? 'detailed' : 'compact';
 
 function setListView(view){
@@ -131,6 +139,7 @@ function exportOrder(){
 function nextSeq(){ return LIST.reduce((m,it)=>Math.max(m, it.seq||0), 0) + 1; }
 
 function setMode(mode){
+  if(VIEW_ONLY) mode='view';
   MODE = mode === 'view' ? 'view' : 'add';
   localStorage.setItem('wellmart_mode', MODE);
   const vb=document.getElementById('mode-view-btn'), ab=document.getElementById('mode-add-btn');
@@ -249,7 +258,7 @@ function showSingle(p){
     <div class="flex justify-between py-3"><span class="text-slate-400 text-sm">Live Stock</span><b>${p.stock}</b></div>
     <div class="flex justify-between py-3"><span class="text-slate-400 text-sm">CF</span><b>${p.cf || '-'}</b></div>
     <div class="flex justify-between py-3"><span class="text-slate-400 text-sm">Barcode</span><b class="font-mono">${p.barcode}</b></div>
-    <button onclick="addToListFromSearch('${p.barcode}')" class="w-full bg-emerald-600 text-white py-3 rounded-2xl font-bold mt-4">➕ Add to List</button>`;
+    ${VIEW_ONLY?'':`<button onclick="addToListFromSearch('${p.barcode}')" class="w-full bg-emerald-600 text-white py-3 rounded-2xl font-bold mt-4">➕ Add to List</button>`}`;
   const btn=document.getElementById('open-group-popup-btn');
   if(btn){ btn.onclick = ()=> openGroupPopup(p); btn.classList.remove('hidden'); }
 }
@@ -438,7 +447,7 @@ function openGroupPopup(p){
   document.getElementById('popup-rows').innerHTML = itemVariants(p).map(v=>`
     <tr onclick="showSingleByBarcode('${v.barcode}');openGroupPopup(PRODUCTS.find(x=>x.barcode==='${v.barcode}'))" class="cursor-pointer ${v.barcode===p.barcode?'bg-emerald-900/40 font-bold':''}"><td class="px-3 py-2">${v.cf||'-'}</td><td class="px-3 py-2 font-mono">${v.barcode}</td><td class="px-3 py-2 text-right">${v.cost.toFixed(2)}</td><td class="px-3 py-2 text-right">${v.mrp.toFixed(2)}</td><td class="px-3 py-2 text-right">${v.stock}</td></tr>`).join('');
   const addBtn=document.getElementById('popup-add-btn');
-  if(addBtn){ addBtn.textContent = '➕ Add to List'; addBtn.classList.remove('hidden'); addBtn.onclick = ()=> addFromPopup(p.barcode); }
+  if(addBtn){ if(VIEW_ONLY){ addBtn.classList.add('hidden'); } else { addBtn.textContent = '➕ Add to List'; addBtn.classList.remove('hidden'); addBtn.onclick = ()=> addFromPopup(p.barcode); } }
   const qc=document.getElementById('popup-qty-controls');
   if(qc){ qc.classList.add('hidden'); qc.classList.remove('flex'); }
   const share=document.getElementById('share-btn');
@@ -525,7 +534,7 @@ function makeItemImage(p){
     c.textAlign = 'left'; y += rowH;
   });
   y += 32;
-  const btnW = (W - pad*2 - 16) / 2, btnH = 96;
+  const btnW = VIEW_ONLY ? (W - pad*2) : (W - pad*2 - 16) / 2, btnH = 96;
   rr(pad, y, btnW, btnH, 32, '#334155');
   c.fillStyle = '#ffffff'; c.font = '700 34px system-ui, sans-serif'; c.textAlign='center';
   c.fillText('Share Item', pad + btnW/2, y + 60);
@@ -538,7 +547,7 @@ function makeItemImage(p){
     c.fillText('-', x+64, y+62);
     c.fillText(String(qty), x+btnW/2, y+62);
     c.fillText('+', x+btnW-64, y+62);
-  } else {
+  } else if(!VIEW_ONLY) {
     rr(pad + btnW + 16, y, btnW, btnH, 32, '#059669');
     c.fillText('➕ Add to List', pad + btnW + 16 + btnW/2, y + 60);
   }
@@ -1052,8 +1061,8 @@ function mappedForEmail(email,access){
   const role=(access&&access.role)||'staff';
   return {role:role,staff:name,itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:role==='admin',customerPreview:true,staffProfile:true};
 }
-const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',utility:'utility'};
-function permAllowed(key,mapped){ if(key==='utility') return permAllowed('itemCheck',mapped)||permAllowed('customerPreview',mapped); const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
+const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',utility:'utility',viewonly:'itemViewOnly'};
+function permAllowed(key,mapped){ if(key==='itemViewOnly') return true; if(key==='utility') return true; const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
 function applyHomePermissions(){
   const mapped=mappedForEmail(HOME_EMAIL);
   document.querySelectorAll('[data-tab]').forEach(b=>{
@@ -1132,7 +1141,8 @@ function proceedSection(target){
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
   else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); startOrders(); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
-  else if(target==='items'){ showScreen(null); applyExportVisibility(); startOrders(); renderOrderStatus(); focusSearch(); }
+  else if(target==='items'){ VIEW_ONLY=false; applyViewOnly(); showScreen(null); applyExportVisibility(); startOrders(); renderOrderStatus(); focusSearch(); }
+  else if(target==='viewonly'){ VIEW_ONLY=true; applyViewOnly(); showScreen(null); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
   else if(target==='petty'){ showScreen('pettyScreen'); loadCash(); }
   else enterManage();
@@ -1219,7 +1229,7 @@ function resetOrderFilters(){
   if(sf){ sf.innerHTML='<option value="">All Staff</option>'; sf.disabled=false; sf.value=''; }
 }
 function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); return; } hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
-function backUtility(){ if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
+function backUtility(){ VIEW_ONLY=false; applyViewOnly(); if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
 function openSection(name){
   if(!HOME_EMAIL){ showToast('Login first'); const e=document.getElementById('homeEmail'); if(e)e.focus(); return; }
   if(!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
