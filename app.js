@@ -708,7 +708,6 @@ function addManualItem(){
   const inp = document.getElementById('unified-search-input');
   if(inp) inp.value='';
   hideAll();
-  showToast('Added: ' + name + ' (Manual)');
   focusSearch();
 }
 
@@ -720,7 +719,6 @@ function addToList(barcode){
   else LIST.push({ barcode: p.barcode, name: (p.name||'').toUpperCase(), mrp: p.mrp, cost: p.cost, stock: p.stock, cf: p.cf, qty: 1, isManual: !!p.isManual, seq: nextSeq(), touched: Date.now() });
   saveList();
   renderList();
-  showToast('Added: ' + p.name);
 }
 
 function addToListFromSearch(barcode){
@@ -2303,7 +2301,7 @@ async function addPendingToList(id){
   setListVisible(true); saveList(); renderList();
   const card=document.getElementById('myListCard');
   if(card) card.scrollIntoView({behavior:'smooth',block:'start'});
-  try{ await DB.collection('orders').doc(id).delete(); showToast('Added to MY LIST: '+(o.name||'')); }
+  try{ await DB.collection('orders').doc(id).delete();  }
   catch(e){ console.error(e); showToast('Added to MY LIST, but pending item could not be cleared'); }
 }
 function clearPendingItem(id){
