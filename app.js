@@ -2248,7 +2248,7 @@ function osToggleStyle(sel){ return sel ? OS_BTN_BLUE+';box-shadow:inset 0 0 0 2
 function toggleOrderStatus(){
   ORDER_STATUS_OPEN=!ORDER_STATUS_OPEN;
   const b=document.getElementById('orderStatusBody'); if(b) b.classList.toggle('hidden',!ORDER_STATUS_OPEN);
-  const c=document.getElementById('orderStatusChevron'); if(c) c.textContent=ORDER_STATUS_OPEN?'🙈 HIDE':'👁 SHOW';
+  const c=document.getElementById('orderStatusEye'); if(c) c.textContent=ORDER_STATUS_OPEN?'🙈':'👁';
   if(ORDER_STATUS_OPEN){ startOrders(); renderOrderStatus(); }
 }
 function setOrderStatusTab(tab){ ORDER_STATUS_TAB=tab==='placed'?'placed':'pending'; renderOrderStatus(); }

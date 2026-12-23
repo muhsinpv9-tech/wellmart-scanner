@@ -536,14 +536,12 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 
   <div id="orderStatusCard" class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
     <div class="flex items-center gap-1.5">
-      <span class="font-black tracking-wide text-[13px] whitespace-nowrap">ORDER STATUS <span id="orderStatusCount"></span></span>
-      <button onclick="startOrders();renderOrderStatus()" title="Reload" class="w-9 h-7 rounded-full font-black text-sm shrink-0" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">↻</button>
+      <button id="orderStatusToggleBtn" onclick="toggleOrderStatus()" title="Show / Hide order status" class="text-white text-[14px] font-black tracking-wide whitespace-nowrap border border-slate-500/60 rounded-full px-3 py-1.5"><span id="orderStatusEye">👁</span> ORDER STATUS <span id="orderStatusCount"></span></button>
       <span class="flex-1"></span>
       <div class="gseg scope-seg shrink-0" style="width:76px">
         <button id="osScopeMy" title="My" aria-label="My" onclick="setOrderStatusScope('my')">👤</button>
         <button id="osScopeOthers" title="Others" aria-label="Others" onclick="setOrderStatusScope('others')">👥</button>
       </div>
-      <button onclick="toggleOrderStatus()" class="px-2.5 h-7 rounded-full font-black text-[10px] shrink-0" style="background:#e2e8f0;color:#334155;border:1px solid #cbd5e1"><span id="orderStatusChevron">👁 SHOW</span></button>
     </div>
     <div id="orderStatusBody" class="hidden mt-3">
       <div class="flex gap-2">
@@ -609,7 +607,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z82"></script>
+<script src="app.js?v=20261223z83"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
