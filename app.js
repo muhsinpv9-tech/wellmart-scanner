@@ -2109,7 +2109,7 @@ function renderOrders(){
   if(mf){
     mf.style.display='flex';
     const subs=ORDER_FILTER==='pending'
-      ? [['all','ALL'],['new','🟢 NEW'],['reorder','↻ RE ORDER']]
+      ? [['all','ALL'],['new','🟢 NEW'],['reorder','🟡 RE ORDER']]
       : [['all','ALL'],['notreceived','🔴 NOT RECVD']];
     const fActive=OM_SORT!=='newest'||OM_ORDERNO_FILTER||(isAdminLike()&&OM_STAFF_FILTER);
     mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1 px-1 rounded-full font-bold text-[10px] whitespace-nowrap" style="${MARKER_FILTER===m?'background:#1e2a31;color:#a9c3cf;border:1px solid #4a6a78;box-shadow:inset 0 0 0 2px #5d8296':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">${label}</button>`).join('')

@@ -190,7 +190,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <div class="flex gap-1.5" id="markerFilters" style="display:flex">
         <button data-m="all" onclick="setMarkerFilter('all')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">ALL</button>
         <button data-m="new" onclick="setMarkerFilter('new')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🟢 NEW</button>
-        <button data-m="nostock" onclick="setMarkerFilter('nostock')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">↻ RE ORDER</button>
+        <button data-m="nostock" onclick="setMarkerFilter('nostock')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🟡 RE ORDER</button>
         <button data-m="notreceived" onclick="setMarkerFilter('notreceived')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🔴 NOT RECVD</button>
       </div>
       <div id="omFsModal" class="hidden fixed inset-0 z-[95] bg-black/60 items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeOmFs()"><div class="omfs-sheet"><div class="flex items-center gap-2 px-4 pt-4 pb-2" style="flex:0 0 auto"><div class="font-black text-xl flex-1">Filters</div><button type="button" class="w-9 h-9 rounded-full font-black" style="background:#1a2027;color:#dde3e8;border:1px solid #2c353e" onclick="closeOmFs()">✕</button></div><div id="omFsBody"></div><div id="omFsFoot"></div></div></div>
@@ -621,7 +621,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z90"></script>
+<script src="app.js?v=20261223z91"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
