@@ -933,14 +933,15 @@ function applyHomePermissions(){
   const login=document.getElementById('homeLogin'), user=document.getElementById('homeUser');
   if(login) login.classList.toggle('hidden',!!HOME_EMAIL);
   if(user){ user.classList.toggle('hidden',!HOME_EMAIL); user.classList.toggle('flex',!!HOME_EMAIL); }
-  const nm=document.getElementById('homeUserName');
-  if(nm&&mapped) nm.textContent=(mapped.role==='admin'?'ADMIN':'STAFF')+' • '+mapped.staff.toUpperCase();
+  const lb=document.getElementById('homeLogoutBtn');
+  if(lb&&mapped) lb.textContent='👤 '+mapped.staff+'  •  LOGOUT';
 }
-async function staffEmailLogin(email,password){
+async function staffEmailLogin(email,password,remember=true){
   if(!/@wellmartdip\.com$/.test(email)) throw new Error('not-allowed');
   let mapped=mappedForEmail(email);
   if(!DB) initFirebase();
   if(!AUTH) throw new Error('auth unavailable');
+  try{ await AUTH.setPersistence(remember?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION); }catch(e){}
   const cred=await AUTH.signInWithEmailAndPassword(email,password);
   let mustChange=false;
   CURRENT_UID=cred.user.uid;
@@ -957,12 +958,25 @@ async function staffEmailLogin(email,password){
   CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email;
   return {mapped,mustChange};
 }
+function toggleHomePass(btn){ const i=document.getElementById('homePass'); if(!i) return; const show=i.type==='password'; i.type=show?'text':'password'; btn.textContent=show?'🙈':'👁️'; }
+async function homeForgot(){
+  const email=(document.getElementById('homeEmail')?.value||'').trim().toLowerCase();
+  const err=document.getElementById('homeLoginErr'), msg=document.getElementById('homeLoginMsg');
+  if(msg) msg.classList.add('hidden');
+  if(!email){ if(err){err.textContent='Enter your Email ID first, then tap Forgot Password.';err.classList.remove('hidden');} return; }
+  try{ if(!DB) initFirebase(); await AUTH.sendPasswordResetEmail(email);
+    if(err) err.classList.add('hidden');
+    if(msg){ msg.textContent='Password reset email sent. Check your inbox / spam.'; msg.classList.remove('hidden'); }
+  }catch(e){ if(err){err.textContent='Could not send reset email. Check the Email ID.';err.classList.remove('hidden');} }
+}
 async function homeLogin(){
   const email=(document.getElementById('homeEmail')?.value||'').trim().toLowerCase();
   const pass=document.getElementById('homePass')?.value||'';
+  const remember=document.getElementById('homeRemember')?.checked!==false;
   const err=document.getElementById('homeLoginErr');
   try{
-    const r=await staffEmailLogin(email,pass);
+    const r=await staffEmailLogin(email,pass,remember);
+    try{ if(remember){localStorage.setItem('wmRememberEmail',email);localStorage.setItem('wmRemember','1');} else {localStorage.removeItem('wmRememberEmail');localStorage.setItem('wmRemember','0');} }catch(e){}
     document.getElementById('homePass').value='';
     if(err) err.classList.add('hidden');
     const done=()=>{applyHomePermissions();applyExportVisibility();};
@@ -977,8 +991,8 @@ async function homeLogout(){
   applyHomePermissions(); showScreen('homeScreen');
 }
 function proceedSection(target){
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z56'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z56'; return; }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z58'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z58'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
   else if(target==='items'){ showScreen(null); applyExportVisibility(); focusSearch(); }
@@ -1014,6 +1028,9 @@ window.__wellmartNativeAuth=async function(token,email,section){
   }catch(e){}
 };
 document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); applyExportVisibility();
+  try{ const em=localStorage.getItem('wmRememberEmail'), rm=localStorage.getItem('wmRemember');
+    const ei=document.getElementById('homeEmail'), cb=document.getElementById('homeRemember');
+    if(em&&ei) ei.value=em; if(cb&&rm!==null) cb.checked=rm==='1'; }catch(e){}
   try{ if(!DB) initFirebase(); if(AUTH) AUTH.onAuthStateChanged(async u=>{
     if(HOME_EMAIL||!u) return;
     const email=(u.email||'').toLowerCase(); let mapped=mappedForEmail(email); if(!/@wellmartdip\.com$/.test(email)) return; CURRENT_UID=u.uid;

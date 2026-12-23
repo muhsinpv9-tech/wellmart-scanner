@@ -4,8 +4,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest-shop.json">
-<link rel="icon" type="image/png" href="icon.svg?v=20261223z56">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z56">
+<link rel="icon" type="image/png" href="icon.svg?v=20261223z58">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z58">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z56';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z58';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -281,8 +281,8 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
    </div>
   </div>
   <button id="profileBtn" type="button" aria-label="Change customer name or mobile number" title="Change name / mobile number" class="hidden shrink-0 w-10 h-10 rounded-full bg-white/20 text-white text-xl leading-none" onclick="openProfile()">👤</button>
-  <button id="shopRefreshBtn" type="button" class="hidden shrink-0 bg-white/20 text-white font-black rounded-full px-3 py-1.5 text-xs whitespace-nowrap" onclick="refreshShopSide()">↻ Refresh</button>
-  <button id="shopLogoutBtn" type="button" class="hidden ml-auto shrink-0 bg-white/20 text-white font-black rounded-full px-3 py-1.5 text-xs whitespace-nowrap" onclick="shopLogout()">🚪 LOGOUT</button>
+  <button id="shopRefreshBtn" type="button" class="hidden shrink-0 font-black rounded-full px-3.5 py-2 text-xs whitespace-nowrap shadow" style="background:#fff;color:#155e86;border:1px solid #bae6fd" onclick="refreshShopSide()">↻&nbsp; Refresh</button>
+  <button id="shopLogoutBtn" type="button" class="hidden ml-auto shrink-0 font-black rounded-full px-3.5 py-2 text-xs whitespace-nowrap shadow" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5" onclick="shopLogout()">👤 • LOGOUT</button>
  </div>
  <nav id="mainNav" class="max-w-3xl mx-auto flex" style="background:rgba(0,0,0,.18)">
   <button id="shopTabBtn" class="tab-btn active" data-tab="offers" onclick="setTab('offers')">🛒 SHOP</button>
@@ -311,7 +311,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z56"></script>
+  <script async src="default-banner.js?v=20261223z58"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -1022,7 +1022,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /* ===== Staff Firebase Auth (staged; old shop code fallback kept) ===== */
 const STAFF_AUTH_MAP={'muhsin@wellmartdip.com':{role:'admin',name:'Muhsin',delivery:true},'sruthi@wellmartdip.com':{role:'staff',name:'Sruthi',delivery:true},'vyshakh@wellmartdip.com':{role:'staff',name:'Vyshakh',delivery:true},'ashiq@wellmartdip.com':{role:'staff',name:'Ashiq',delivery:false}};
 let STAFF_AUTH_USER=null;
-function staffAuthGate(){ if(!ADMIN)return; if(sessionStorage.getItem('wm_old_unlock')==='1')return; location.replace('wm-frzzhcz8dhwqaf10.html?v=20261223z56'); }
+function staffAuthGate(){ if(!ADMIN)return; if(sessionStorage.getItem('wm_old_unlock')==='1')return; location.replace('wm-frzzhcz8dhwqaf10.html?v=20261223z58'); }
 function showForceChangePassword(onDone){
  let ov=document.getElementById('forceChangeOverlay');
  if(!ov){ov=document.createElement('div');ov.id='forceChangeOverlay';
@@ -1072,20 +1072,20 @@ function staffOldUnlock(){ staffAuthGate(); }
 try{ if(AUTH) AUTH.onAuthStateChanged(async u=>{
  if(u&&STAFF_AUTH_MAP[(u.email||'').toLowerCase()]){STAFF_AUTH_USER={email:u.email.toLowerCase(),role:STAFF_AUTH_MAP[u.email.toLowerCase()].role,name:STAFF_AUTH_MAP[u.email.toLowerCase()].name};
   if(ADMIN){const mc=await staffMustChange(u);
-   if(mc==='inactive'||mc==='nodelivery'){await AUTH.signOut();STAFF_AUTH_USER=null;staffAuthGate();location.replace('wm-frzzhcz8dhwqaf10.html?v=20261223z56');return;}
+   if(mc==='inactive'||mc==='nodelivery'){await AUTH.signOut();STAFF_AUTH_USER=null;staffAuthGate();location.replace('wm-frzzhcz8dhwqaf10.html?v=20261223z58');return;}
    if(mc){showForceChangePassword(()=>{});return;}}
-  applyManageTabVisibility();const ov=document.getElementById('staffAuthOverlay'); if(ov)ov.style.display='none';}
+  applyManageTabVisibility();const _lo=document.getElementById('shopLogoutBtn');if(_lo&&STAFF_AUTH_USER)_lo.textContent='👤 '+STAFF_AUTH_USER.name+'  •  LOGOUT';const ov=document.getElementById('staffAuthOverlay'); if(ov)ov.style.display='none';}
  else if(ADMIN) staffAuthGate();
 });}catch(e){}
 
-function shopLogout(){try{sessionStorage.removeItem('wm_old_unlock');if(AUTH)AUTH.signOut();}catch(e){}try{localStorage.removeItem('wellmart_customer');}catch(e){}location.href='wm-frzzhcz8dhwqaf10.html?v=20261223z56';}
+function shopLogout(){try{sessionStorage.removeItem('wm_old_unlock');if(AUTH)AUTH.signOut();}catch(e){}try{localStorage.removeItem('wellmart_customer');}catch(e){}location.href='wm-frzzhcz8dhwqaf10.html?v=20261223z58';}
 if(ADMIN){
  document.body.classList.add('admin');
  document.getElementById('appHeader').style.background='linear-gradient(135deg,#16a34a,#14532d)';
  const hs=document.getElementById('headerSub');if(hs)hs.textContent='🛵 DELIVERY MANAGEMENT';const _rb=document.getElementById('shopRefreshBtn');if(_rb)_rb.classList.remove('hidden');const _lb=document.getElementById('shopLogoutBtn');if(_lb)_lb.classList.remove('hidden');
  const wa=document.getElementById('headerWhatsApp');if(wa)wa.classList.add('hidden');
  const st=document.getElementById('shopTabBtn');if(st)st.textContent='📦 ITEMS';
- const hn=document.getElementById('headerName');if(hn){hn.innerHTML='<button type="button" onclick="location.href=\'wm-frzzhcz8dhwqaf10.html?v=20261223z56\'" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:900;border-radius:999px;padding:7px 14px;font-size:13px">🏠 HOME</button>';}const _hl2=document.getElementById('headerLogo');if(_hl2)_hl2.classList.add('hidden');
+ const hn=document.getElementById('headerName');if(hn){hn.innerHTML='<button type="button" onclick="location.href=\'wm-frzzhcz8dhwqaf10.html?v=20261223z58\'" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:900;border-radius:999px;padding:6px 14px;font-size:18px">←</button>';}const _hl2=document.getElementById('headerLogo');if(_hl2)_hl2.classList.add('hidden');
  const hl=document.getElementById('headerLogo');if(hl){hl.classList.remove('w-12','h-12');hl.classList.add('w-10','h-10');}
  const os=document.getElementById('offerSearch');if(os)os.placeholder='🔍 Search item...';
  const lo=document.getElementById('shopLogoutBtn');if(lo)lo.classList.remove('hidden');
@@ -4402,7 +4402,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z56',badge:'icon.svg?v=20261223z56',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z58',badge:'icon.svg?v=20261223z58',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
