@@ -70,7 +70,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   <div id="homeUser" class="hidden w-full max-w-sm mb-4 flex items-center justify-between bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3"><span class="font-black text-sm text-white/80">WELLMART</span><button id="homeLogoutBtn" onclick="homeLogout()" class="px-4 py-2 rounded-full text-xs font-black shadow" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">👤 • LOGOUT</button></div>
   <div class="w-full max-w-sm space-y-3">
     <button data-tab="items" onclick="openSection('items')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">🔍 ITEM VIEW / ORDER</button>
-    <button data-tab="manage" onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 MANAGE STATUS ORDER</button>
+    <button data-tab="manage" onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 ORDER MANAGEMENT</button>
     <button data-tab="petty" onclick="openSection('petty')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-amber-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">💵 PETTY CASH</button>
     <button data-tab="admin" onclick="openSection('admin')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">🛡️ ADMIN</button>
     <button data-tab="delivery" onclick="openSection('delivery')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#128c4b,#065f46)">🛵 DELIVERY MANAGEMENT</button>
@@ -148,11 +148,11 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 </div>
 
 
-<!-- MANAGE STATUS ORDER -->
+<!-- ORDER MANAGEMENT -->
 <div id="manageScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
   <div class="bg-violet-800 px-4 py-3 flex items-center gap-3">
     <button onclick="backHome()" class="w-10 h-10 text-lg rounded-full bg-violet-900 font-bold text-xs whitespace-nowrap shrink-0">←</button>
-    <div class="font-black tracking-wide text-sm whitespace-nowrap">MANAGE STATUS ORDER</div>
+    <div class="font-black tracking-wide text-sm whitespace-nowrap">ORDER MANAGEMENT</div>
     <span id="roleBadge" class="ml-auto text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0"></span>
   </div>
   <div class="flex-1 overflow-y-auto px-4 py-4">
@@ -606,7 +606,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z75"></script>
+<script src="app.js?v=20261223z76"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
