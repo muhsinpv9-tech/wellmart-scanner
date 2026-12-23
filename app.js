@@ -1236,8 +1236,6 @@ function openSection(name){
 function enterManage(){
   if(!HOME_EMAIL||!permAllowed('manageStatusOrder',mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
   resetOrderFilters();
-  const badge = document.getElementById('roleBadge');
-  if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : ('STAFF • '+CURRENT_STAFF.toUpperCase());
   showScreen('manageScreen');
   startOrders();
 }
