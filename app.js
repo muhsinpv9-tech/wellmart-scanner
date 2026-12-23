@@ -2595,9 +2595,10 @@ function renderCash(){
     if(actRec&&row1){
       if(!tcb){ tcb=document.createElement('button'); tcb.id='tempCloseShiftBtn'; tcb.type='button';
         tcb.className='flex-1 py-3 rounded-full font-black text-xs';
-        tcb.style.cssText='background:#fef3c7;color:#92400e;border:1px solid #f59e0b';
         tcb.onclick=()=>temporaryCloseShift(); row1.appendChild(tcb); }
-      tcb.style.display=''; tcb.textContent='⏸ TEMPORARY CLOSE SHIFT '+actRec.shift;
+      tcb.className='flex-1 py-3 rounded-full font-black text-xs';
+      tcb.style.cssText='background:#dcfce7;color:#166534;border:1px solid #86efac';
+      tcb.style.display=''; tcb.textContent='⏸ CLOSE TEMPORARY';
     } else if(tcb) tcb.style.display='none';
     [1,2].forEach(n=>{ const st=document.getElementById('startShift'+n+'Status');
       if(st) st.style.display=(actRec&&Number(actRec.shift)!==n)?'none':''; });
@@ -2648,7 +2649,7 @@ function renderCash(){
     });
     if(!mine){
       layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3 bg-slate-700">Shift ${openRec.shift} not closed</div>`
-        +(!openRec.paused?`<button type="button" onclick="temporaryCloseShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">⏸ TEMPORARY CLOSE SHIFT ${openRec.shift}</button>`:'');
+        +(!openRec.paused?`<button type="button" onclick="temporaryCloseShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#dcfce7;color:#166534;border:1px solid #86efac">⏸ CLOSE TEMPORARY</button>`:'');
     } else if(openRec.paused){
       const tc=openRec.tempClose||{};
       layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3" style="background:#fef3c7;color:#92400e">⏸ SHIFT ${openRec.shift} TEMPORARY CLOSED${tc.by?' by '+escHtml(tc.by):''} - figures prefilled below</div>`
