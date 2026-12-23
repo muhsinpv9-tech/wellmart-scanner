@@ -1855,9 +1855,10 @@ function finalChange(){ const s=dayShifts();
 // that shift (minus column), so nothing is counted twice.
 function shiftStartRec(n){ return (CASH.shiftStarts||[]).filter(e=>Number(e.shift)===n&&e.t>(CASH.dayStartT||0)).sort((a,b)=>a.t-b.t)[0]||null; }
 function todayShiftStarts(){ return [...(CASH.shiftStarts||[])].filter(e=>e.t>(CASH.dayStartT||0)).sort((a,b)=>a.t-b.t); }
-// Start difference: a shift started after a previous shift close today
-// stores prevCloseTotal (previous counterChange + closing cash) and
-// startDiff (entered Given Cash - prevCloseTotal) on its start record.
+// Start difference: closing cash is the total in the drawer, including
+// counter change. Next shift main cash = closing cash - counter change;
+// opener enters that main cash as Given Cash and the counter change
+// (normally 300) separately, so Given + Change tallies to prevCloseTotal.
 // Only a non-zero difference is shown to admin / in summaries.
 function shiftStartDiffs(){ return todayShiftStarts().filter(r=>r.startDiff!=null&&Math.round(Number(r.startDiff)*100)!==0); }
 function shiftStartDiffLine(r){ const d=Number(r.startDiff||0);
@@ -1897,16 +1898,17 @@ function startShift(n){
   const active=activeShiftRec();
   if(active){ showToast('Shift '+active.shift+' is open - close or temporary close it first'); return; }
   const closes=dayShifts(), paused=pausedShiftRecs()[0]||null;
-  // Second start: Given Cash defaults to the previous close's counter
-  // change + closing cash (paused: tempClose change + cash). A legacy
-  // close without counterChange keeps the old closing-cash-only default.
+  // Second start: Given Cash is main cash only = drawer closing cash
+  // minus counter change kept in drawer. Counter Change is entered
+  // separately (300), and Given + Change tallies to closing cash.
   const prevClose=closes.length?closes[closes.length-1]:null;
-  const givenDefault=paused&&paused.tempClose?Number(paused.tempClose.change||0)+Number(paused.tempClose.cash||0)
-    :(prevClose?(prevClose.counterChange!=null?Number(prevClose.counterChange):0)+Number(prevClose.cash||0):Number(CASH.petty||0));
+  const usePaused=paused&&paused.tempClose&&(!prevClose||Number(paused.tempClose.t||0)>=Number(prevClose.t||0));
+  const givenDefault=usePaused?Math.max(0,Number(paused.tempClose.cash||0)-Number(paused.tempClose.change||0))
+    :(prevClose?Math.max(0,Number(prevClose.cash||0)-(prevClose.drawerChangeMinus?Number(prevClose.counterChange||0):0)):Number(CASH.petty||0));
   openEdit('START SHIFT '+n,[
     {key:'name',label:'Name',value:CURRENT_STAFF||'',type:'text',readonly:!!CURRENT_STAFF},
-    {key:'change',label:'Counter Change (mandatory)',value:paused&&paused.tempClose?Number(paused.tempClose.change||0):counterChangeDefault(),type:'text'},
-    {key:'given',label:'Given Cash (Cash to Counter) (mandatory)',value:givenDefault,type:'text'}],async v=>{
+    {key:'change',label:'Counter Change (mandatory)',value:usePaused?Number(paused.tempClose.change||0):counterChangeDefault(),type:'text'},
+    {key:'given',label:'Given Cash (Main Cash to Counter, excl. Counter Change) (mandatory)',value:givenDefault,type:'text'}],async v=>{
     const name=String(v.name||'').trim();
     if(!name){ showToast('Enter name'); return; }
     if(String(v.change).trim()===''||!(Number(v.change)>=0)){ showToast('Enter counter change'); return; }
@@ -1915,22 +1917,25 @@ function startShift(n){
       await loadCash();
       if(shiftStartRec(n)){ showToast('Shift '+n+' already started'); return; }
       if(activeShiftRec()){ showToast('Another shift is open'); return; }
-      // Second start today: a previous shift already closed while the day
-      // is open. Compare entered Given Cash with that close's total
-      // (counterChange + closing cash) and warn on any difference, but
-      // still allow the start on Continue. No difference = no warning.
+      // Tally: entered main cash + entered counter change must equal
+      // previous drawer closing cash. Warn on difference, allow Continue.
       const closes=CASH.dayOpen?dayShifts():[];
-      const prev=closes.length?closes[closes.length-1]:null;
+      const lastClose=closes.length?closes[closes.length-1]:null;
+      const pausedNow=pausedShiftRecs().find(r=>r.tempClose)||null;
+      const useTemp=pausedNow&&(!lastClose||Number(pausedNow.tempClose.t||0)>=Number(lastClose.t||0));
+      const prev=useTemp?{cash:pausedNow.tempClose.cash,counterChange:pausedNow.tempClose.change,drawerChangeMinus:true}:lastClose;
       const prevChange=prev?(prev.counterChange!=null?Number(prev.counterChange):Number(CASH.openingChange||0)):0;
       const prevClosing=prev?Number(prev.cash||0):0;
-      const prevCloseTotal=prev?Math.round((prevChange+prevClosing)*100)/100:null;
-      const startDiff=prev?Math.round((Number(v.given)-prevCloseTotal)*100)/100:null;
+      const prevCloseTotal=prev?Math.round((prev.drawerChangeMinus?prevClosing:prevChange+prevClosing)*100)/100:null;
+      const prevMainCash=prev?Math.round((prevCloseTotal-prevChange)*100)/100:null;
+      const startDiff=prev?Math.round((Number(v.given)+Number(v.change)-prevCloseTotal)*100)/100:null;
       if(prev&&startDiff!==0&&!confirmed){
         openEdit('⚠️ SHIFT '+n+' START DIFFERENCE',[],async()=>{ await attempt(true); },'CONTINUE');
         const fields=document.getElementById('editModalFields');
         if(fields) fields.innerHTML='<div class="text-sm text-slate-200 space-y-2">'
-          +'<div>Previous close total: <b>AED '+fmt(prevCloseTotal)+'</b> (Counter Change AED '+fmt(prevChange)+' + Shift Closing Cash AED '+fmt(prevClosing)+')</div>'
-          +'<div>Entered Given Cash: <b>AED '+fmt(v.given)+'</b></div>'
+          +'<div>Previous closing cash (drawer total): <b>AED '+fmt(prevCloseTotal)+'</b></div>'
+          +'<div>Less Counter Change: <b>AED '+fmt(prevChange)+'</b> = Main Cash <b>AED '+fmt(prevMainCash)+'</b></div>'
+          +'<div>Entered: Main Cash AED '+fmt(v.given)+' + Counter Change AED '+fmt(v.change)+' = <b>AED '+fmt(Number(v.given)+Number(v.change))+'</b></div>'
           +'<div class="font-black '+(startDiff<0?'text-red-400':'text-amber-400')+'">Difference: AED '+fmt(Math.abs(startDiff))+' '+(startDiff<0?'SHORT':'EXCESS')+'</div>'
           +'<div>Continue starting Shift '+n+'?</div></div>';
         return;
@@ -1941,7 +1946,7 @@ function startShift(n){
       CASH.dayOpen=true;
       CASH.openingChange=Number(v.change);
       CASH.shiftStarts=[...(CASH.shiftStarts||[]),{shift:n,name,counterChange:Number(v.change),givenCash:Number(v.given),t:now,
-        ...(prev?{prevCloseTotal,startDiff}:{})}];
+        ...(prev?{prevCloseTotal,prevMainCash,startDiff}:{})}];
       // Given cash after a close, or handed over from a paused shift, is the
       // cash-to-counter for this shift (minus column), tagged to this shift.
       if(!firstStart&&(dayShifts().length||pausedShiftRecs().length)&&Number(v.given)>0)
@@ -2382,6 +2387,7 @@ function ensureCloseLayout(rec){
   const tempCreditRow=mkRow('ccTempCreditRow','TEMP CREDIT (GIVE LOAN)','ccTempCredit','text-amber-400');
   const tempLoanRow=mkRow('ccTempLoanRow','LESS: TEMP LOAN (GET CASH LOAN)','ccTempLoan','text-red-400');
   const drawerChangeRow=mkRow('ccDrawerChangeRow','LESS: COUNTER CHANGE (KEPT IN DRAWER)','ccDrawerChange','text-red-400');
+  const nextMainRow=mkRow('ccNextMainRow','MAIN CASH FOR NEXT SHIFT','ccNextMain','text-emerald-400');
   let details=document.getElementById('ccPaymentsDetails');
   if(!details){ details=document.createElement('div'); details.id='ccPaymentsDetails'; details.className='mt-1 space-y-1'; }
   let cashier=document.getElementById('ccCashierLine');
@@ -2412,7 +2418,7 @@ function ensureCloseLayout(rec){
     .forEach(el=>{ if(el) cardGroup.appendChild(el); });
   [strip(paymentsRow),details].forEach(el=>{ if(el) payGroup.appendChild(el); });
   [strip(tempCreditRow),tcDetails].forEach(el=>{ if(el) tcGroup.appendChild(el); });
-  [strip(givenRow),strip(tempLoanRow),strip(drawerChangeRow)]
+  [strip(givenRow),strip(tempLoanRow),strip(drawerChangeRow),strip(nextMainRow)]
     .forEach(el=>{ if(el) lessGroup.appendChild(el); });
   // Single merged card: start shift above, then close counter sections.
   [dyn,title,labelOf(changeFlex),changeFlex,labelOf(ccCash),ccCash,cardGroup,
@@ -2569,7 +2575,7 @@ function renderCash(){
   const admEligible=!!CASH.dayOpen&&admShifts.length===1&&!shift2Added();
   const s2Amt=document.getElementById('adminShift2Amt'), s2Btn=document.getElementById('adminShift2Btn'), s2Note=document.getElementById('adminShift2Note');
   const s2Row=document.getElementById('adminShift2Row'), s2Actions=document.getElementById('adminShift2Actions');
-  if(s2Amt&&admEligible&&document.activeElement!==s2Amt&&s2Amt.dataset.forShift!==String(admShifts[0].t)){ s2Amt.value=fmt(admShifts[0].cash); s2Amt.dataset.forShift=String(admShifts[0].t); }
+  if(s2Amt&&admEligible&&document.activeElement!==s2Amt&&s2Amt.dataset.forShift!==String(admShifts[0].t)){ s2Amt.value=fmt(Math.max(0,Number(admShifts[0].cash||0)-(admShifts[0].drawerChangeMinus?Number(admShifts[0].counterChange||0):0))); s2Amt.dataset.forShift=String(admShifts[0].t); }
   if(s2Btn){ s2Btn.disabled=!admEligible; s2Btn.classList.toggle('opacity-40',!admEligible); }
   if(s2Amt){ s2Amt.disabled=!admEligible; s2Amt.classList.toggle('opacity-40',!admEligible); }
   if(s2Row){ const hideRow=!!admAdd||(CASH.dayOpen&&admShifts.length>=2); s2Row.classList.toggle('hidden',hideRow); s2Row.classList.toggle('flex',!hideRow); }
@@ -2577,7 +2583,7 @@ function renderCash(){
     s2Actions.innerHTML=admAdd?`<div class="font-black text-sm text-emerald-400">ADD COUNTER SHIFT 2 given: AED ${fmt(admAdd.amount)}</div><div class="flex gap-2 mt-2"><button onclick="editCounterAdd(${admAdd.t})" class="flex-1 py-2.5 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteCounterAdd(${admAdd.t})" class="flex-1 py-2.5 rounded-full bg-red-700 font-black text-xs">DELETE</button></div>`:'';
     s2Actions.classList.toggle('hidden',!admAdd);
   }
-  if(s2Note) s2Note.textContent=admAdd?'Shift 1 closing cash: AED '+fmt(admShifts[0].cash):(CASH.dayOpen&&admShifts.length>=2?'Shift 2 closed':admEligible?'Shift 1 closing cash: AED '+fmt(admShifts[0].cash)+' - give back to counter for Shift 2.':(shift2Added()?'Shift 2 cash already given to counter (old entry - edit/delete in OTHER > COUNTER CASH).':'Available after Shift 1 counter close.'));
+  if(s2Note) s2Note.textContent=admAdd?'Shift 1 closing cash: AED '+fmt(admShifts[0].cash):(CASH.dayOpen&&admShifts.length>=2?'Shift 2 closed':admEligible?'Shift 1 closing cash AED '+fmt(admShifts[0].cash)+' - Counter Change AED '+fmt(admShifts[0].drawerChangeMinus?admShifts[0].counterChange||0:0)+' = Main Cash for Shift 2.':(shift2Added()?'Shift 2 cash already given to counter (old entry - edit/delete in OTHER > COUNTER CASH).':'Available after Shift 1 counter close.'));
   // Admin Daily Sale section: shift start difference(s), admin only.
   const admStartDiffs=isAdminLike()?shiftStartDiffs():[];
   let admDiffEl=document.getElementById('adminShiftStartDiff');
@@ -2686,7 +2692,7 @@ function renderCash(){
     }
   }
   set('ccPayments',fmt(ccCalc.payments)); set('ccGiven',fmt(ccCalc.cashToCounter));
-  set('ccTempCredit',fmt(ccCalc.tempCredit)); set('ccTempLoan',fmt(ccCalc.tempLoan)); set('ccDrawerChange','-'+fmt(Number(document.getElementById('ccChange')?.value||0)));
+  set('ccTempCredit',fmt(ccCalc.tempCredit)); set('ccTempLoan',fmt(ccCalc.tempLoan)); set('ccDrawerChange','-'+fmt(Number(document.getElementById('ccChange')?.value||0))); set('ccNextMain',fmt(Math.max(0,Number(document.getElementById('ccCash')?.value||0)-Number(document.getElementById('ccChange')?.value||0))));
   set('ccPaymentsLabel',paymentsLabel(ccN).toUpperCase());
   const ccChangeEl=document.getElementById('ccChange');
   if(ccChangeEl&&ccChangeEl.readOnly&&document.activeElement!==ccChangeEl&&!(openRec&&openRec.paused)) ccChangeEl.value=fmt(counterChangeDefault());
@@ -3268,7 +3274,7 @@ async function addCounterShift2(){ // give Shift 1 closing cash back to counter 
   const shifts=dayShifts();
   if(!CASH.dayOpen||shifts.length!==1){ showToast('Available after Shift 1 close, before Shift 2 close'); return; }
   if(shift2Added()){ showToast('Shift 2 cash already given to counter'); return; }
-  const amt=raw.trim()===''?Number(shifts[0].cash||0):Number(raw);
+  const amt=raw.trim()===''?Math.max(0,Number(shifts[0].cash||0)-(shifts[0].drawerChangeMinus?Number(shifts[0].counterChange||0):0)):Number(raw);
   if(!(amt>=0)){ showToast('Enter amount'); return; }
   // Recorded in counterAdds only: petty/counter totals untouched, so
   // nothing counts twice; subtracted as cash given at Shift 2 close.
