@@ -361,6 +361,13 @@ if(window.visualViewport && !window.__itemModalKbFit){
 function openGroupPopup(p){
   const modal=document.getElementById('item-modal');
   if(!modal) return;
+  // Keep keyboard open: tapping popup must not blur the search field.
+  if(!modal.__kbKeep){
+    modal.__kbKeep=true;
+    modal.addEventListener('pointerdown', e=>{
+      if(e.target.closest('button,tr')) e.preventDefault();
+    });
+  }
   modal.classList.remove('hidden');
   fitItemModalAboveKeyboard();
   requestAnimationFrame(fitItemModalAboveKeyboard);
