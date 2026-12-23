@@ -3,15 +3,15 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z42">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z43">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WELL MART">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z42">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z43">
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z42';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z43';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -308,7 +308,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z42"></script>
+  <script async src="default-banner.js?v=20261223z43"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -1379,11 +1379,11 @@ window.addEventListener('scroll',function(){
  const wrap=document.getElementById('shopBanner');if(!wrap||!DB)return;
  const slidesEl=document.getElementById('bannerSlides'),dotsEl=document.getElementById('bannerDots'),holder=document.getElementById('bannerDefaultHolder');
  const defaultVideo=document.getElementById('shopBannerVideo');
- const mediaCache={};let slides=[],active=0,timer=null,gen=0;
+ const mediaCache={};let slides=[],active=0,timer=null,gen=0,activeId='',lastSig='';
  function bannerVisible(){return !wrap.classList.contains('collapsed')&&!wrap.classList.contains('hidden')&&!wrap.classList.contains('banner-none');}
  function syncVideos(){slides.forEach(function(s,i){const v=s.querySelector('video');if(!v)return;if(i===active&&bannerVisible()){const p=v.play&&v.play();if(p&&p.catch)p.catch(function(){});}else if(v.pause)v.pause();});}
- function show(i){if(!slides.length)return;active=((i%slides.length)+slides.length)%slides.length;slides.forEach(function(s,j){s.classList.toggle('active',j===active);});if(dotsEl)Array.prototype.forEach.call(dotsEl.children,function(d,j){d.classList.toggle('active',j===active);});syncVideos();}
- function startTimer(){if(timer)clearInterval(timer);timer=null;if(slides.length>1)timer=setInterval(function(){if(bannerVisible())show(active+1);},5000);}
+ function show(i){if(!slides.length)return;active=((i%slides.length)+slides.length)%slides.length;activeId=slides[active].getAttribute('data-banner-id')||'';slides.forEach(function(s,j){s.classList.toggle('active',j===active);});if(dotsEl)Array.prototype.forEach.call(dotsEl.children,function(d,j){d.classList.toggle('active',j===active);});syncVideos();}
+ function startTimer(force){if(force&&timer){clearInterval(timer);timer=null;}if(slides.length<=1){if(timer)clearInterval(timer);timer=null;return;}if(timer)return;timer=setInterval(function(){if(bannerVisible())show(active+1);},5000);}
  /* default-banner.js (async) sets the embedded default video src and plays it
     whenever it loads; keep that element in the DOM (holder when not enabled)
     so it can always be found, and never let it play while not the active slide. */
@@ -1415,15 +1415,17 @@ window.addEventListener('scroll',function(){
   return s;
  }
  function render(list){
+  const sig=list.map(function(x){return x.banner.id+'|'+(x.banner.id==='default-banner'?0:(x.src?x.src.length:0));}).join(',');
+  if(list.length&&sig===lastSig&&slides.length===list.length)return;lastSig=sig;
   if(defaultVideo&&holder)holder.appendChild(defaultVideo);
   slidesEl.innerHTML='';if(dotsEl)dotsEl.innerHTML='';
   slides=list.map(function(x){return makeSlide(x.banner,x.src);});
   slides.forEach(function(s){slidesEl.appendChild(s);});
-  if(dotsEl&&slides.length>1)slides.forEach(function(s,i){const d=document.createElement('button');d.type='button';d.setAttribute('aria-label','Show banner '+(i+1));d.onclick=function(){show(i);startTimer();};dotsEl.appendChild(d);});
+  if(dotsEl&&slides.length>1)slides.forEach(function(s,i){const d=document.createElement('button');d.type='button';d.setAttribute('aria-label','Show banner '+(i+1));d.onclick=function(){show(i);startTimer(true);};dotsEl.appendChild(d);});
   wrap.classList.toggle('banner-none',!slides.length);
   wrap.style.background=slides.length?'#111':'';
   if(defaultVideo&&holder&&defaultVideo.parentNode===holder&&defaultVideo.pause)defaultVideo.pause();
-  active=0;if(slides.length)show(0);startTimer();
+  let keep=0;slides.forEach(function(sl,i){if((sl.getAttribute('data-banner-id')||'')===activeId)keep=i;});if(slides.length)show(keep);startTimer(false);
  }
  DB.collection('pettycash').doc('shop-banners-index').onSnapshot(function(doc){
   const myGen=++gen;
@@ -1436,11 +1438,22 @@ window.addEventListener('scroll',function(){
   const enabled=all.filter(function(b){return b.enabled!==false;})
    .sort(function(a,b){const oa=(a.order==null?1e9:Number(a.order)),ob=(b.order==null?1e9:Number(b.order));return (oa-ob)||String(a.id).localeCompare(String(b.id));});
   if(!enabled.length){render([]);return;}
-  var def=enabled.filter(function(b){return b.id==='default-banner';})[0];
-  if(def)render([{banner:def,src:''}]);
-  Promise.all(enabled.map(function(b){
-   return fetchMedia(b).then(function(src){return {banner:b,src:src};}).catch(function(e){console.error('banner media',b.id,e);return b.id==='default-banner'?{banner:b,src:''}:null;});
-  })).then(function(list){if(myGen===gen)render(list.filter(Boolean));});
+  const results=enabled.map(function(b){return b.id==='default-banner'?{banner:b,src:''}:null;});
+  render(results.filter(Boolean));
+  enabled.forEach(function(b,i){
+   /* Embedded default video already plays; fetch its chunk copy last
+      so the 2nd banner's media gets the bandwidth first. */
+   const startDelay=(b.id==='default-banner'&&enabled.length>1)?3000:0;
+   function attempt(n){
+    fetchMedia(b).then(function(src){
+     if(myGen!==gen)return;
+     if(b.id==='default-banner'){if(defaultVideo&&src&&defaultVideo.getAttribute('src')!==src)defaultVideo.src=src;return;}
+     results[i]={banner:b,src:src};render(results.filter(Boolean));
+    }).catch(function(e){console.error('banner media',b.id,e);
+     if(myGen===gen&&n<3)setTimeout(function(){if(myGen===gen)attempt(n+1);},3000);});
+   }
+   setTimeout(function(){attempt(0);},startDelay);
+  });
  },function(e){console.error('shop-banners-index',e);});
 })();
 
@@ -4306,7 +4319,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z42',badge:'icon.svg?v=20261223z42',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z43',badge:'icon.svg?v=20261223z43',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
