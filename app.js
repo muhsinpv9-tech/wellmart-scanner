@@ -991,8 +991,8 @@ async function homeLogout(){
   applyHomePermissions(); showScreen('homeScreen');
 }
 function proceedSection(target){
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z60'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z60'; return; }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z61'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z61'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
   else if(target==='items'){ showScreen(null); applyExportVisibility(); focusSearch(); }
