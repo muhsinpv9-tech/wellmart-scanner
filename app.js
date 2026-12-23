@@ -907,7 +907,7 @@ function exportPDF(){
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
-const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'',itemViewOrder:true,manageStatusOrder:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true}};
+const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'',itemViewOrder:true,manageStatusOrder:true,itemCheck:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true,itemCheck:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true}};
 let CURRENT_PERMISSIONS={};
 let AUTH=null;
 let PASSWORD_TARGET = 'manage';
@@ -942,7 +942,7 @@ function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; resetOrderFilters();
 function openSection(name){
   if(name === 'items'){ CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; PASSWORD_TARGET='items'; openPassword(); }
   else if(name === 'petty'){ showScreen('pettyScreen'); loadCash(); }
-  else if(name === 'check'){ showScreen('checkScreen'); openItemCheck(); }
+  else if(name === 'check'){ CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; PASSWORD_TARGET='check'; openPassword(); }
   else if(name === 'manage' || name === 'admin'){
     CURRENT_ROLE = null; CURRENT_STAFF=''; PASSWORD_TARGET=name;
     openPassword();
@@ -1121,12 +1121,20 @@ async function submitPassword(){
     }catch(e){ err.textContent='Email login failed. Check email/password.'; err.classList.remove('hidden'); return; }
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff;
     if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
-    if(PASSWORD_TARGET==='items'){
+    if(PASSWORD_TARGET==='check'){
+    document.getElementById('enterPass').value=''; closePassword();
+    showScreen('checkScreen'); openItemCheck(); return;
+  }
+  if(PASSWORD_TARGET==='items'){
       const allowed=CURRENT_PERMISSIONS.itemViewOrder!==undefined?CURRENT_PERMISSIONS.itemViewOrder===true:mapped.itemViewOrder===true;
       if(!allowed){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Item View / Order access is not allowed for this account.'; err.classList.remove('hidden'); return; }
     }
+    if(PASSWORD_TARGET==='check'){
+      const allowed=CURRENT_PERMISSIONS.itemCheck!==undefined?CURRENT_PERMISSIONS.itemCheck===true:mapped.itemCheck===true;
+      if(!allowed){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Item Check access is not allowed for this account.'; err.classList.remove('hidden'); return; }
+    }
     document.getElementById('enterPass').value=''; closePassword();
-    const proceed=()=>{ if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else if(PASSWORD_TARGET==='items'){ showScreen(null); focusSearch(); } else enterManage(); };
+    const proceed=()=>{ if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else if(PASSWORD_TARGET==='items'){ showScreen(null); focusSearch(); } else if(PASSWORD_TARGET==='check'){ showScreen('checkScreen'); openItemCheck(); } else enterManage(); };
     if(mustChange) showForceChangePassword(proceed); else proceed();
     return;
   }
