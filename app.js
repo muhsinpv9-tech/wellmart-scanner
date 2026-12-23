@@ -961,8 +961,8 @@ async function homeLogout(){
   applyHomePermissions(); showScreen('homeScreen');
 }
 function proceedSection(target){
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z49'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z49'; return; }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z50'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z50'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); }
   else if(target==='items'){ showScreen(null); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
@@ -1829,12 +1829,11 @@ function renderOrders(){
     </div>`;
   }).join('');
 }
+function loggedOrderer(){ return CURRENT_STAFF||(CURRENT_ROLE==='admin'?'Muhsin':''); }
 async function openPlaceOrder(){
   if(!LIST.length){ showToast('List is empty'); return; }
-  await loadStaffConfig();
-  const sel=document.getElementById('poName');
-  sel.innerHTML='<option value="">Select staff name</option>'+allStaffNames().map(n=>`<option>${escHtml(n)}</option>`).join('');
-  sel.value=localStorage.getItem('wellmart_staff_name')||'';
+  if(!loggedOrderer()){ showToast('Login first'); return; }
+  const od=document.getElementById('poOrderer'); if(od) od.textContent=loggedOrderer();
   const savedSec=localStorage.getItem('wellmart_staff_section')||'';
   document.getElementById('poSection').value=['Food','Cosmetics','Drinks','Market','Cigarette','Supplier'].includes(savedSec)?savedSec:'';
   poSectionChange();
@@ -1848,14 +1847,14 @@ function poSectionChange(){
   document.getElementById('poSupplier').classList.toggle('hidden',!isSup);
 }
 async function confirmPlaceOrder(){
-  const name=(document.getElementById('poName').value||'').trim();
+  const name=loggedOrderer();
   let section=(document.getElementById('poSection').value||'').trim();
   if(section==='Supplier'){
     const sup=(document.getElementById('poSupplier').value||'').trim();
     if(!sup){ showToast('Enter supplier name'); return; }
     section='Supplier: '+sup;
   }
-  if(!name||!section){ showToast('Select name and section'); return; }
+  if(!name){ showToast('Login first'); return; } if(!section){ showToast('Select section'); return; }
   closePlaceOrder();
   await saveListOnline(name,section);
 }
