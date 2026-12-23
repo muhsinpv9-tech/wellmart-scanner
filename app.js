@@ -683,6 +683,15 @@ function closeManualPopup(){
   focusSearch();
 }
 
+function pendingReorderItem(barcode,name){
+  const bc=String(barcode||'').trim(), nm=String(name||'').trim().toLowerCase();
+  return (typeof ORDERS!=='undefined'?ORDERS:[]).find(o=>o.status==='pending'&&['nostock','notreceived'].includes(effectiveMarker(o))&&((bc&&String(o.barcode||'').trim()===bc)||(nm&&String(o.name||'').trim().toLowerCase()===nm)));
+}
+function blockPendingAdd(barcode,name){
+  if(!pendingReorderItem(barcode,name)) return false;
+  showToast('⚠ Already in pending list as RE ORDER. ADD TO LIST from ORDER STATUS, or CLEAR it there first');
+  return true;
+}
 function addManualItem(){
   const barcode = document.getElementById('m-barcode').value.trim().replace(/\.$/,'');
   const name = document.getElementById('m-name').value.trim().toUpperCase();
@@ -702,6 +711,7 @@ function addManualItem(){
     document.getElementById('m-name').focus(); return;
   }
   err.classList.add('hidden');
+  if(blockPendingAdd(barcode,name)) return;
   const manual = { barcode, name, mrp, cost, group:'MANUAL ADDED', stock: stock || '', cf: cf || '', itemNo:'', isManual:true };
   if(!PRODUCTS.find(p=>p.barcode===barcode)) PRODUCTS.push(manual);
   else { const idx = PRODUCTS.findIndex(p=>p.barcode===barcode); PRODUCTS[idx]=manual; }
@@ -723,6 +733,7 @@ function addManualItem(){
 function addToList(barcode){
   const p = PRODUCTS.find(x=>x.barcode===barcode);
   if(!p) return;
+  if(blockPendingAdd(p.barcode,p.name)) return;
   const ex = LIST.find(x=>x.barcode===barcode);
   if(ex){ ex.qty += 1; ex.touched = Date.now(); }
   else LIST.push({ barcode: p.barcode, name: (p.name||'').toUpperCase(), mrp: p.mrp, cost: p.cost, stock: p.stock, cf: p.cf, qty: 1, isManual: !!p.isManual, seq: nextSeq(), touched: Date.now() });
@@ -2008,14 +2019,55 @@ function expireNoStock(){
   ORDERS.forEach(o=>{
     if(o.status==='pending'&&(o.marker||'new')==='new'&&o.noStockSince&&Date.now()-o.noStockSince>=NOSTOCK_WAIT&&!EXPIRY_SENT[o.id]){
       EXPIRY_SENT[o.id]=true;
-      DB.collection('orders').doc(o.id).update({marker:'nostock',updatedAt:Date.now(),
+      DB.collection('orders').doc(o.id).update({marker:'nostock',badge:'nostock',updatedAt:Date.now(),
         history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'system',action:'no stock after 1 hour'})}).catch(()=>{});
     }
   });
 }
 setInterval(()=>{ const ps=document.getElementById('pettyScreen'); if(ps&&!ps.classList.contains('hidden')) renderCash(); if(ORDERS.length){ expireNoStock(); const m=document.getElementById('manageScreen'); if(m&&!m.classList.contains('hidden')) renderOrders(); renderOrderStatus(); renderOrderHistory(); } },60000);
 function isReordered(o){ return o.reordered===true || (Array.isArray(o.history)&&o.history.some(h=>h&&h.action==='re order')); }
-function markerDot(o){ const m=effectiveMarker(o); return m==='nostock'?'🟡':m==='notreceived'?'🔴':'🟢'; }
+/* Temporary status badge: yellow NO STOCK / red NOT RECEIVED. Carried through
+   RE ORDER, removed when placed (ordered), received, or cleared from pending. */
+function badgeOf(o){
+  if(!o||o.status!=='pending') return '';
+  if('badge' in o) return ['nostock','notreceived'].includes(o.badge)?o.badge:'';
+  const m=effectiveMarker(o);
+  if(m==='nostock'||m==='notreceived') return m;
+  if(isReordered(o)&&Array.isArray(o.history)){
+    for(let i=o.history.length-1;i>=0;i--){
+      const a=String((o.history[i]||{}).action||'');
+      if(a==='not received') return 'notreceived';
+      if(a.indexOf('no stock')===0) return 'nostock';
+      if(a.indexOf('in stock')===0||a==='received') return '';
+    }
+  }
+  return '';
+}
+function badgePill(o){
+  const b=badgeOf(o);
+  if(b==='nostock') return '<span class="text-[10px] font-black px-2 py-0.5 rounded-full" style="background:#2e2a20;color:#d3be93;border:1px solid #a68b4b">🟡 NO STOCK</span>';
+  if(b==='notreceived') return '<span class="text-[10px] font-black px-2 py-0.5 rounded-full" style="background:#2e2124;color:#d0a8a8;border:1px solid #a04a55">🔴 NOT RECEIVED</span>';
+  return '';
+}
+function markerDot(o){ const b=badgeOf(o); return b==='nostock'?'🟡':b==='notreceived'?'🔴':'🟢'; }
+let OM_FILTER_OPEN=false, OM_SORT='newest';
+function toggleOmFilter(){ OM_FILTER_OPEN=!OM_FILTER_OPEN; const el=document.getElementById('omFilterPanel'); if(el) el.classList.toggle('hidden',!OM_FILTER_OPEN); renderOrders(); }
+function setOmSort(v){ OM_SORT=v; renderOrders(); }
+function clearOmFilter(){
+  OM_SORT='newest';
+  const sf=document.getElementById('staffFilter'); if(sf) sf.value='';
+  const on=document.getElementById('orderNoFilter'); if(on) on.value='';
+  const so=document.getElementById('sortFilter'); if(so) so.value='newest';
+  renderOrders();
+}
+function omSortRows(rows){
+  const no=o=>Number(o.orderNo||0), t=o=>Number(o.createdAt||0);
+  const by={newest:(a,b)=>t(b)-t(a),oldest:(a,b)=>t(a)-t(b),
+    orderAsc:(a,b)=>no(a)-no(b)||t(a)-t(b),orderDesc:(a,b)=>no(b)-no(a)||t(b)-t(a),
+    staff:(a,b)=>String(a.staff||'').localeCompare(String(b.staff||''))||t(b)-t(a),
+    name:(a,b)=>String(a.name||'').localeCompare(String(b.name||''))};
+  return rows.sort(by[OM_SORT]||by.newest);
+}
 function statusBadge(st){
   const map={pending:'background:#2e2a20;color:#d3be93;border:1px solid #6b5d3f',ordered:'background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a',received:'background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a'};
   return `<span class="text-[10px] font-black px-2 py-0.5 rounded-full" style="${map[st]||map.pending}">${statusLabel(st)}</span>`;
@@ -2030,18 +2082,20 @@ function renderOrders(){
   if(mf){
     mf.style.display='flex';
     const subs=ORDER_FILTER==='pending'
-      ? [['all','ALL'],['new','🟢 NEW'],['nostock','🟡 NO STOCK']]
-      : [['all','ALL'],['notreceived','🔴 STATUS']];
-    mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1.5 px-1 rounded-full font-bold text-[10px] whitespace-nowrap" style="${MARKER_FILTER===m?'background:#1e2a31;color:#a9c3cf;border:1px solid #4a6a78;box-shadow:inset 0 0 0 2px #5d8296':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">${label}</button>`).join('');
+      ? [['all','ALL'],['new','🟢 NEW'],['reorder','↻ RE ORDER']]
+      : [['all','ALL'],['notreceived','🔴 NOT RECVD']];
+    const fActive=OM_FILTER_OPEN||OM_SORT!=='newest'||(document.getElementById('orderNoFilter')?.value||'').trim()||(isAdminLike()&&(document.getElementById('staffFilter')?.value||''));
+    mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1 px-1 rounded-full font-bold text-[10px] whitespace-nowrap" style="${MARKER_FILTER===m?'background:#1e2a31;color:#a9c3cf;border:1px solid #4a6a78;box-shadow:inset 0 0 0 2px #5d8296':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">${label}</button>`).join('')
+      +`<button onclick="toggleOmFilter()" class="flex-none px-3 py-1 rounded-full font-black text-[10px] whitespace-nowrap" style="${fActive?'background:#1e2a31;color:#a9c3cf;border:1px solid #4a6a78;box-shadow:inset 0 0 0 2px #5d8296':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">⚙ FILTER</button>`;
   }
   const counts={new:0,placed:0,nostock:0,notreceived:0};
   ORDERS.forEach(o=>{
     if(CURRENT_ROLE==='staff'&&(o.staff||'').toLowerCase()!==(CURRENT_STAFF||'').toLowerCase()) return;
     if(o.status==='ordered') counts.placed++;
     else if(o.status==='pending'){
-      const m=effectiveMarker(o);
-      if(m==='nostock'){ if(isReordered(o)) counts.nostock++; }
-      else if(m==='notreceived') counts.notreceived++;
+      const b=badgeOf(o);
+      if(b==='nostock') counts.nostock++;
+      else if(b==='notreceived') counts.notreceived++;
       else counts.new++;
     }
   });
@@ -2057,17 +2111,20 @@ function renderOrders(){
   const myName=(CURRENT_STAFF||'').toLowerCase();
   let rows;
   if(ORDER_FILTER==='pending'){
-    rows=ORDERS.filter(o=>o.status==='pending'&&effectiveMarker(o)!=='notreceived');
-    if(MARKER_FILTER==='nostock') rows=rows.filter(o=>effectiveMarker(o)==='nostock'&&isReordered(o));
-    else if(MARKER_FILTER!=='all') rows=rows.filter(o=>effectiveMarker(o)===MARKER_FILTER);
+    rows=ORDERS.filter(o=>o.status==='pending');
+    if(MARKER_FILTER==='new') rows=rows.filter(o=>!badgeOf(o));
+    else if(MARKER_FILTER==='reorder') rows=rows.filter(o=>!!badgeOf(o));
   }else{
     rows=MARKER_FILTER==='notreceived'
-      ? ORDERS.filter(o=>o.status==='pending'&&effectiveMarker(o)==='notreceived')
+      ? ORDERS.filter(o=>o.status==='pending'&&badgeOf(o)==='notreceived')
       : ORDERS.filter(o=>o.status==='ordered');
   }
   if(CURRENT_ROLE==='staff') rows=rows.filter(o=>(o.staff||'').toLowerCase()===myName);
   if(staffF) rows=rows.filter(o=>o.staff===staffF);
-  VISIBLE_PENDING=rows.filter(o=>o.status==='pending'&&effectiveMarker(o)!=='notreceived').map(o=>o.id);
+  const orderNoF=(document.getElementById('orderNoFilter')?.value||'').trim().toLowerCase();
+  if(orderNoF) rows=rows.filter(o=>orderLabelOf(o).toLowerCase().includes(orderNoF)||String(o.orderNo||'').padStart(5,'0').includes(orderNoF));
+  rows=omSortRows(rows);
+  VISIBLE_PENDING=rows.filter(o=>o.status==='pending'&&effectiveMarker(o)==='new').map(o=>o.id);
   if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">No orders</div>'; return; }
   box.innerHTML=rows.map(o=>{
     const dup = isActiveOrder(o) && ORDERS.some(x=>x.id!==o.id && sameItem(x,o) && isActiveOrder(x));
@@ -2077,7 +2134,7 @@ function renderOrders(){
         <div class="flex-1 min-w-0">
           <div class="text-[13px] leading-tight">${o.status==='pending'?markerDot(o)+' ':''}${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
           <div class="text-[11px] text-slate-400 mt-0.5">${orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':''}${escHtml(o.staff||'')}${o.barcode?' • '+escHtml(o.barcode):''}${o.cf?' • CF '+escHtml(o.cf):''}</div>
-          <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.escalated?'<span class="text-[10px] font-black px-2 py-0.5 rounded-full" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">⬆ ESCALATED</span>':''}${o.supplier?`<span class="text-[11px] font-bold" style="color:#a9c3cf">🏢 ${escHtml(o.supplier)}</span>`:''}${isAdminLike()&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
+          <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${badgePill(o)}${o.escalated?'<span class="text-[10px] font-black px-2 py-0.5 rounded-full" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">⬆ ESCALATED</span>':''}${o.supplier?`<span class="text-[11px] font-bold" style="color:#a9c3cf">🏢 ${escHtml(o.supplier)}</span>`:''}${isAdminLike()&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
         </div>
         <div class="flex gap-1 items-center shrink-0">
           ${canEdit?`<button onclick="orderQty('${o.id}',-1)" class="w-7 h-7 rounded-full font-bold text-sm" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">-</button>`:''}
@@ -2086,7 +2143,7 @@ function renderOrders(){
         </div>
       </div>
       <div class="flex gap-2 mt-2">
-        ${o.status==='pending'&&isAdminLike()&&effectiveMarker(o)!=='notreceived'?`<button onclick="setStockSel('${o.id}','in')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a${STOCK_SEL[o.id]==='in'?';box-shadow:inset 0 0 0 2px #5d8a6a':''}">✓ IN STOCK</button><button onclick="setStockSel('${o.id}','no')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#2e2a20;color:#d3be93;border:1px solid #6b5d3f${STOCK_SEL[o.id]==='no'?';box-shadow:inset 0 0 0 2px #a68b4b':''}">🟡 NO STOCK</button>`:''}
+        ${o.status==='pending'&&isAdminLike()&&effectiveMarker(o)==='new'?`<button onclick="setStockSel('${o.id}','in')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a${STOCK_SEL[o.id]==='in'?';box-shadow:inset 0 0 0 2px #5d8a6a':''}">✓ IN STOCK</button><button onclick="setStockSel('${o.id}','no')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#2e2a20;color:#d3be93;border:1px solid #6b5d3f${STOCK_SEL[o.id]==='no'?';box-shadow:inset 0 0 0 2px #a68b4b':''}">🟡 NO STOCK</button>`:''}
         ${o.status==='pending'&&((CURRENT_ROLE==='staff'&&['nostock','notreceived'].includes(effectiveMarker(o)))||(CURRENT_ROLE==='admin'&&effectiveMarker(o)==='notreceived'))?`<button onclick="reOrderItem('${o.id}')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">↻ RE ORDER</button>`:''}
         ${o.status==='ordered'?`<button onclick="receivedItem('${o.id}')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">✓ RECEIVED</button><button onclick="notReceivedItem('${o.id}')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">🔴 NOT RECEIVED</button>`:''}
         ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="w-10 py-2 rounded-full font-bold text-[11px] shrink-0" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">🗑</button>`:''}
@@ -2136,7 +2193,10 @@ async function saveListOnlineInner(nameArg,supplierArg){
   if(!initFirebase()) return;
   try{
     const snap=await DB.collection('orders').get();
-    const existing=snap.docs.map(d=>({id:d.id,...d.data()})).filter(isActiveOrder);
+    const allOrders=snap.docs.map(d=>({id:d.id,...d.data()}));
+    const pend=LIST.find(it=>!it.badge&&allOrders.some(o=>o.status==='pending'&&['nostock','notreceived'].includes(effectiveMarker(o))&&sameItem(o,it)));
+    if(pend){ showToast('⚠ '+pend.name+' is already in pending list as RE ORDER. ADD TO LIST from ORDER STATUS, or CLEAR it there first'); return; }
+    const existing=allOrders.filter(isActiveOrder);
     const dupIdx=LIST.map((it,i)=>existing.some(o=>sameItem(o,it))?i:-1).filter(i=>i>=0);
     const dups=dupIdx.map(i=>LIST[i]);
     if(dups.length){
@@ -2188,7 +2248,7 @@ async function writeOrder(name,supplier){
       items.forEach(it=>{
         const ref=DB.collection('orders').doc();
         tx.set(ref,{barcode:it.barcode,name:it.name,qty:it.qty||1,cf:it.cf||'',cost:Number(it.cost||0),mrp:Number(it.mrp||0),
-          staff:name,orderNo:orderNo,orderLabel:label,status:'pending',marker:'new',reordered:false,escalated:false,supplier:supplier,createdAt:Date.now(),updatedAt:Date.now(),
+          staff:name,orderNo:orderNo,orderLabel:label,status:'pending',marker:'new',badge:['nostock','notreceived'].includes(it.badge)?it.badge:'',reordered:['nostock','notreceived'].includes(it.badge),escalated:false,supplier:supplier,createdAt:Date.now(),updatedAt:Date.now(),
           history:[{t:Date.now(),by:name,action:'added'}]});
       });
     });
@@ -2204,17 +2264,18 @@ function orderQty(id,delta){
 }
 function setStockSel(id,val){ STOCK_SEL[id]=val; renderOrders(); }
 function reOrderItem(id){
-  DB.collection('orders').doc(id).update({status:'pending',marker:'new',reordered:true,noStockSince:0,escalated:false,supplier:'',updatedAt:Date.now(),
+  const cur=ORDERS.find(x=>x.id===id);
+  DB.collection('orders').doc(id).update({status:'pending',marker:'new',badge:cur?badgeOf(cur):'',reordered:true,noStockSince:0,escalated:false,supplier:'',updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_STAFF||CURRENT_ROLE,action:'re order'})});
   showToast('✅ Re-ordered as new');
 }
 function receivedItem(id){
-  DB.collection('orders').doc(id).update({status:'received',marker:'',noStockSince:0,escalated:false,receivedAt:Date.now(),updatedAt:Date.now(),
+  DB.collection('orders').doc(id).update({status:'received',marker:'',badge:'',reordered:false,noStockSince:0,escalated:false,receivedAt:Date.now(),updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:loggedOrderer()||CURRENT_ROLE,action:'received'})});
   showToast('✅ Received');
 }
 function notReceivedItem(id){
-  DB.collection('orders').doc(id).update({status:'pending',marker:'notreceived',noStockSince:0,escalated:false,supplier:'',updatedAt:Date.now(),
+  DB.collection('orders').doc(id).update({status:'pending',marker:'notreceived',badge:'notreceived',noStockSince:0,escalated:false,supplier:'',updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:loggedOrderer()||CURRENT_ROLE,action:'not received'})});
   showToast('🔴 Marked as not received');
 }
@@ -2289,13 +2350,13 @@ async function addPendingToList(id){
   const bc=String(o.barcode||'').trim(), nm=String(o.name||'').trim().toUpperCase();
   const ex=LIST.find(x=>(bc&&String(x.barcode||'').trim()===bc)||(nm&&String(x.name||'').trim().toUpperCase()===nm));
   if(ex){
-    ex.qty=(Number(ex.qty)||0)+qty; ex.touched=Date.now();
+    ex.qty=(Number(ex.qty)||0)+qty; ex.touched=Date.now(); ex.badge=badgeOf(o);
     if(!ex.barcode&&bc) ex.barcode=bc;
     if(!ex.cf&&o.cf) ex.cf=o.cf;
     if(!Number(ex.cost)&&Number(o.cost)) ex.cost=Number(o.cost);
     if(!Number(ex.mrp)&&Number(o.mrp)) ex.mrp=Number(o.mrp);
   }else{
-    LIST.push({barcode:bc,name:nm,mrp:Number(o.mrp||0),cost:Number(o.cost||0),stock:o.stock||'',cf:o.cf||'',qty:qty,isManual:false,seq:nextSeq(),touched:Date.now()});
+    LIST.push({barcode:bc,name:nm,mrp:Number(o.mrp||0),cost:Number(o.cost||0),stock:o.stock||'',cf:o.cf||'',qty:qty,isManual:false,badge:badgeOf(o),seq:nextSeq(),touched:Date.now()});
   }
   setListVisible(true); saveList(); renderList();
   const card=document.getElementById('myListCard');
@@ -2306,7 +2367,10 @@ async function addPendingToList(id){
 function clearPendingItem(id){
   const o=ORDERS.find(x=>x.id===id); if(!o||!DB) return;
   confirmEdit('Clear this item? '+(o.name||''),async()=>{
-    try{ await DB.collection('orders').doc(id).delete(); showToast('Cleared: '+(o.name||'')); }
+    try{ await DB.collection('orders').doc(id).delete();
+      let changed=false; LIST.forEach(x=>{ if(x.badge&&sameItem(o,x)){ delete x.badge; changed=true; } });
+      if(changed){ saveList(); renderList(); }
+      showToast('Cleared: '+(o.name||'')); }
     catch(e){ console.error(e); showToast('Could not clear. Try again'); }
   });
 }
@@ -2341,7 +2405,7 @@ async function assignSelected(){
   if(missing.length){ showToast('Select IN STOCK / NO STOCK for all items ('+missing.length+' left)'); return; }
   const batch=DB.batch(); let inCount=0,noCount=0;
   ids.forEach(id=>{
-    if(STOCK_SEL[id]==='in'){ inCount++; batch.update(DB.collection('orders').doc(id),{status:'ordered',marker:'',noStockSince:0,escalated:false,supplier,updatedAt:Date.now(),
+    if(STOCK_SEL[id]==='in'){ inCount++; batch.update(DB.collection('orders').doc(id),{status:'ordered',marker:'',badge:'',reordered:false,noStockSince:0,escalated:false,supplier,updatedAt:Date.now(),
       history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'in stock, ordered to '+supplier})}); }
     else { noCount++; batch.update(DB.collection('orders').doc(id),{status:'pending',marker:'new',noStockSince:Date.now(),supplier:'',updatedAt:Date.now(),
       history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'no stock at '+supplier+', waiting 1 hour'})}); }

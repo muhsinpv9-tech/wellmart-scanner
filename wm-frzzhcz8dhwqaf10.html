@@ -174,11 +174,22 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <div class="flex gap-1.5" id="markerFilters" style="display:flex">
         <button data-m="all" onclick="setMarkerFilter('all')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">ALL</button>
         <button data-m="new" onclick="setMarkerFilter('new')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🟢 NEW</button>
-        <button data-m="nostock" onclick="setMarkerFilter('nostock')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🟡 NO STOCK</button>
+        <button data-m="nostock" onclick="setMarkerFilter('nostock')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">↻ RE ORDER</button>
         <button data-m="notreceived" onclick="setMarkerFilter('notreceived')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🔴 NOT RECVD</button>
       </div>
-      <div class="flex gap-2">
-        <select id="staffFilter" onchange="renderOrders()" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">All Staff</option></select>
+      <div id="omFilterPanel" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-2">
+        <div class="text-[10px] font-black tracking-wide text-slate-400">FILTER / SORT</div>
+        <select id="staffFilter" onchange="renderOrders()" class="w-full min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">All Staff</option></select>
+        <input id="orderNoFilter" oninput="renderOrders()" placeholder="Order number (e.g. 00001)" class="w-full min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+        <select id="sortFilter" onchange="setOmSort(this.value)" class="w-full min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+          <option value="newest">Sort: Newest first</option>
+          <option value="oldest">Sort: Oldest first</option>
+          <option value="orderAsc">Sort: Order number ↑</option>
+          <option value="orderDesc">Sort: Order number ↓</option>
+          <option value="staff">Sort: Staff A–Z</option>
+          <option value="name">Sort: Item name A–Z</option>
+        </select>
+        <button onclick="clearOmFilter()" class="w-full py-2 rounded-full font-black text-[11px]" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">CLEAR FILTER</button>
       </div>
       <div id="ordersList" class="space-y-2 pb-6"></div>
     </div>
@@ -607,7 +618,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z86"></script>
+<script src="app.js?v=20261223z87"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
