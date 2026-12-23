@@ -1877,6 +1877,7 @@ function visibleCashEntry(e,kind){
   return !rec||shiftOwnerIsMe(rec);
 }
 function startShift(n){
+  if(!CASH.dayOpen){ openDayPopup(); return; }
   if(shiftStartRec(n)){ showToast('Shift '+n+' already started'); return; }
   const active=activeShiftRec();
   if(active){ showToast('Shift '+active.shift+' is open - close or temporary close it first'); return; }
@@ -2064,7 +2065,7 @@ function businessDayT(){ return (CASH.dayOpen&&CASH.dayStartT)?Number(CASH.daySt
 function fmtDayDate(t){ return new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}); }
 function fmtDayTime(t){ return new Date(t).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}); }
 function businessDayLine(){ const t=businessDayT(); return '📅 BUSINESS DAY: '+fmtDayDate(t)+(CASH.dayOpen&&CASH.dayStartT?' • Opened '+fmtDayTime(t):'')+' • Now '+fmtDayTime(Date.now()); }
-function updateCashDateTime(){ const el=document.getElementById('cashDateTime'); if(el) el.textContent='📅 '+fmtDayDate(Date.now())+'  •  🕙 '+fmtDayTime(Date.now()); const b=document.getElementById('businessDayLine'); if(b) b.textContent=businessDayLine(); const db=document.getElementById('dayOpenBtn'); if(db){ db.textContent=CASH.dayOpen?('✅ DAY OPENED • '+fmtDayDate(businessDayT())+' • '+fmtDayTime(businessDayT())):'▶ DAY OPEN • '+fmtDayDate(Date.now()); db.style.background=CASH.dayOpen?'#e0f2fe':'#dcfce7'; db.style.color=CASH.dayOpen?'#155e86':'#15803d'; db.style.border=CASH.dayOpen?'1px solid #7cc4ee':'2px solid #22c55e'; } }
+function updateCashDateTime(){ const el=document.getElementById('cashDateTime'); if(el) el.textContent='📅 '+fmtDayDate(Date.now())+'  •  🕙 '+fmtDayTime(Date.now()); const b=document.getElementById('businessDayLine'); if(b) b.textContent=businessDayLine(); const db=document.getElementById('dayOpenBtn'); const dw=document.getElementById('dayOpenTopWrap'); if(dw) dw.classList.toggle('hidden',!CASH.dayOpen); if(db){ db.textContent='✅ DAY OPENED • '+fmtDayDate(businessDayT())+' • '+fmtDayTime(businessDayT()); db.style.background='#e0f2fe'; db.style.color='#155e86'; db.style.border='1px solid #7cc4ee'; } const cb=document.getElementById('counterDayOpenBtn'); if(cb) cb.textContent='▶ DAY OPEN • '+fmtDayDate(Date.now()); }
 setInterval(updateCashDateTime,1000);
 function pettyReport(){
   const shifts=dayShifts();
@@ -2587,6 +2588,20 @@ function renderCash(){
   if(closeCounterCard) closeCounterCard.classList.toggle('hidden',!openRec);
   const closedShiftsHeading=document.getElementById('closedShiftsHeading');
   if(closedShiftsHeading) closedShiftsHeading.classList.toggle('hidden',!(CASH.counterCloses||[]).length);
+  // Day closed (after Close Day / fresh): CLOSE COUNTER tab shows the
+  // single DAY OPEN button only. After Day Open, START SHIFT (Shift 1
+  // first) and the close screen show as before.
+  const counterDayBtn=document.getElementById('counterDayOpenBtn');
+  if(counterDayBtn) counterDayBtn.classList.toggle('hidden',!!CASH.dayOpen);
+  const startShiftCard=document.getElementById('startShiftCard');
+  if(startShiftCard) startShiftCard.classList.toggle('hidden',!CASH.dayOpen);
+  if(!CASH.dayOpen){
+    if(closeCounterCard) closeCounterCard.classList.add('hidden');
+    if(closedShiftsHeading) closedShiftsHeading.classList.add('hidden');
+    const ch=document.getElementById('counterHistory'); if(ch) ch.classList.add('hidden');
+  } else {
+    const ch=document.getElementById('counterHistory'); if(ch) ch.classList.remove('hidden');
+  }
   const ccCalc=openRec?shiftCalc(ctxForRec(openRec,null)):currentShiftCalc();
   const ccN=openRec?Number(openRec.shift):(activeShiftRec()?Number(activeShiftRec().shift):1);
   const layout=openRec?ensureCloseLayout(openRec):null;
@@ -2757,8 +2772,8 @@ function localDateTimeValue(t){ const d=new Date(t),z=n=>String(n).padStart(2,'0
 function openDayPopup(){
   if(CASH.dayOpen){ showToast('Day already open - '+fmtDayDate(businessDayT())); return; }
   openEdit('DAY OPEN',[
-    {key:'when',label:'Date & Time',value:localDateTimeValue(Date.now()),type:'datetime-local'},
-    {key:'opening',label:'Opening Balance (Cash Given to Counter)',value:CASH.petty||'',type:'number'},
+    {key:'when',label:'Start Date & Time (check date)',value:localDateTimeValue(Date.now()),type:'datetime-local'},
+    {key:'opening',label:'Petty Cash to Counter (Opening Balance)',value:CASH.petty||'',type:'number'},
     {key:'change',label:'Counter Change',value:300,type:'number'}],async v=>{
     const t=new Date(v.when).getTime();
     if(!t){ showToast('Select date and time'); return; }
@@ -2769,7 +2784,7 @@ function openDayPopup(){
     if(CASH.dayOpen){ showToast('Day already open'); return; }
     CASH.petty=Number(v.opening); CASH.openingChange=Number(v.change);
     CASH.dayOpen=true; CASH.dayStartT=t; CASH.lastCounterCloseT=t;
-    await saveCash(); showToast('✅ Day open - '+fmtDayDate(t)+' '+fmtDayTime(t));
+    await saveCash(); setCashTab('counter'); showToast('✅ Day open - '+fmtDayDate(t)+' '+fmtDayTime(t)+' - Start Shift 1');
   },'DAY OPEN');
 }
 async function addPettyCash(){ // ADD TO COUNTER: previous day total cash given to counter, opens the day
