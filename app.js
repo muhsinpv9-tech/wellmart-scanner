@@ -1714,6 +1714,99 @@ function showForceChangePassword(onDone){
 let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],counterAdds:[],shiftStarts:[],lastCounterCloseT:0,dayStartT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[],bankBalance:0,bankMagBalance:0,bankNetBalance:0,openingChange:0,bankPayments:[],bankToMain:0,bankMainEntries:[]};
 let CASH_TAB='main';
 let EDIT_SHIFT_T=null; // closed shift edited in same Close Counter window
+// Daily Sale edits use the same entry window the details were entered in:
+// the entry form is prefilled, its save button becomes UPDATE and a
+// CANCEL EDIT button clears the form. CASH_EDIT identifies the existing
+// entry being updated (never a new entry); auto/derived rows stay
+// read-only and the layout is otherwise unchanged.
+let CASH_EDIT=null; // {kind:'expense'|'giveLoan'|'getLoan'|'income'|'bankPay'|'bankMain'|'counterAdd',idx,t,...}
+function cashEditList(kind){
+  return kind==='expense'?CASH.expenses:kind==='giveLoan'?CASH.tempPays:kind==='getLoan'?CASH.tempLoans
+    :kind==='income'?CASH.incomes:kind==='bankPay'?CASH.bankPayments:kind==='bankMain'?CASH.bankMainEntries
+    :kind==='counterAdd'?CASH.counterAdds:null;
+}
+function cashEditEntry(){
+  if(!CASH_EDIT) return null;
+  const list=cashEditList(CASH_EDIT.kind)||[];
+  const atIdx=CASH_EDIT.idx!=null?list[CASH_EDIT.idx]:null;
+  if(atIdx&&(CASH_EDIT.t==null||atIdx.t===CASH_EDIT.t)) return atIdx;
+  return list.find(x=>x.t===CASH_EDIT.t)||null;
+}
+function ensureCashEditCancel(id,btn,afterRow){
+  if(!btn) return null;
+  let c=document.getElementById(id);
+  if(!c){
+    c=document.createElement('button');
+    c.type='button'; c.id=id; c.textContent='✖ CANCEL EDIT';
+    c.className='w-full mt-2 py-3 rounded-2xl font-black';
+    c.style.cssText='background:#fee2e2;color:#991b1b;border:1px solid #fca5a5';
+    c.onclick=()=>cancelCashEdit();
+    (afterRow?btn.parentElement:btn).insertAdjacentElement('afterend',c);
+  }
+  return c;
+}
+function refreshCashEditUI(){
+  const k=CASH_EDIT?CASH_EDIT.kind:null;
+  const setBtn=(id,cancelId,editing,normal,afterRow)=>{
+    const b=document.getElementById(id); if(!b) return;
+    b.textContent=editing?'💾 UPDATE':normal;
+    const c=ensureCashEditCancel(cancelId,b,afterRow);
+    if(c) c.style.display=editing?'':'none';
+  };
+  setBtn('expSaveBtn','expCancelEditBtn',['expense','giveLoan','getLoan'].includes(k),'SAVE');
+  setBtn('incSaveBtn','incCancelEditBtn',k==='income','SAVE');
+  setBtn('bankMainBtn','bankMainCancelEditBtn',k==='bankMain','ADD',true);
+  setBtn('bankPaySaveBtn','bankPayCancelEditBtn',k==='bankPay','SAVE BANK PAYMENT');
+  setBtn('adminShift2Btn','adminShift2CancelEditBtn',k==='counterAdd','ADD COUNTER SHIFT 2',true);
+  if(k==='counterAdd'){ // entry row replaces the given/actions row while editing
+    const row=document.getElementById('adminShift2Row'), amt=document.getElementById('adminShift2Amt'),
+          btn=document.getElementById('adminShift2Btn'), actions=document.getElementById('adminShift2Actions');
+    if(row){ row.classList.remove('hidden'); row.classList.add('flex'); }
+    if(amt){ amt.disabled=false; amt.classList.remove('opacity-40'); }
+    if(btn){ btn.disabled=false; btn.classList.remove('opacity-40'); }
+    if(actions) actions.classList.add('hidden');
+  }
+}
+function clearCashEditInputs(kind){
+  const clear=id=>{const el=document.getElementById(id); if(el) el.value='';};
+  if(['expense','giveLoan','getLoan'].includes(kind)){
+    clear('expSupplier'); clear('expAmount'); clear('expStaff');
+    const dd=document.getElementById('supplierDropdown'); if(dd) dd.classList.add('hidden');
+    updateExpStaffField();
+  } else if(kind==='income'){ clear('incFrom'); clear('incAmount'); }
+  else if(kind==='bankPay'){ clear('bankPayName'); clear('bankPayAmount');
+    const a=document.getElementById('bankPayAccount'); if(a) a.value='magnetic'; }
+  else if(kind==='bankMain'){ clear('bankMainAmt');
+    const a=document.getElementById('bankMainAccount'); if(a) a.value='magnetic'; }
+  else if(kind==='counterAdd'){ clear('adminShift2Amt');
+    const a=document.getElementById('adminShift2Amt'); if(a) delete a.dataset.forShift; }
+}
+function cancelCashEdit(){
+  if(!CASH_EDIT) return;
+  const kind=CASH_EDIT.kind; CASH_EDIT=null;
+  clearCashEditInputs(kind);
+  refreshCashEditUI(); renderCash();
+}
+function beginCashEdit(state){
+  if(CASH_EDIT) cancelCashEdit(); // starting another edit clears the previous form
+  CASH_EDIT=state;
+}
+function finishCashEdit(){ // after a successful UPDATE: clear form + edit state
+  if(!CASH_EDIT) return;
+  const kind=CASH_EDIT.kind; CASH_EDIT=null;
+  clearCashEditInputs(kind);
+  refreshCashEditUI();
+}
+function clearCashEditIf(kind,t){
+  if(CASH_EDIT&&CASH_EDIT.kind===kind&&CASH_EDIT.t===t) cancelCashEdit();
+}
+function goCashEntry(tab,panel,focusId){
+  showScreen('pettyScreen');
+  setCashTab(tab);
+  if(panel) setOtherPanel(panel);
+  const el=focusId&&document.getElementById(focusId);
+  if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+}
 // Native v2.02 petty model, one PETTY / COUNTER pot. A shift close is
 // "unified" iff it carries cashGiven; old closes without cashGiven keep
 // their stored toPetty/total exactly (never recomputed). Unknown/old
@@ -2068,7 +2161,8 @@ function refreshExpStaffOptions(){
 function updateExpStaffField(){
   const box=document.getElementById('expStaffBox'); if(!box) return;
   const supplier=document.getElementById('expSupplier')?.value||'';
-  const show=normalizeSupplierName(supplier)===STAFF_CAT;
+  const show=normalizeSupplierName(supplier)===STAFF_CAT
+    ||!!(CASH_EDIT&&CASH_EDIT.kind==='expense'&&CASH_EDIT.staffPay); // entered staff stays visible while editing
   const wasHidden=box.classList.contains('hidden');
   box.classList.toggle('hidden',!show);
   if(show){ refreshExpStaffOptions(); if(wasHidden) loadStaffConfig().then(refreshExpStaffOptions).catch(()=>{}); }
@@ -2576,7 +2670,7 @@ function renderCash(){
   const admEligible=!!CASH.dayOpen&&admShifts.length===1&&!shift2Added();
   const s2Amt=document.getElementById('adminShift2Amt'), s2Btn=document.getElementById('adminShift2Btn'), s2Note=document.getElementById('adminShift2Note');
   const s2Row=document.getElementById('adminShift2Row'), s2Actions=document.getElementById('adminShift2Actions');
-  if(s2Amt&&admEligible&&document.activeElement!==s2Amt&&s2Amt.dataset.forShift!==String(admShifts[0].t)){ s2Amt.value=fmt(Math.max(0,Number(admShifts[0].cash||0)-(admShifts[0].drawerChangeMinus?Number(admShifts[0].counterChange||0):0))); s2Amt.dataset.forShift=String(admShifts[0].t); }
+  if(s2Amt&&admEligible&&!(CASH_EDIT&&CASH_EDIT.kind==='counterAdd')&&document.activeElement!==s2Amt&&s2Amt.dataset.forShift!==String(admShifts[0].t)){ s2Amt.value=fmt(Math.max(0,Number(admShifts[0].cash||0)-(admShifts[0].drawerChangeMinus?Number(admShifts[0].counterChange||0):0))); s2Amt.dataset.forShift=String(admShifts[0].t); }
   if(s2Btn){ s2Btn.disabled=!admEligible; s2Btn.classList.toggle('opacity-40',!admEligible); }
   if(s2Amt){ s2Amt.disabled=!admEligible; s2Amt.classList.toggle('opacity-40',!admEligible); }
   if(s2Row){ const hideRow=!!admAdd||(CASH.dayOpen&&admShifts.length>=2); s2Row.classList.toggle('hidden',hideRow); s2Row.classList.toggle('flex',!hideRow); }
@@ -2761,6 +2855,7 @@ function renderCash(){
   }
   const dh=document.getElementById('dayHistory');
   if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>`<div class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}Closed ${escHtml(d.date)}</div><div class="font-black text-amber-400 text-sm">AED ${fmt(d.main)}</div></div><div class="text-xs text-slate-400 mt-1">Opening Balance ${fmt(d.petty)} • Other Income ${fmt(d.income)} • Expense ${fmt(d.expense)} • Card ${fmt(d.card)} • Magnetic ${fmt(d.bankMagBalance)} • Network ${fmt(d.bankNetBalance)} • Bank Balance ${fmt(d.bankBalance)}${d.physicalCash!=null?' • Physical Cash '+fmt(d.physicalCash):''}</div><button onclick="editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
+  refreshCashEditUI(); // UPDATE / CANCEL EDIT survive re-renders; entered values untouched
 }
 
 let EDIT_CB=null, EDIT_FIELDS=[];
@@ -2811,20 +2906,44 @@ function deleteDay(t){ const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
       CASH.petty=sn.petty; CASH.income=sn.income; CASH.counter=sn.counter; CASH.expenses=sn.expenses; CASH.incomes=sn.incomes; CASH.transfers=sn.transfers; CASH.bankToMain=sn.bankToMain; CASH.bankMainEntries=sn.bankMainEntries; CASH.openingChange=sn.openingChange||0; CASH.counterAdds=sn.counterAdds||[]; CASH.shiftStarts=sn.shiftStarts||[]; CASH.dayStartT=sn.dayStartT; CASH.lastCounterCloseT=sn.lastCounterCloseT; CASH.dayOpen=true;
     }
     await saveCash(); showToast('🗑 Day close deleted'); }); }
-function deleteExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return; confirmEdit('Delete this expense?',async()=>{ CASH.counter=(CASH.counter||0)-expCounterAmt(e); if(e.loanT){ const li=(CASH.tempLoans||[]).findIndex(x=>x.t===e.loanT&&!x.repaid); if(li>=0) CASH.tempLoans.splice(li,1); } CASH.expenses.splice(idx,1); await saveCash(); showToast('🗑 Expense deleted'); }); }
+function deleteExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return; confirmEdit('Delete this expense?',async()=>{ clearCashEditIf('expense',e.t); CASH.counter=(CASH.counter||0)-expCounterAmt(e); if(e.loanT){ const li=(CASH.tempLoans||[]).findIndex(x=>x.t===e.loanT&&!x.repaid); if(li>=0) CASH.tempLoans.splice(li,1); } CASH.expenses.splice(idx,1); await saveCash(); showToast('🗑 Expense deleted'); }); }
 async function toggleExpenseCredit(idx){ const e=(CASH.expenses||[])[idx]; if(!e||expenseAutoGroup(e.supplier)) return; e.group=expenseGroup(e)==='CREDIT BILL PAYMENTS'?'CASH PURCHASES':'CREDIT BILL PAYMENTS'; await saveCash(); showToast(e.group==='CREDIT BILL PAYMENTS'?'✅ Credit Bill Payment':'✅ Cash Purchase'); }
-function editIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT OTHER INCOME',[{key:'from',label:'Received from',value:e.from||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH.income=(CASH.income||0)+(v.amount-Number(e.amount||0)); e.from=v.from.trim()||e.from; e.amount=v.amount; await saveCash(); showToast('✅ Income updated'); }); }
-function deleteIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this income?',async()=>{ CASH.income=(CASH.income||0)-Number(e.amount||0); CASH.incomes=CASH.incomes.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Income deleted'); }); }
+function editIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return;
+  beginCashEdit({kind:'income',t:e.t});
+  goCashEntry('income','income','incFrom');
+  document.getElementById('incFrom').value=e.from||'';
+  document.getElementById('incAmount').value=e.amount;
+  refreshCashEditUI(); }
+function deleteIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this income?',async()=>{ clearCashEditIf('income',t); CASH.income=(CASH.income||0)-Number(e.amount||0); CASH.incomes=CASH.incomes.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Income deleted'); }); }
 function editTransfer(t){ const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return; openEdit(e.type==='shift2'?'EDIT ADD COUNTER SHIFT 2 (OLD)':'EDIT OLD COUNTER TRANSFER',[{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH.counter=(CASH.counter||0)+(v.amount-Number(e.amount||0)); e.amount=v.amount; await saveCash(); showToast('✅ Entry updated'); }); }
 function deleteTransfer(t){ const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this entry?',async()=>{ CASH.counter=(CASH.counter||0)-Number(e.amount||0); CASH.transfers=CASH.transfers.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }); }
-function editTempPay(idx){ const e=(CASH.tempPays||[])[idx]; if(!e) return; openEdit('EDIT GIVE LOAN',[{key:'name',label:'Name',value:e.name||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ e.name=v.name.trim()||e.name; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
-function deleteTempPay(idx){ if(!(CASH.tempPays||[])[idx]) return; confirmEdit('Delete this entry?',async()=>{ CASH.tempPays.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }); }
-function editTempLoan(idx){ const e=(CASH.tempLoans||[])[idx]; if(!e) return; openEdit('EDIT GET CASH LOAN',[{key:'name',label:'Name',value:e.name||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ e.name=v.name.trim()||e.name; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
-function deleteTempLoan(idx){ if(!(CASH.tempLoans||[])[idx]) return; confirmEdit('Delete this entry?',async()=>{ CASH.tempLoans.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }); }
-function editBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT BANK PAYMENT',[{key:'name',label:'Paid to',value:e.name||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+(Number(e.amount||0)-v.amount); e.name=v.name.trim()||e.name; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
-function deleteBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this bank payment?',async()=>{ CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+Number(e.amount||0); CASH.bankPayments=CASH.bankPayments.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Bank payment deleted'); }); }
-function editBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT BANK TO SHOP (CASH)',[{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ const diff=v.amount-Number(e.amount||0); CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)-diff; CASH.bankToMain=(CASH.bankToMain||0)+diff; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
-function deleteBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this entry?',async()=>{ CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+Number(e.amount||0); CASH.bankToMain=(CASH.bankToMain||0)-Number(e.amount||0); CASH.bankMainEntries=CASH.bankMainEntries.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }); }
+function editTempPay(idx){ const e=(CASH.tempPays||[])[idx]; if(!e) return; editLoanInPayments('giveLoan',idx,e,'Give Loan'); }
+function editLoanInPayments(kind,idx,e,supplier){
+  beginCashEdit({kind,idx,t:e.t,supplier,draftName:e.name||''});
+  goCashEntry('main',null,'expSupplier');
+  document.getElementById('expSupplier').value=supplier;
+  document.getElementById('expAmount').value=e.amount;
+  updateExpStaffField();
+  refreshCashEditUI();
+}
+function deleteTempPay(idx){ const e=(CASH.tempPays||[])[idx]; if(!e) return; confirmEdit('Delete this entry?',async()=>{ clearCashEditIf('giveLoan',e.t); CASH.tempPays.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }); }
+function editTempLoan(idx){ const e=(CASH.tempLoans||[])[idx]; if(!e) return; editLoanInPayments('getLoan',idx,e,'Get Cash Loan'); }
+function deleteTempLoan(idx){ const e=(CASH.tempLoans||[])[idx]; if(!e) return; confirmEdit('Delete this entry?',async()=>{ clearCashEditIf('getLoan',e.t); CASH.tempLoans.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }); }
+function editBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return;
+  beginCashEdit({kind:'bankPay',t:e.t});
+  goCashEntry('bank','bankpay','bankPayName');
+  document.getElementById('bankPayName').value=e.name||'';
+  const a=document.getElementById('bankPayAccount'); if(a) a.value=e.account||'legacy';
+  document.getElementById('bankPayAmount').value=e.amount;
+  refreshCashEditUI(); }
+function deleteBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this bank payment?',async()=>{ clearCashEditIf('bankPay',t); CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+Number(e.amount||0); CASH.bankPayments=CASH.bankPayments.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Bank payment deleted'); }); }
+function editBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return;
+  beginCashEdit({kind:'bankMain',t:e.t});
+  goCashEntry('bank','bankmain','bankMainAmt');
+  const a=document.getElementById('bankMainAccount'); if(a) a.value=e.account||'legacy';
+  document.getElementById('bankMainAmt').value=e.amount;
+  refreshCashEditUI(); }
+function deleteBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this entry?',async()=>{ clearCashEditIf('bankMain',t); CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+Number(e.amount||0); CASH.bankToMain=(CASH.bankToMain||0)-Number(e.amount||0); CASH.bankMainEntries=CASH.bankMainEntries.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }); }
 
 function localDateTimeValue(t){ const d=new Date(t),z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes()); }
 function openDayPopup(){
@@ -2896,7 +3015,8 @@ function paymentPopup(title,sub,bodyHtml){
   return ov;
 }
 function clearPaymentInputs(){ const a=document.getElementById('expSupplier'),b=document.getElementById('expAmount'); if(a)a.value=''; if(b)b.value=''; updateExpStaffField(); }
-function openLoanPersonPopup(title,amt,fromLabel,note,onSave,thirdLabel){ thirdLabel=thirdLabel||'Person';
+function openLoanPersonPopup(title,amt,fromLabel,note,onSave,thirdLabel,prefillName){ thirdLabel=thirdLabel||'Person';
+  const editingLoan=!!(CASH_EDIT&&['giveLoan','getLoan'].includes(CASH_EDIT.kind));
   const ov=paymentPopup(title,title+' • AED '+fmt(amt),`
     <div style="font-weight:900;font-size:12px;color:#cbd5e1;margin-bottom:7px">${fromLabel}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px">
@@ -2906,38 +3026,62 @@ function openLoanPersonPopup(title,amt,fromLabel,note,onSave,thirdLabel){ thirdL
     </div>
     <input id="loanPersonName" placeholder="${thirdLabel} name (mandatory)" autocomplete="off" style="display:none;width:100%;box-sizing:border-box;margin-top:10px;background:#334155;border:1px solid #64748b;border-radius:14px;padding:12px;color:#fff;outline:none">
     <div style="font-size:12px;color:#cbd5e1;margin-top:8px">${note}</div>`);
-  let to='Tea Counter';
+  let to=(prefillName==='Tea Counter'||prefillName==='Mobile Counter')?prefillName:(prefillName?'Person':'Tea Counter');
+  if(prefillName&&to==='Person') document.getElementById('loanPersonName').value=prefillName;
   const paint=()=>{ ov.querySelectorAll('[data-loanto]').forEach(b=>{const sel=b.dataset.loanto===to;b.style.background=sel?'#dcfce7':'#e2e8f0';b.style.color=sel?'#15803d':'#334155';b.style.border=sel?'2px solid #22c55e':'1px solid #94a3b8';});
     document.getElementById('loanPersonName').style.display=to==='Person'?'block':'none'; };
   ov.querySelectorAll('[data-loanto]').forEach(b=>b.onclick=()=>{to=b.dataset.loanto;paint();if(to==='Person')document.getElementById('loanPersonName').focus();});
   paint();
+  if(editingLoan){
+    document.getElementById('payPopupSave').textContent='💾 UPDATE';
+    // Popup CANCEL keeps the edit (same as entry): entered name is kept as draft.
+    document.getElementById('payPopupCancel').onclick=()=>{
+      if(CASH_EDIT) CASH_EDIT.draftName=to==='Person'?document.getElementById('loanPersonName').value.trim():to;
+      ov.style.display='none';
+    };
+  }
   document.getElementById('payPopupSave').onclick=async()=>{
     const err=document.getElementById('payPopupErr');
     const name=to==='Person'?document.getElementById('loanPersonName').value.trim():to;
     if(!name){err.textContent='Enter '+thirdLabel.toLowerCase()+' name';return;}
     const msg=await onSave(name);
     if(msg){err.textContent=msg;return;}
-    clearPaymentInputs(); ov.style.display='none';
+    if(editingLoan) finishCashEdit(); else clearPaymentInputs();
+    ov.style.display='none';
     await saveCash();
   };
 }
 function openGetCashLoanPopup(amt){
+  const editing=!!(CASH_EDIT&&CASH_EDIT.kind==='getLoan');
   openLoanPersonPopup('Get Cash Loan',amt,'CASH LOAN FROM',
     'Cash taken into the counter. It stays in Loan To Give until repaid.',
     async name=>{
+      if(editing){
+        const e=cashEditEntry(); if(!e) return 'Entry not found';
+        e.name=name; e.amount=amt; // existing entry only: t/tags/repaid state preserved
+        showToast('✅ Cash loan updated - '+name);
+        return '';
+      }
       CASH.tempLoans=[...(CASH.tempLoans||[]),{name,amount:amt,repaid:false,t:Date.now(),via:'payments',...activeShiftTag()}];
       showToast('✅ Cash loan taken - '+name);
       return '';
-    });
+    },'Person',editing?CASH_EDIT.draftName:'');
 }
 function openGiveLoanPopup(amt){
+  const editing=!!(CASH_EDIT&&CASH_EDIT.kind==='giveLoan');
   openLoanPersonPopup('Give Loan',amt,'LOAN TO',
     'Cash given out from the counter (sale cash in counter included). It stays in Loan To Get until given back.',
     async name=>{
+      if(editing){
+        const e=cashEditEntry(); if(!e) return 'Entry not found';
+        e.name=name; e.amount=amt; // existing entry only: t/tags/returned state preserved
+        showToast('✅ Loan updated - '+name);
+        return '';
+      }
       CASH.tempPays=[...(CASH.tempPays||[]),{name,amount:amt,returned:false,t:Date.now(),via:'payments',...activeShiftTag()}];
       showToast('✅ Loan given - '+name);
       return '';
-    },'Customer');
+    },'Customer',editing?CASH_EDIT.draftName:'');
 }
 // Legacy name kept as alias.
 function openTemporaryPaymentPopup(amt){ openGiveLoanPopup(amt); }
@@ -3031,14 +3175,18 @@ function saveExpense(){
   const supplier=normalizeSupplierName(document.getElementById('expSupplier').value);
   const amt=Number(document.getElementById('expAmount').value||0);
   if(!supplier){ showToast('Enter supplier name'); return; }
-  const staffName=supplier===STAFF_CAT?(document.getElementById('expStaff')?.value||'').trim():'';
-  if(supplier===STAFF_CAT&&!staffName){ showToast('Select staff member'); updateExpStaffField(); document.getElementById('expStaff')?.focus(); return; }
+  const editingExpense=!!(CASH_EDIT&&CASH_EDIT.kind==='expense');
+  const editingLoan=!!(CASH_EDIT&&['giveLoan','getLoan'].includes(CASH_EDIT.kind));
+  const staffName=(supplier===STAFF_CAT||(editingExpense&&CASH_EDIT.staffPay))?(document.getElementById('expStaff')?.value||'').trim():'';
+  if((supplier===STAFF_CAT||(editingExpense&&CASH_EDIT.staffPay))&&!staffName){ showToast('Select staff member'); updateExpStaffField(); document.getElementById('expStaff')?.focus(); return; }
   if(!(amt>0)){ showToast('Enter amount'); return; }
+  if(editingExpense&&FIXED_PAYMENT_SUPPLIERS.includes(supplier)){ showToast('Cannot change an expense to '+supplier+' - CANCEL EDIT first'); return; }
+  if(editingLoan&&supplier!==CASH_EDIT.supplier){ showToast('Keep supplier as '+CASH_EDIT.supplier+' to update this loan'); return; }
   if(supplier==='Get Cash Loan'){ openGetCashLoanPopup(amt); return; }
   if(supplier==='Repay Cash Loan'){ openRepayCashLoanPopup(amt); return; }
   if(supplier==='Give Loan'){ openGiveLoanPopup(amt); return; }
   if(supplier==='Give Back Loan'){ openGiveBackLoanPopup(amt); return; }
-  if(isCategorySupplier(supplier)){ openCategoryPayTypePopup(supplier,amt,staffName); return; }
+  if(isCategorySupplier(supplier)||(editingExpense&&CASH_EDIT.catPay)){ openCategoryPayTypePopup(supplier,amt,staffName); return; }
   openCashSourcePopup(supplier,amt,staffName,{});
 }
 function openCategoryPayTypePopup(supplier,amt,staffName){
@@ -3048,7 +3196,10 @@ function openCategoryPayTypePopup(supplier,amt,staffName){
       <button type="button" data-paytype="CASH PAY" style="height:52px;border-radius:999px;font-weight:900;font-size:14px">○ CASH PAY</button>
     </div>
     <input id="expRemark" placeholder="Remark (mandatory for CASH PAY)" autocomplete="off" style="width:100%;box-sizing:border-box;margin-top:12px;background:#334155;border:1px solid #64748b;border-radius:14px;padding:12px;color:#fff;outline:none">`);
-  let payType='SHOP BILL';
+  const editingExpense=!!(CASH_EDIT&&CASH_EDIT.kind==='expense');
+  const draft=editingExpense?(CASH_EDIT.draft||{}):{};
+  let payType=draft.payType||'SHOP BILL';
+  if(draft.remark) document.getElementById('expRemark').value=draft.remark;
   const paint=()=>ov.querySelectorAll('[data-paytype]').forEach(b=>{
     const sel=b.dataset.paytype===payType;
     b.textContent=(sel?'● ':'○ ')+b.dataset.paytype;
@@ -3061,6 +3212,10 @@ function openCategoryPayTypePopup(supplier,amt,staffName){
     if(payType==='CASH PAY') document.getElementById('expRemark').focus();
   });
   paint();
+  if(editingExpense) document.getElementById('payPopupCancel').onclick=()=>{
+    CASH_EDIT.draft={...(CASH_EDIT.draft||{}),payType,remark:document.getElementById('expRemark').value.trim()};
+    ov.style.display='none';
+  };
   document.getElementById('payPopupSave').textContent='NEXT';
   document.getElementById('payPopupSave').onclick=()=>{
     const remark=document.getElementById('expRemark').value.trim();
@@ -3068,6 +3223,7 @@ function openCategoryPayTypePopup(supplier,amt,staffName){
       document.getElementById('payPopupErr').textContent='Remark is mandatory for CASH PAY';
       document.getElementById('expRemark').focus(); return;
     }
+    if(editingExpense) CASH_EDIT.draft={...(CASH_EDIT.draft||{}),payType,remark};
     ov.style.display='none';
     openCashSourcePopup(supplier,amt,staffName,{payType,remark});
   };
@@ -3101,7 +3257,12 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
       <button type="button" id="expSourceCancel" style="height:48px;border-radius:999px;font-weight:900;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">CANCEL</button>
       <button type="button" id="expSourceSave" style="height:48px;border-radius:999px;font-weight:900;background:#dcfce7;color:#15803d;border:1px solid #86efac">SAVE</button>
     </div></div>`;
-  let source='counter', loanFrom='Tea Counter';
+  const editingExpense=!!(CASH_EDIT&&CASH_EDIT.kind==='expense');
+  const draft=editingExpense?(CASH_EDIT.draft||{}):{};
+  let source=draft.source==='loan'?'loan':'counter';
+  let loanFrom=(draft.loanName==='Tea Counter'||draft.loanName==='Mobile Counter')?draft.loanName:(draft.loanName?'Person':'Tea Counter');
+  if(draft.loanName&&loanFrom==='Person') document.getElementById('expLoanPerson').value=draft.loanName;
+  if(source==='loan'&&draft.loanAmount!=null) document.getElementById('expLoanAmount').value=draft.loanAmount;
   const paint=()=>{
     ov.querySelectorAll('[data-src]').forEach(b=>{ const sel=b.dataset.src===source; b.style.border=sel?'3px solid #2563eb':'1px solid #94a3b8'; b.style.opacity=sel?'1':'.72'; });
     ov.querySelectorAll('[data-loan]').forEach(b=>{ const sel=b.dataset.loan===loanFrom; b.style.background=sel?'#dcfce7':'#e2e8f0'; b.style.color=sel?'#15803d':'#334155'; b.style.border=sel?'2px solid #22c55e':'1px solid #94a3b8'; });
@@ -3110,9 +3271,16 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
   };
   ov.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{source=b.dataset.src;paint(); if(source==='loan'){const la=document.getElementById('expLoanAmount'); if(la&&!la.value) la.value=fmt(amt);}});
   ov.querySelectorAll('[data-loan]').forEach(b=>b.onclick=()=>{loanFrom=b.dataset.loan;paint(); if(loanFrom==='Person') document.getElementById('expLoanPerson').focus();});
-  document.getElementById('expSourceCancel').onclick=()=>{ov.style.display='none';};
-  ov.onclick=e=>{if(e.target===ov) ov.style.display='none';};
+  const captureDraft=()=>{
+    if(!editingExpense||!CASH_EDIT) return;
+    CASH_EDIT.draft={...(CASH_EDIT.draft||{}),source,
+      loanName:loanFrom==='Person'?document.getElementById('expLoanPerson').value.trim():loanFrom,
+      loanAmount:document.getElementById('expLoanAmount').value};
+  };
+  document.getElementById('expSourceCancel').onclick=()=>{captureDraft(); ov.style.display='none';};
+  ov.onclick=e=>{if(e.target===ov){captureDraft(); ov.style.display='none';}};
   paint();
+  if(editingExpense) document.getElementById('expSourceSave').textContent='💾 UPDATE';
   document.getElementById('expSourceSave').onclick=async()=>{
     if(EXP_SAVE_BUSY) return;
     const err=document.getElementById('expSourceErr'); err.textContent='';
@@ -3128,6 +3296,15 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
     EXP_SAVE_BUSY=true;
     const saveBtn=document.getElementById('expSourceSave'); saveBtn.disabled=true; saveBtn.textContent='SAVING…';
     try{
+      if(editingExpense){
+        const e=cashEditEntry();
+        if(!e){ err.textContent='Entry not found'; return; }
+        updateExpenseEntry(e,supplier,amt,staffName,extra,source,loanName,loanAmt);
+        finishCashEdit();
+        ov.style.display='none';
+        await saveCash(); showToast(source==='loan'?'✅ Cash loan and expense updated':'✅ Expense updated');
+        return;
+      }
       const now=Date.now();
       if(source==='loan'){ loanT=now; CASH.tempLoans=[...(CASH.tempLoans||[]),{name:loanName,amount:loanAmt,repaid:false,t:loanT,via:'supplier-payment',...activeShiftTag()}]; }
       // Native: every payment is PETTY / COUNTER in full, loan-funded
@@ -3146,44 +3323,76 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
       document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; updateExpStaffField();
       ov.style.display='none';
       await saveCash(); showToast(source==='loan'?'✅ Cash loan added to counter and expense saved':'✅ Expense saved');
-    }finally{ EXP_SAVE_BUSY=false; saveBtn.disabled=false; saveBtn.textContent='SAVE'; }
+    }finally{ EXP_SAVE_BUSY=false; saveBtn.disabled=false; saveBtn.textContent=(CASH_EDIT&&CASH_EDIT.kind==='expense')?'💾 UPDATE':'SAVE'; }
   };
 }
-async function editExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return;
+// Update an existing expense from the Payments entry window. Accounting
+// follows the old popup edit exactly (counter/group/staff/payType/remark),
+// plus the cash-source loan: the linked Get Cash Loan entry is updated in
+// place, created (tagged to the expense's shift) when the source becomes
+// CASH LOAN, or removed (unrepaid only, as on delete) when it becomes
+// COUNTER. The expense keeps its t and shift tags; no new expense entry.
+function updateExpenseEntry(e,supplier,amt,staffName,extra,source,loanName,loanAmt){
+  const staffPay=!!(CASH_EDIT&&CASH_EDIT.staffPay), catPay=!!(CASH_EDIT&&CASH_EDIT.catPay);
+  CASH.counter=(CASH.counter||0)-expCounterAmt(e)+amt;
+  e.supplier=supplier;
+  e.source='counter'; e.counterAmount=amt;
+  const autoGroup=expenseAutoGroup(e.supplier);
+  if(staffName&&(!autoGroup||autoGroup===STAFF_CAT)){
+    e.staffName=staffName; e.group=STAFF_CAT;
+  }else{
+    if(autoGroup!==STAFF_CAT) delete e.staffName;
+    e.group=autoGroup||(expenseGroup(e)==='CREDIT BILL PAYMENTS'?'CREDIT BILL PAYMENTS':'CASH PURCHASES');
+  }
+  if(catPay||isCategorySupplier(supplier)){
+    e.payType=(extra&&extra.payType)||'SHOP BILL';
+    const remark=((extra&&extra.remark)||'').trim();
+    if(remark) e.remark=remark; else delete e.remark;
+  }
+  e.amount=amt;
+  const loans=CASH.tempLoans||(CASH.tempLoans=[]);
+  let linked=e.loanT?loans.find(x=>x.t===e.loanT&&!x.repaid)||loans.find(x=>x.t===e.loanT&&!x.excludeGiven):null;
+  if(!linked&&!e.loanT&&e.loanName) // old unlinked loan-funded entry: link its loan, do not duplicate
+    linked=loans.find(x=>!x.repaid&&x.name===e.loanName&&Number(x.amount||0)===Number(e.loanAmount||0))||null;
+  if(source==='loan'){
+    if(linked){
+      linked.name=loanName; linked.amount=loanAmt;
+      e.loanName=loanName; e.loanAmount=loanAmt; e.loanT=linked.t;
+    }else{
+      let loanT=Number(e.t||Date.now())-1; // as at entry: loan just before the expense
+      while(loans.some(x=>x.t===loanT)) loanT--;
+      loans.push({name:loanName,amount:loanAmt,repaid:false,t:loanT,via:'supplier-payment',
+        ...(e.shiftStartT?{shift:e.shift,shiftStartT:e.shiftStartT,...(e.by?{by:e.by}:{})}:{})});
+      e.loanName=loanName; e.loanAmount=loanAmt; e.loanT=loanT;
+    }
+  }else{
+    if(linked&&!linked.repaid) loans.splice(loans.indexOf(linked),1);
+    delete e.loanName; delete e.loanAmount; delete e.loanT;
+  }
+}
+async function editExpense(idx){ let e=(CASH.expenses||[])[idx]; if(!e) return;
+  const t=e.t;
   await loadStaffConfig(); // latest staff added as users, for the staff select
+  e=(CASH.expenses||[]).find(x=>x.t===t)||e;
+  idx=(CASH.expenses||[]).indexOf(e);
   const staffPay=expenseGroup(e)===STAFF_CAT||!!e.staffName;
   const catPay=isCategorySupplier(e.supplier)||!!e.payType;
-  openEdit('EDIT EXPENSE',[
-    {key:'supplier',label:'Supplier name',value:expenseTitle(e)},
-    ...(staffPay?[{key:'staffName',label:'Staff (mandatory)',value:e.staffName||'',type:'select',options:['',...staffPaymentNames(e.staffName)]}]:[]),
-    ...(catPay?[{key:'payType',label:'Payment Type',value:e.payType||'SHOP BILL',type:'select',options:['SHOP BILL','CASH PAY']},
-               {key:'remark',label:'Remark (mandatory for CASH PAY)',value:e.remark||''}]:[]),
-    {key:'source',label:'Cash Source',value:'Counter',readonly:true},
-    {key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{
-    if(!(v.amount>0)){ showToast('Enter amount'); return; }
-    const newSupplier=v.supplier.trim()?normalizeSupplierName(v.supplier.trim()):e.supplier;
-    const staffName=(v.staffName||'').trim();
-    if((staffPay||newSupplier===STAFF_CAT)&&!staffName){ showToast('Select staff member'); return; }
-    if(catPay||isCategorySupplier(newSupplier)){
-      if(v.payType==='CASH PAY'&&!(v.remark||'').trim()){ showToast('Remark is mandatory for CASH PAY'); return; }
-    }
-    CASH.counter=(CASH.counter||0)-expCounterAmt(e)+v.amount;
-    e.supplier=newSupplier;
-    e.source='counter'; e.counterAmount=v.amount;
-    const autoGroup=expenseAutoGroup(e.supplier);
-    if(staffName&&(!autoGroup||autoGroup===STAFF_CAT)){
-      e.staffName=staffName; e.group=STAFF_CAT;
-    }else{
-      if(autoGroup!==STAFF_CAT) delete e.staffName;
-      e.group=autoGroup||(expenseGroup(e)==='CREDIT BILL PAYMENTS'?'CREDIT BILL PAYMENTS':'CASH PURCHASES');
-    }
-    if(catPay||isCategorySupplier(newSupplier)){
-      e.payType=v.payType||'SHOP BILL';
-      const remark=(v.remark||'').trim();
-      if(remark) e.remark=remark; else delete e.remark;
-    }
-    e.amount=v.amount;
-    await saveCash(); showToast('✅ Expense updated'); }); }
+  beginCashEdit({kind:'expense',idx,t:e.t,staffPay,catPay,draft:{
+    payType:e.payType||'SHOP BILL',remark:e.remark||'',
+    source:(e.loanName||e.loanT)?'loan':'counter',
+    loanName:e.loanName||'',loanAmount:e.loanAmount}});
+  goCashEntry('main',null,'expSupplier');
+  document.getElementById('expSupplier').value=expenseTitle(e);
+  document.getElementById('expAmount').value=e.amount;
+  updateExpStaffField();
+  const sel=document.getElementById('expStaff');
+  if(sel){
+    sel.innerHTML='<option value="">Select staff member</option>'
+      +staffPaymentNames(e.staffName).map(n=>`<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
+    sel.value=e.staffName||'';
+  }
+  refreshCashEditUI();
+}
 async function saveTempPay(){
   const name=document.getElementById('tempPayName').value.trim();
   const amt=Number(document.getElementById('tempPayAmount').value||0);
@@ -3226,6 +3435,19 @@ async function saveBankPayment(){
   if(!name){ showToast('Enter name'); return; }
   if(!(amt>0)){ showToast('Enter amount'); return; }
   const account=document.getElementById('bankPayAccount')?.value||'magnetic';
+  if(CASH_EDIT&&CASH_EDIT.kind==='bankPay'){
+    const e=cashEditEntry();
+    if(!e){ cancelCashEdit(); showToast('Entry not found'); return; }
+    const oldAccount=e.account||'legacy', oldAmt=Number(e.amount||0);
+    // Old payment is restored to its account, then the updated payment is
+    // taken from the selected account; funds check uses that restored balance.
+    if(amt>bankBal(account)+(account===oldAccount?oldAmt:0)){ showToast('Not enough '+bankLabel(account)+' balance'); return; }
+    CASH[bankKey(oldAccount)]=bankBal(oldAccount)+oldAmt;
+    CASH[bankKey(account)]=bankBal(account)-amt;
+    e.name=name; e.amount=amt; e.account=account;
+    finishCashEdit();
+    await saveCash(); showToast('✅ Bank payment updated'); return;
+  }
   if(amt>bankBal(account)){ showToast('Not enough '+bankLabel(account)+' balance'); return; }
   CASH[bankKey(account)]=bankBal(account)-amt;
   CASH.bankPayments=[...(CASH.bankPayments||[]),{name,amount:amt,account,t:Date.now()}];
@@ -3236,6 +3458,18 @@ async function bankToMain(){
   const amt=Number(document.getElementById('bankMainAmt').value||0);
   if(!(amt>0)){ showToast('Enter amount'); return; }
   const account=document.getElementById('bankMainAccount')?.value||'magnetic';
+  if(CASH_EDIT&&CASH_EDIT.kind==='bankMain'){
+    const e=cashEditEntry();
+    if(!e){ cancelCashEdit(); showToast('Entry not found'); return; }
+    const oldAccount=e.account||'legacy', oldAmt=Number(e.amount||0), diff=amt-oldAmt;
+    if(amt>bankBal(account)+(account===oldAccount?oldAmt:0)){ showToast('Not enough '+bankLabel(account)+' balance'); return; }
+    CASH[bankKey(oldAccount)]=bankBal(oldAccount)+oldAmt;
+    CASH[bankKey(account)]=bankBal(account)-amt;
+    CASH.bankToMain=(CASH.bankToMain||0)+diff;
+    e.amount=amt; e.account=account;
+    finishCashEdit();
+    await saveCash(); showToast('✅ Bank to Shop updated'); return;
+  }
   if(amt>bankBal(account)){ showToast('Not enough '+bankLabel(account)+' balance'); return; }
   CASH[bankKey(account)]=bankBal(account)-amt;
   CASH.bankToMain=(CASH.bankToMain||0)+amt; CASH.bankMainEntries=[...(CASH.bankMainEntries||[]),{amount:amt,account,t:Date.now(),...activeShiftTag()}];
@@ -3247,6 +3481,14 @@ async function saveIncome(){
   const amt=Number(document.getElementById('incAmount').value||0);
   if(!from){ showToast('Enter received from'); return; }
   if(!(amt>0)){ showToast('Enter amount'); return; }
+  if(CASH_EDIT&&CASH_EDIT.kind==='income'){
+    const e=cashEditEntry();
+    if(!e){ cancelCashEdit(); showToast('Entry not found'); return; }
+    CASH.income=(CASH.income||0)+(amt-Number(e.amount||0));
+    e.from=from; e.amount=amt;
+    finishCashEdit();
+    await saveCash(); showToast('✅ Income updated'); return;
+  }
   CASH.income=(CASH.income||0)+amt;
   CASH.incomes=[...(CASH.incomes||[]),{from,amount:amt,t:Date.now(),...activeShiftTag()}];
   document.getElementById('incFrom').value=''; document.getElementById('incAmount').value='';
@@ -3272,6 +3514,15 @@ async function adminEditPetty(){ // ADMIN ADD TO COUNTER (opening cash given to 
 }
 async function addCounterShift2(){ // give Shift 1 closing cash back to counter for Shift 2
   const raw=document.getElementById('adminShift2Amt').value;
+  if(CASH_EDIT&&CASH_EDIT.kind==='counterAdd'){
+    if(raw.trim()===''||!(Number(raw)>=0)){ showToast('Enter amount'); return; }
+    await loadCash();
+    const e=cashEditEntry();
+    if(!e){ cancelCashEdit(); showToast('Entry not found'); return; }
+    e.amount=Number(raw); // counterAdds only, totals untouched
+    finishCashEdit();
+    await saveCash(); showToast('✅ ADD COUNTER SHIFT 2 updated'); return;
+  }
   await loadCash();
   const shifts=dayShifts();
   if(!CASH.dayOpen||shifts.length!==1){ showToast('Available after Shift 1 close, before Shift 2 close'); return; }
@@ -3285,12 +3536,14 @@ async function addCounterShift2(){ // give Shift 1 closing cash back to counter 
   await saveCash(); showToast('✅ ADD COUNTER SHIFT 2 saved');
 }
 function editCounterAdd(t){ const e=(CASH.counterAdds||[]).find(x=>x.t===t); if(!e) return;
-  openEdit('EDIT ADD COUNTER SHIFT 2',[{key:'amount',label:'Cash to Counter (Shift 2)',value:e.amount,type:'number'}],async v=>{
-    if(!(v.amount>=0)){ showToast('Enter amount'); return; }
-    e.amount=v.amount; // counterAdds only, totals untouched
-    await saveCash(); showToast('✅ ADD COUNTER SHIFT 2 saved'); }); }
+  beginCashEdit({kind:'counterAdd',t:e.t});
+  showScreen('adminScreen');
+  if(ADMIN_OPEN_SECTION!=='petty') toggleAdminSection('petty');
+  const amt=document.getElementById('adminShift2Amt');
+  if(amt){ amt.value=e.amount; amt.scrollIntoView({behavior:'smooth',block:'start'}); }
+  refreshCashEditUI(); }
 function deleteCounterAdd(t){ const e=(CASH.counterAdds||[]).find(x=>x.t===t); if(!e) return;
-  confirmEdit('Delete ADD COUNTER SHIFT 2 entry?',async()=>{ CASH.counterAdds=(CASH.counterAdds||[]).filter(x=>x.t!==t); await saveCash(); showToast('🗑 ADD COUNTER SHIFT 2 deleted'); }); }
+  confirmEdit('Delete ADD COUNTER SHIFT 2 entry?',async()=>{ clearCashEditIf('counterAdd',t); CASH.counterAdds=(CASH.counterAdds||[]).filter(x=>x.t!==t); await saveCash(); showToast('🗑 ADD COUNTER SHIFT 2 deleted'); }); }
 function toggleCcChangeEdit(){
   const el=document.getElementById('ccChange'); if(!el) return;
   el.readOnly=!el.readOnly;
