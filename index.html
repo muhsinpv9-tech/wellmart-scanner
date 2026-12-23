@@ -3,15 +3,15 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z40">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z41">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WELL MART">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z40">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z41">
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z40';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z41';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -251,9 +251,15 @@ body.admin .fs-chip.sel{border-color:#86efac;color:#15803d;background:#f0fdf4;bo
 body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#22c55e}
 
 /* ===== CRM (Delivery Complaints / Item Request / Feedback and Suggestion) ===== */
-.crm-subtabs{display:flex;gap:6px;margin-bottom:10px}
-.crm-subtab{flex:1;min-width:0;min-height:48px;border-radius:16px;border:1px solid #bae6fd;background:#e0f2fe;color:#155e86;font-weight:900;font-size:11px;line-height:1.25;padding:6px 4px}
+.crm-subtabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px;align-items:stretch}
+.crm-subtab{min-width:0;height:60px;border-radius:16px;border:1px solid #bae6fd;background:#e0f2fe;color:#155e86;font-weight:900;font-size:11px;line-height:1.25;padding:6px 4px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;align-content:center;text-align:center;column-gap:4px}
 .crm-subtab.active{background:#dcfce7;color:#15803d;border-color:#86efac}
+.hist-subtabs{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:10px;align-items:stretch}
+.hist-subtabs.hidden{display:none}
+.hist-subtab{min-width:0;height:60px;border-radius:16px;border:1px solid #bae6fd;background:#e0f2fe;color:#155e86;font-weight:900;font-size:10px;line-height:1.25;padding:6px 2px;display:flex;align-items:center;justify-content:center;text-align:center}
+.hist-subtab.active{background:#dcfce7;color:#15803d;border-color:#86efac}
+.round-icon.ri-green{background:#dcfce7;color:#15803d;border-color:#86efac}
+.round-icon.ri-red{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
 .crm-count{display:inline-block;background:#dc2626;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;line-height:18px;vertical-align:1px}
 .crm-count.hidden{display:none}
 .crm-cart-btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-width:0;white-space:nowrap;min-height:50px;border-radius:999px;border:2px solid #bae6fd;color:#155e86;font-weight:900;font-size:12px;line-height:1.2;padding:8px 4px;box-shadow:0 2px 8px rgba(15,122,185,.12)}
@@ -302,7 +308,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z40"></script>
+  <script async src="default-banner.js?v=20261223z41"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -480,7 +486,13 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
   </div>
  </section>
  <section id="tab-history" class="hidden">
-  <div class="font-black text-sky-800 mb-2">🕘 ORDER HISTORY <span id="historyCount" class="text-slate-500 text-sm"></span></div>
+  <div class="font-black text-sky-800 mb-2"><span id="historyTitle">🕘 ORDER HISTORY</span> <span id="historyCount" class="text-slate-500 text-sm"></span></div>
+  <div id="historySubtabs" class="hist-subtabs hidden" role="tablist" aria-label="History">
+   <button type="button" id="histTabOrders" class="hist-subtab active" onclick="setHistoryTab('orders')">🧾 ORDERS</button>
+   <button type="button" id="histTabComplaints" class="hist-subtab" onclick="setHistoryTab('complaints')">⚠️ DELIVERY COMPLAINTS</button>
+   <button type="button" id="histTabRequests" class="hist-subtab" onclick="setHistoryTab('requests')">📦 ITEM REQUEST</button>
+   <button type="button" id="histTabFeedback" class="hist-subtab" onclick="setHistoryTab('feedback')">💬 FEEDBACK</button>
+  </div>
   <div id="historyList" class="space-y-3"><div class="text-slate-500 font-bold text-center py-8">No delivered orders yet</div></div>
  </section>
 </main>
@@ -1441,7 +1453,7 @@ function remarksHtml(o){
 var EXPANDED={};
 function expandBarHtml(key,count){if(count<=1)return '';return '<div class="flex justify-center py-1"><button type="button" class="expand-btn" onclick="toggleExpand(\''+key+'\')">'+(EXPANDED[key]?'🙈 HIDE':'👁 VIEW ('+count+')')+'</button></div>';}
 function listCollapsed(key,count){return count>1&&!EXPANDED[key];}
-function toggleExpand(key){EXPANDED[key]=!EXPANDED[key];const f={live:renderOffers,orders:renderOrders,complaints:renderDelivered,crmreq:function(){renderCrmRequests();},crmfb:function(){renderCrmFeedback();},history:renderHistory,banners:renderBannerAdmin,items:function(){renderItems(true);}}[key];if(f)f();}
+function toggleExpand(key){EXPANDED[key]=!EXPANDED[key];const f={live:renderOffers,orders:renderOrders,complaints:renderDelivered,crmreq:function(){renderCrmRequests();},crmfb:function(){renderCrmFeedback();},history:renderHistory,histcomplaints:renderHistory,histreq:renderHistory,histfb:renderHistory,banners:renderBannerAdmin,items:function(){renderItems(true);}}[key];if(f)f();}
 const MANAGE_SECTIONS=['settings','banners','items','offers'];
 function setManageSection(key,open){EXPANDED['sec-'+key]=!!open;const cap=key.charAt(0).toUpperCase()+key.slice(1);const body=document.getElementById('sec'+cap+'Body'),btn=document.getElementById('sec'+cap+'Btn');if(body)body.classList.toggle('hidden',!open);if(btn)btn.textContent=open?'🙈 HIDE':'👁 VIEW';}
 /* Accordion: only one MANAGE section open at a time. */
@@ -1494,7 +1506,7 @@ function setTab(t){
  sec.classList.remove('page-anim','page-slide');void sec.offsetWidth;
  sec.classList.add(t==='item'?'page-slide':'page-anim');
  if(t==='offers'&&window.resetShopBanner)resetShopBanner(); if(t==='deals')renderDeals(); if(t==='cart')renderCart(); if(t==='orders'){loadOrders();NEW_ORDER_COUNT=0;updateOrdersBadge();} if(t==='manage'){loadMaster();renderManage();renderItems();}
- if(t==='history'){if(ADMIN)loadOrders();renderHistory();}
+ if(t==='history'){if(ADMIN){loadOrders();loadCrm();}renderHistory();}
  if(t==='delivered'){loadOrders();loadCrm();setCrmTab(CRM_TAB||'complaints');}
  if(t==='viewoffers')renderViewOffers();
  updateFloatOrder();
@@ -1935,8 +1947,8 @@ function adminOfferCardHtml(o,i,offerOnly){
  +(tagImg?'<img src="'+tagImg+'" alt="" class="absolute top-0 left-0 pointer-events-none" style="width:44px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))">':'')
  +(o.paused?'<span class="absolute bottom-0 left-0 bg-slate-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">⏸ PAUSED</span>':'')
  +'</div><div class="flex flex-col gap-1">'
- +'<button type="button" class="round-icon" aria-label="'+(o.paused?'Enable':'Pause')+'" title="'+(o.paused?'Enable':'Pause')+'" style="background:'+(o.paused?'#fee2e2':'#fff')+';color:'+(o.paused?'#b91c1c':'#334155')+'" onclick="toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶':'⏸')+'</button>'
- +'<button type="button" class="round-icon" aria-label="Disable" title="Disable" style="color:#dc2626" onclick="removeOffer(\''+o.id+'\')">✕</button>'
+ +'<button type="button" class="round-icon '+(o.paused?'ri-green':'ri-red')+'" aria-label="'+(o.paused?'Enable':'Pause')+'" title="'+(o.paused?'Enable':'Pause')+'" onclick="toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶':'⏸')+'</button>'
+ +'<button type="button" class="round-icon ri-red" aria-label="Disable" title="Disable" onclick="removeOffer(\''+o.id+'\')">✕</button>'
  +'</div></div>'
  +'<div class="px-2 pb-2 pt-1 flex flex-col flex-1"><div class="ac-name font-bold">'+esc(o.name)+'</div>'
  +'<div class="ac-meta font-bold text-slate-400">'+esc([o.barcode,displayGroup(o.group),o.unit].filter(Boolean).join(' • '))+'</div>'
@@ -2530,8 +2542,8 @@ function viewOfferRowHtml(o){
  +'<div class="mt-0.5">'+p.tag+'</div></div>'
  +'<div class="flex flex-col gap-1 shrink-0">'
  +'<button type="button" class="std-btn btn-neutral" style="height:34px;padding:0 10px" onclick="openOfferOnly(\''+esc(o.barcode)+'\',\''+bizOf(o)+'\')">✏️ EDIT</button>'
- +'<div class="flex gap-1 justify-end"><button type="button" class="round-icon" aria-label="'+(o.paused?'Enable':'Pause')+'" title="'+(o.paused?'Enable':'Pause')+'" style="background:'+(o.paused?'#fee2e2':'#fff')+';color:'+(o.paused?'#b91c1c':'#334155')+'" onclick="toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶':'⏸')+'</button>'
- +'<button type="button" class="round-icon" aria-label="Disable" title="Disable" style="color:#dc2626" onclick="removeOffer(\''+o.id+'\')">✕</button></div>'
+ +'<div class="flex gap-1 justify-end"><button type="button" class="round-icon '+(o.paused?'ri-green':'ri-red')+'" aria-label="'+(o.paused?'Enable':'Pause')+'" title="'+(o.paused?'Enable':'Pause')+'" onclick="toggleItemPause(\''+o.id+'\')">'+(o.paused?'▶':'⏸')+'</button>'
+ +'<button type="button" class="round-icon ri-red" aria-label="Disable" title="Disable" onclick="removeOffer(\''+o.id+'\')">✕</button></div>'
  +'</div></div>';
 }
 function renderViewOffers(){
@@ -3377,7 +3389,7 @@ function orderItemsListHtml(items){
 }
 
 /* Manage-app order rules on web: qty staging, online lock, cancel, sound */
-let ORDER_BUSY=false,CANCEL_ARM='',CANCEL_AT=0,HISTORY_VIEW={};
+let ORDER_BUSY=false,CANCEL_ARM='',CANCEL_AT=0,HISTORY_VIEW={},HISTORY_TAB='orders';
 let STAGED_QTY={};try{STAGED_QTY=JSON.parse(localStorage.getItem('wellmart_staged_qty')||'{}')||{};}catch(e){STAGED_QTY={};}
 function saveStagedQty(){try{localStorage.setItem('wellmart_staged_qty',JSON.stringify(STAGED_QTY));}catch(e){}}
 function stagedItems(o){
@@ -3614,6 +3626,9 @@ function renderHistory(){
  const el=document.getElementById('historyList');if(!el)return;
  const ae=document.activeElement;
  if(!ADMIN&&FEEDBACK_OPEN&&ae&&ae.id&&ae.id.indexOf('fb')===0)return; /* don't wipe feedback typing */
+ const sub=document.getElementById('historySubtabs');if(sub)sub.classList.toggle('hidden',!ADMIN);
+ const ttl=document.getElementById('historyTitle');if(ttl)ttl.textContent=ADMIN?'🕘 HISTORY':'🕘 ORDER HISTORY';
+ if(ADMIN&&HISTORY_TAB!=='orders'){renderHistoryCrm(el);return;}
  const source=ADMIN?Object.values(ORDERS):(MY_ORDERS||[]);
  const list=source.filter(o=>o.status==='DONE'||o.status==='CANCELLED'||(!ADMIN&&orderAllCut(o))||(ADMIN&&o.status==='MERGED')).sort((a,b)=>(b.deliveredAt||b.mergedAt||b.time)-(a.deliveredAt||a.mergedAt||a.time));
  const cnt=document.getElementById('historyCount');
@@ -3782,7 +3797,7 @@ function renderDelivered(){
     ?'<button class="w-full mt-3 font-black rounded-full py-3 bg-green-600 text-white text-base" onclick="setOrderStatus(\''+o.id+'\',\'SHIPPED\')">🚚 MARK SHIPPED AGAIN</button>'
     :'')
   +(fb&&fb.status!=='resolved'
-    ?'<button class="w-full mt-2 font-black rounded-full py-3 bg-sky-700 text-white" onclick="resolveFeedback(\''+o.id+'\')">✅ MARK FEEDBACK RESOLVED</button>'
+    ?'<button class="w-full mt-2 font-black rounded-full py-3 bg-sky-700 text-white" onclick="resolveFeedback(\''+o.id+'\')">✅ MARK DONE</button>'
     :'')
   +'</div>';
  }).join('');
@@ -3794,7 +3809,7 @@ function resolveFeedback(id){
  upd['orders.'+id+'.feedback.status']='resolved';
  upd['orders.'+id+'.feedback.resolvedAt']=Date.now();
  DB.collection('pettycash').doc('customer-orders').update(upd)
-  .then(()=>{endOrderOnline();toast('Feedback resolved');})
+  .then(()=>{endOrderOnline();renderDelivered();renderHistory();toast(o.status==='NOT_DELIVERED'?'Feedback resolved — order still NOT DELIVERED in CRM':'✅ Marked done — moved to HISTORY');})
   .catch(e=>{console.error(e);endOrderOnline();toast('Could not update');});
 }
 /* ===== CRM: Delivery Complaints (existing) + Item Request + Feedback/Suggestion =====
@@ -3835,14 +3850,14 @@ function loadCrm(){
   CRM_REQ_UNSUB=DB.collection('pettycash').doc('crm-item-requests').onSnapshot(doc=>{
    const d=(doc.exists&&doc.data())||{};
    CRM_REQUESTS=Array.isArray(d.requests)?d.requests:[];
-   CRM_LOADED.req=true;updateCrmCounts();renderCrmRequests();
+   CRM_LOADED.req=true;updateCrmCounts();renderCrmRequests();renderHistory();
   },e=>{console.error('crm-item-requests',e);CRM_LOADED.req=true;renderCrmRequests();});
  }
  if(!CRM_FB_UNSUB){
   CRM_FB_UNSUB=DB.collection('pettycash').doc('crm-feedback').onSnapshot(doc=>{
    const d=(doc.exists&&doc.data())||{};
    CRM_FEEDBACK=Array.isArray(d.entries)?d.entries:[];
-   CRM_LOADED.fb=true;updateCrmCounts();renderCrmFeedback();
+   CRM_LOADED.fb=true;updateCrmCounts();renderCrmFeedback();renderHistory();
   },e=>{console.error('crm-feedback',e);CRM_LOADED.fb=true;renderCrmFeedback();});
  }
 }
@@ -3875,48 +3890,52 @@ function crmWhoHtml(x){
 function crmActionsHtml(kind,x){
  const enc=encodeURIComponent(String(x.id||''));
  const armed=CRM_DEL_ARM===kind+':'+enc&&Date.now()-CRM_DEL_AT<5000;
+ const tel=String(x.mobile||'').replace(/[^0-9+]/g,'');
  return '<div class="flex gap-2 mt-3">'
+  +(x.status==='DONE'&&tel?'<a class="std-btn btn-green flex-1" style="text-decoration:none" href="tel:'+esc(tel)+'">📞 CALL</a>':'')
   +(x.status==='DONE'
     ?'<button type="button" class="std-btn btn-neutral flex-1" onclick="crmSetStatus(\''+kind+'\',\''+enc+'\',\'NEW\')">↩️ REOPEN</button>'
     :'<button type="button" class="std-btn btn-green flex-1" onclick="crmSetStatus(\''+kind+'\',\''+enc+'\',\'DONE\')">✅ MARK DONE</button>')
   +'<button type="button" class="std-btn btn-red flex-1" onclick="crmDelete(\''+kind+'\',\''+enc+'\')">'+(armed?'⚠️ TAP AGAIN TO DELETE':'🗑️ DELETE')+'</button>'
   +'</div>';
 }
+function crmRequestCardHtml(x){
+ const done=x.status==='DONE';
+ return '<div class="bg-white rounded-2xl shadow p-3 border-2 '+(done?'border-slate-200 opacity-80':'border-green-400')+'">'
+ +'<div class="flex items-center gap-2"><div class="font-black flex-1 min-w-0">📦 '+esc(x.itemName||'Item')+'</div>'+crmStatusBadge(x)+'</div>'
+ +'<div class="text-xs font-bold text-slate-400 mt-0.5">'+esc(crmWhen(x.t))+'</div>'
+ +crmWhoHtml(x)
+ +(x.qty?'<div class="text-sm font-bold text-slate-700 mt-1">Qty: '+esc(x.qty)+'</div>':'')
+ +(x.note?'<div class="text-sm font-bold text-slate-700 mt-1" style="white-space:pre-wrap">📝 '+esc(x.note)+'</div>':'')
+ +crmActionsHtml('req',x)
+ +'</div>';
+}
 function renderCrmRequests(){
  const el=document.getElementById('crmRequestList');if(!el)return;
  if(!CRM_LOADED.req){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">Loading item requests...</div>';return;}
- const list=CRM_REQUESTS.filter(Boolean).slice().sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
- if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No item requests yet</div>';return;}
+ const list=CRM_REQUESTS.filter(x=>x&&x.status!=='DONE').slice().sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
+ if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No pending item requests</div>';return;}
  if(ADMIN&&listCollapsed('crmreq',list.length)){el.innerHTML=expandBarHtml('crmreq',list.length);return;}
- el.innerHTML=(ADMIN?expandBarHtml('crmreq',list.length):'')+list.map(x=>{
-  const done=x.status==='DONE';
-  return '<div class="bg-white rounded-2xl shadow p-3 border-2 '+(done?'border-slate-200 opacity-80':'border-green-400')+'">'
-  +'<div class="flex items-center gap-2"><div class="font-black flex-1 min-w-0">📦 '+esc(x.itemName||'Item')+'</div>'+crmStatusBadge(x)+'</div>'
-  +'<div class="text-xs font-bold text-slate-400 mt-0.5">'+esc(crmWhen(x.t))+'</div>'
-  +crmWhoHtml(x)
-  +(x.qty?'<div class="text-sm font-bold text-slate-700 mt-1">Qty: '+esc(x.qty)+'</div>':'')
-  +(x.note?'<div class="text-sm font-bold text-slate-700 mt-1" style="white-space:pre-wrap">📝 '+esc(x.note)+'</div>':'')
-  +crmActionsHtml('req',x)
-  +'</div>';
- }).join('');
+ el.innerHTML=(ADMIN?expandBarHtml('crmreq',list.length):'')+list.map(crmRequestCardHtml).join('');
+}
+function crmFeedbackCardHtml(x){
+ const done=x.status==='DONE';
+ const kind=x.kind==='SUGGESTION'?'💡 SUGGESTION':'💬 FEEDBACK';
+ return '<div class="bg-white rounded-2xl shadow p-3 border-2 '+(done?'border-slate-200 opacity-80':'border-sky-300')+'">'
+ +'<div class="flex items-center gap-2"><div class="font-black flex-1 min-w-0">'+kind+'</div>'+crmStatusBadge(x)+'</div>'
+ +'<div class="text-xs font-bold text-slate-400 mt-0.5">'+esc(crmWhen(x.t))+'</div>'
+ +crmWhoHtml(x)
+ +(x.message?'<div class="text-sm font-bold text-slate-700 mt-1" style="white-space:pre-wrap">'+esc(x.message)+'</div>':'')
+ +crmActionsHtml('fb',x)
+ +'</div>';
 }
 function renderCrmFeedback(){
  const el=document.getElementById('crmFeedbackList');if(!el)return;
  if(!CRM_LOADED.fb){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">Loading feedback...</div>';return;}
- const list=CRM_FEEDBACK.filter(Boolean).slice().sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
- if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No feedback or suggestions yet</div>';return;}
+ const list=CRM_FEEDBACK.filter(x=>x&&x.status!=='DONE').slice().sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
+ if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">No pending feedback or suggestions</div>';return;}
  if(ADMIN&&listCollapsed('crmfb',list.length)){el.innerHTML=expandBarHtml('crmfb',list.length);return;}
- el.innerHTML=(ADMIN?expandBarHtml('crmfb',list.length):'')+list.map(x=>{
-  const done=x.status==='DONE';
-  const kind=x.kind==='SUGGESTION'?'💡 SUGGESTION':'💬 FEEDBACK';
-  return '<div class="bg-white rounded-2xl shadow p-3 border-2 '+(done?'border-slate-200 opacity-80':'border-sky-300')+'">'
-  +'<div class="flex items-center gap-2"><div class="font-black flex-1 min-w-0">'+kind+'</div>'+crmStatusBadge(x)+'</div>'
-  +'<div class="text-xs font-bold text-slate-400 mt-0.5">'+esc(crmWhen(x.t))+'</div>'
-  +crmWhoHtml(x)
-  +(x.message?'<div class="text-sm font-bold text-slate-700 mt-1" style="white-space:pre-wrap">'+esc(x.message)+'</div>':'')
-  +crmActionsHtml('fb',x)
-  +'</div>';
- }).join('');
+ el.innerHTML=(ADMIN?expandBarHtml('crmfb',list.length):'')+list.map(crmFeedbackCardHtml).join('');
 }
 function crmSetStatus(kind,encId,status){
  const id=decodeURIComponent(encId);
@@ -3926,27 +3945,108 @@ function crmSetStatus(kind,encId,status){
   if(!cur.some(x=>x&&String(x.id)===id))return null;
   found=true;
   return cur.map(x=>x&&String(x.id)===id?Object.assign({},x,{status:status}):x);
- }).then(()=>{endOrderOnline();toast(found?(status==='DONE'?'✅ Marked done':'↩️ Reopened'):'Entry not found — list refreshed');})
+ }).then(()=>{endOrderOnline();renderHistory();toast(found?(status==='DONE'?'✅ Marked done — moved to HISTORY':'↩️ Reopened — back in CRM'):'Entry not found — list refreshed');})
   .catch(e=>{console.error(e);endOrderOnline();toast('Could not update — try again');});
 }
 function crmDelete(kind,encId){
  const key=kind+':'+encId;
  if(CRM_DEL_ARM!==key||Date.now()-CRM_DEL_AT>=5000){
   CRM_DEL_ARM=key;CRM_DEL_AT=Date.now();
-  renderCrmRequests();renderCrmFeedback();
+  renderCrmRequests();renderCrmFeedback();renderHistory();
   toast('Tap DELETE again to confirm');
-  setTimeout(()=>{if(CRM_DEL_ARM===key){CRM_DEL_ARM='';renderCrmRequests();renderCrmFeedback();}},5100);
+  setTimeout(()=>{if(CRM_DEL_ARM===key){CRM_DEL_ARM='';renderCrmRequests();renderCrmFeedback();renderHistory();}},5100);
   return;
  }
  CRM_DEL_ARM='';
  const id=decodeURIComponent(encId);
- if(!beginOrderOnline()){renderCrmRequests();renderCrmFeedback();return;}
+ if(!beginOrderOnline()){renderCrmRequests();renderCrmFeedback();renderHistory();return;}
  let found=false;
  crmMutate(kind,cur=>{
   if(!cur.some(x=>x&&String(x.id)===id))return null;
   found=true;
   return cur.filter(x=>!(x&&String(x.id)===id));
- }).then(()=>{endOrderOnline();toast(found?'🗑️ Deleted':'Entry not found — list refreshed');})
+ }).then(()=>{endOrderOnline();renderHistory();toast(found?'🗑️ Deleted':'Entry not found — list refreshed');})
+  .catch(e=>{console.error(e);endOrderOnline();toast('Could not delete — try again');});
+}
+/* ----- History filter tabs: Orders / done CRM entries ----- */
+function setHistoryTab(t){
+ HISTORY_TAB=t;
+ [['orders','histTabOrders'],['complaints','histTabComplaints'],['requests','histTabRequests'],['feedback','histTabFeedback']].forEach(x=>{
+  const btn=document.getElementById(x[1]);if(btn)btn.classList.toggle('active',x[0]===t);
+ });
+ if(ADMIN){loadOrders();loadCrm();}
+ renderHistory();
+}
+function complaintHistoryCardHtml(o){
+ const fb=o.feedback||{};
+ const d=new Date(fb.resolvedAt||fb.time||o.time);
+ const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+ const armed=CRM_DEL_ARM==='complaint:'+o.id&&Date.now()-CRM_DEL_AT<5000;
+ return '<div class="order-card bg-white rounded-2xl shadow p-3 border-2 border-slate-200 opacity-90">'
+ +'<div class="flex items-center gap-2"><div class="font-black flex-1 min-w-0">⚠️ '+esc(fb.type||'Delivery complaint')+'</div><span class="bg-slate-200 text-slate-600 text-[11px] font-black rounded-full px-2 py-0.5 shrink-0">DONE</span></div>'
+ +'<div class="text-xs font-bold text-slate-400 mt-0.5">'+esc(o.id)+' • '+when+' • '+money(o.total)+'</div>'
+ +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a></div>'
+ +(fb.text?'<div class="text-sm font-bold text-slate-700 mt-1" style="white-space:pre-wrap">💬 '+esc(fb.text)+'</div>':'')
+ +feedbackItemsHtml(fb)
+ +'<div class="flex gap-2 mt-3">'
+ +(o.phone?'<a class="std-btn btn-green flex-1" style="text-decoration:none" href="tel:'+esc(o.phone)+'">📞 CALL</a>':'')
+ +'<button type="button" class="std-btn btn-neutral flex-1" onclick="reopenComplaint(\''+o.id+'\')">↩️ REOPEN</button>'
+ +'<button type="button" class="std-btn btn-red flex-1" onclick="deleteComplaint(\''+o.id+'\')">'+(armed?'⚠️ TAP AGAIN':'🗑️ DELETE')+'</button>'
+ +'</div></div>';
+}
+function renderHistoryCrm(el){
+ const cnt=document.getElementById('historyCount');
+ let list=[],html='',empty='';
+ if(HISTORY_TAB==='complaints'){
+  list=Object.values(ORDERS||{}).filter(o=>o&&o.status==='DONE'&&o.feedback&&o.feedback.status==='resolved')
+   .sort((a,b)=>((b.feedback.resolvedAt||b.feedback.time||b.time)-(a.feedback.resolvedAt||a.feedback.time||a.time)));
+  empty='No done delivery complaints yet';
+  html=list.map(complaintHistoryCardHtml).join('');
+ }else if(HISTORY_TAB==='requests'){
+  if(!CRM_LOADED.req){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">Loading item requests...</div>';if(cnt)cnt.textContent='';return;}
+  list=CRM_REQUESTS.filter(x=>x&&x.status==='DONE').slice().sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
+  empty='No done item requests yet';
+  html=list.map(crmRequestCardHtml).join('');
+ }else{
+  if(!CRM_LOADED.fb){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">Loading feedback...</div>';if(cnt)cnt.textContent='';return;}
+  list=CRM_FEEDBACK.filter(x=>x&&x.status==='DONE').slice().sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
+  empty='No done feedback or suggestions yet';
+  html=list.map(crmFeedbackCardHtml).join('');
+ }
+ if(cnt)cnt.textContent=list.length?'• '+list.length+' done':'';
+ if(!list.length){el.innerHTML='<div class="text-slate-500 font-bold text-center py-8">'+empty+'</div>';return;}
+ const key={complaints:'histcomplaints',requests:'histreq',feedback:'histfb'}[HISTORY_TAB];
+ if(listCollapsed(key,list.length)){el.innerHTML=expandBarHtml(key,list.length);return;}
+ el.innerHTML=expandBarHtml(key,list.length)+html;
+}
+function reopenComplaint(id){
+ const o=ORDERS[id];if(!o||!DB||!o.feedback)return;
+ if(!beginOrderOnline())return;
+ const upd={};
+ upd['orders.'+id+'.feedback.status']='open';
+ upd['orders.'+id+'.feedback.resolvedAt']=null;
+ upd['orders.'+id+'.feedback.reopenedAt']=Date.now();
+ DB.collection('pettycash').doc('customer-orders').update(upd)
+  .then(()=>{endOrderOnline();renderHistory();renderDelivered();updateCrmCounts();toast('↩️ Reopened — back in CRM');})
+  .catch(e=>{console.error(e);endOrderOnline();toast('Could not reopen — try again');});
+}
+function deleteComplaint(id){
+ const o=ORDERS[id];if(!o||!DB)return;
+ const key='complaint:'+id;
+ if(CRM_DEL_ARM!==key||Date.now()-CRM_DEL_AT>=5000){
+  CRM_DEL_ARM=key;CRM_DEL_AT=Date.now();renderHistory();
+  toast('Tap DELETE again to confirm');
+  setTimeout(()=>{if(CRM_DEL_ARM===key){CRM_DEL_ARM='';renderHistory();}},5100);
+  return;
+ }
+ CRM_DEL_ARM='';
+ if(!beginOrderOnline()){renderHistory();return;}
+ const upd={};
+ upd['orders.'+id+'.feedback']=null;
+ upd['orders.'+id+'.reopenedBy']=null;
+ upd['orders.'+id+'.reopenedAt']=null;
+ DB.collection('pettycash').doc('customer-orders').update(upd)
+  .then(()=>{endOrderOnline();renderHistory();renderDelivered();updateCrmCounts();toast('🗑️ Complaint deleted — order stays in HISTORY');})
   .catch(e=>{console.error(e);endOrderOnline();toast('Could not delete — try again');});
 }
 /* ----- Customer side: Item Request / Suggestion-Feedback form (cart tab) ----- */
@@ -4206,7 +4306,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z40',badge:'icon.svg?v=20261223z40',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z41',badge:'icon.svg?v=20261223z41',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
