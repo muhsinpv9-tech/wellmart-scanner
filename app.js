@@ -907,7 +907,7 @@ function exportPDF(){
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
-const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'',itemViewOrder:true,manageStatusOrder:true,itemCheck:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true,itemCheck:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true}};
+const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true,pettyCash:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false}};
 let CURRENT_PERMISSIONS={};
 let AUTH=null;
 let PASSWORD_TARGET = 'manage';
@@ -941,7 +941,7 @@ function resetOrderFilters(){
 function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; resetOrderFilters(); showScreen('homeScreen'); }
 function openSection(name){
   if(name === 'items'){ CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; PASSWORD_TARGET='items'; openPassword(); }
-  else if(name === 'petty'){ showScreen('pettyScreen'); loadCash(); }
+  else if(name === 'petty'){ CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; PASSWORD_TARGET='petty'; openPassword(); }
   else if(name === 'check'){ CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; PASSWORD_TARGET='check'; openPassword(); }
   else if(name === 'manage' || name === 'admin'){
     CURRENT_ROLE = null; CURRENT_STAFF=''; PASSWORD_TARGET=name;
@@ -1121,20 +1121,20 @@ async function submitPassword(){
     }catch(e){ err.textContent='Email login failed. Check email/password.'; err.classList.remove('hidden'); return; }
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff;
     if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
-    if(PASSWORD_TARGET==='check'){
-    document.getElementById('enterPass').value=''; closePassword();
-    showScreen('checkScreen'); openItemCheck(); return;
-  }
   if(PASSWORD_TARGET==='items'){
       const allowed=CURRENT_PERMISSIONS.itemViewOrder!==undefined?CURRENT_PERMISSIONS.itemViewOrder===true:mapped.itemViewOrder===true;
       if(!allowed){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Item View / Order access is not allowed for this account.'; err.classList.remove('hidden'); return; }
+    }
+    if(PASSWORD_TARGET==='petty'){
+      const allowed=CURRENT_PERMISSIONS.pettyCash!==undefined?CURRENT_PERMISSIONS.pettyCash===true:mapped.pettyCash===true;
+      if(!allowed){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Petty Cash access is not allowed for this account.'; err.classList.remove('hidden'); return; }
     }
     if(PASSWORD_TARGET==='check'){
       const allowed=CURRENT_PERMISSIONS.itemCheck!==undefined?CURRENT_PERMISSIONS.itemCheck===true:mapped.itemCheck===true;
       if(!allowed){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Item Check access is not allowed for this account.'; err.classList.remove('hidden'); return; }
     }
     document.getElementById('enterPass').value=''; closePassword();
-    const proceed=()=>{ if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else if(PASSWORD_TARGET==='items'){ showScreen(null); focusSearch(); } else if(PASSWORD_TARGET==='check'){ showScreen('checkScreen'); openItemCheck(); } else enterManage(); };
+    const proceed=()=>{ if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else if(PASSWORD_TARGET==='items'){ showScreen(null); focusSearch(); } else if(PASSWORD_TARGET==='check'){ showScreen('checkScreen'); openItemCheck(); } else if(PASSWORD_TARGET==='petty'){ showScreen('pettyScreen'); loadCash(); } else enterManage(); };
     if(mustChange) showForceChangePassword(proceed); else proceed();
     return;
   }
@@ -1152,6 +1152,18 @@ async function submitPassword(){
   if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){
     CURRENT_ROLE=null; CURRENT_STAFF='';
     err.textContent='Contact manager'; err.classList.remove('hidden'); return;
+  }
+  if(PASSWORD_TARGET==='petty'){
+    const allowedNames=['Sruthi','Vyshakh'];
+    if(!(CURRENT_ROLE==='admin'||CURRENT_ROLE==='supervisor'||allowedNames.includes(CURRENT_STAFF))){
+      CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Petty Cash access is not allowed for this account.'; err.classList.remove('hidden'); return;
+    }
+    document.getElementById('enterPass').value=''; closePassword();
+    showScreen('pettyScreen'); loadCash(); return;
+  }
+  if(PASSWORD_TARGET==='check'){
+    document.getElementById('enterPass').value=''; closePassword();
+    showScreen('checkScreen'); openItemCheck(); return;
   }
   if(PASSWORD_TARGET==='items'){
     const allowedNames=['Ashiq','Sruthi'];
@@ -2164,3 +2176,21 @@ function checkLookup(record){
   focusCheckInput();
 }
 
+
+/* Password eye toggle: hidden dots by default, eye shows */
+function addEyeToggles(){
+ document.querySelectorAll('input[type="password"]:not([data-eye])').forEach(function(inp){
+  inp.dataset.eye='1';
+  var wrap=document.createElement('div');
+  wrap.style.cssText='position:relative;width:100%';
+  inp.parentNode.insertBefore(wrap,inp); wrap.appendChild(inp);
+  inp.style.paddingRight='46px';
+  var btn=document.createElement('button');
+  btn.type='button'; btn.textContent='👁️'; btn.setAttribute('aria-label','Show password');
+  btn.style.cssText='position:absolute;right:6px;top:50%;transform:translateY(-50%);background:transparent;border:0;font-size:18px;padding:6px;cursor:pointer;line-height:1';
+  btn.onclick=function(){ var show=inp.type==='password'; inp.type=show?'text':'password'; btn.textContent=show?'🙈':'👁️'; btn.setAttribute('aria-label',show?'Hide password':'Show password'); inp.focus(); };
+  wrap.appendChild(btn);
+ });
+}
+try{ new MutationObserver(function(){addEyeToggles();}).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addEyeToggles);else addEyeToggles();

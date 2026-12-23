@@ -4,8 +4,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest-shop.json">
-<link rel="icon" type="image/png" href="icon.svg?v=20261223z47">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z47">
+<link rel="icon" type="image/png" href="icon.svg?v=20261223z48">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z48">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z47';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z48';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -311,7 +311,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z47"></script>
+  <script async src="default-banner.js?v=20261223z48"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -998,6 +998,25 @@ function masterKey(barcode,biz){return (!biz||biz==='market')?'master-'+barcode:
 function bizFromId(id){id=String(id||'');return id.indexOf('cafe-')===0?'cafe':(id.indexOf('mobile-')===0?'mobile':'market');}
 function rebuildMasterByKey(){MASTER_BY_KEY={};BIZS.forEach(b=>{(MASTERS[b.id]||[]).forEach(o=>{MASTER_BY_KEY[o.id]=o;});});MASTER=MASTERS[MANAGE_BIZ]||[];}
 const ADMIN=new URLSearchParams(location.search).get('admin')==='1';
+
+
+/* Password eye toggle: hidden dots by default, eye shows */
+function addEyeToggles(){
+ document.querySelectorAll('input[type="password"]:not([data-eye])').forEach(function(inp){
+  inp.dataset.eye='1';
+  var wrap=document.createElement('div');
+  wrap.style.cssText='position:relative;width:100%';
+  inp.parentNode.insertBefore(wrap,inp); wrap.appendChild(inp);
+  inp.style.paddingRight='46px';
+  var btn=document.createElement('button');
+  btn.type='button'; btn.textContent='👁️'; btn.setAttribute('aria-label','Show password');
+  btn.style.cssText='position:absolute;right:6px;top:50%;transform:translateY(-50%);background:transparent;border:0;font-size:18px;padding:6px;cursor:pointer;line-height:1';
+  btn.onclick=function(){ var show=inp.type==='password'; inp.type=show?'text':'password'; btn.textContent=show?'🙈':'👁️'; btn.setAttribute('aria-label',show?'Hide password':'Show password'); inp.focus(); };
+  wrap.appendChild(btn);
+ });
+}
+try{ new MutationObserver(function(){addEyeToggles();}).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addEyeToggles);else addEyeToggles();
 
 /* ===== Staff Firebase Auth (staged; old shop code fallback kept) ===== */
 const STAFF_AUTH_MAP={'muhsin@wellmartdip.com':{role:'admin',name:'Muhsin',delivery:true},'sruthi@wellmartdip.com':{role:'staff',name:'Sruthi',delivery:true},'vyshakh@wellmartdip.com':{role:'staff',name:'Vyshakh',delivery:true},'ashiq@wellmartdip.com':{role:'staff',name:'Ashiq',delivery:false}};
@@ -4414,7 +4433,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z47',badge:'icon.svg?v=20261223z47',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z48',badge:'icon.svg?v=20261223z48',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
