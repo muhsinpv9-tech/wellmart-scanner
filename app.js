@@ -1238,7 +1238,7 @@ let AUTH=null;
 function isAdminLike(){ return CURRENT_ROLE==='admin'; } // new user permissions only: admin = Muhsin login
 function showScreen(id){
   if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
-  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen'].forEach(x=>{
+  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen','attendanceScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
     if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
@@ -1438,6 +1438,86 @@ async function createStaffUser(){
  }finally{ if(secondary){ try{ await secondary.delete(); }catch(e){} } }
 }
 
+
+/* ===== ATTENDANCE (Utility): own Present/Leave marking, all staff today + month ===== */
+let ATT_DATA={}, ATT_STAFF=[];
+function attToday(){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dubai',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const g=t=>parts.find(x=>x.type===t).value;
+ return g('year')+'-'+g('month')+'-'+g('day');
+}
+function attKey(email){ return String(email||'').split('@')[0].replace(/[^a-z0-9_-]/gi,'_').toLowerCase(); }
+async function openAttendance(){
+ showScreen('attendanceScreen');
+ await loadAttendance();
+}
+async function loadAttendance(){
+ if(!DB) initFirebase();
+ const today=attToday(), month=today.slice(0,7);
+ const el=document.getElementById('attDate');
+ if(el) el.textContent=new Date(today+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ try{
+  const doc=await DB.collection('pettycash').doc('attendance-'+month).get();
+  ATT_DATA=(doc.exists&&doc.data().days)||{};
+ }catch(e){ ATT_DATA={}; }
+ await loadStaffConfig();
+ const seen={}, list=[];
+ DEFAULT_STAFF.forEach(n=>{ const email=CURRENT_STAFF_EMAILS[n.toLowerCase()]; seen[email]=1; list.push({name:n,email:email}); });
+ (STAFF_CONFIG||[]).forEach(x=>{
+  const email=(x.email||(x.profile&&x.profile.email)||'').toLowerCase();
+  if(!x.name||(email&&seen[email]))return;
+  if(email)seen[email]=1;
+  list.push({name:x.name,email:email});
+ });
+ ATT_STAFF=list;
+ renderAttendance();
+}
+function renderAttendance(){
+ const today=attToday(), day=ATT_DATA[today]||{};
+ const mine=day[attKey(HOME_EMAIL)];
+ const me=document.getElementById('attMine');
+ if(me) me.textContent=mine?('Your status today: '+(mine.status==='PRESENT'?'✅ PRESENT':'🏖️ LEAVE')):'You have not marked today yet';
+ const isAdmin=CURRENT_ROLE==='admin';
+ const badge=st=>st==='PRESENT'
+  ?'<span class="px-3 py-1 rounded-full text-xs font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">✅ PRESENT</span>'
+  :st==='LEAVE'
+  ?'<span class="px-3 py-1 rounded-full text-xs font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">🏖️ LEAVE</span>'
+  :'<span class="px-3 py-1 rounded-full text-xs font-black" style="background:#334155;color:#94a3b8;border:1px solid #475569">NOT MARKED</span>';
+ const list=document.getElementById('attList');
+ if(list) list.innerHTML=ATT_STAFF.map(x=>{
+  const rec=x.email?day[attKey(x.email)]:null;
+  const adminBtns=(isAdmin&&x.email)?'<div class="flex gap-1.5 mt-2"><button onclick="markAttendanceFor(\''+escHtml(x.email)+'\',\''+escHtml(x.name)+'\',\'PRESENT\')" class="flex-1 py-2 rounded-full text-xs font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">✅ PRESENT</button><button onclick="markAttendanceFor(\''+escHtml(x.email)+'\',\''+escHtml(x.name)+'\',\'LEAVE\')" class="flex-1 py-2 rounded-full text-xs font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">🏖️ LEAVE</button></div>':'';
+  return '<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5"><div class="flex items-center gap-2"><div class="flex-1 font-bold text-sm">👤 '+escHtml(x.name)+'</div>'+badge(rec&&rec.status)+'</div>'+adminBtns+'</div>';
+ }).join('');
+ const counts={};
+ Object.values(ATT_DATA).forEach(d=>Object.entries(d||{}).forEach(([k,v])=>{
+  counts[k]=counts[k]||{PRESENT:0,LEAVE:0,name:v.name||k};
+  if(v.status==='PRESENT'||v.status==='LEAVE')counts[k][v.status]++;
+ }));
+ const month=document.getElementById('attMonth');
+ if(month) month.innerHTML=ATT_STAFF.map(x=>{
+  const c=(x.email&&counts[attKey(x.email)])||{PRESENT:0,LEAVE:0};
+  return '<div class="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5"><div class="flex-1 font-bold text-sm">👤 '+escHtml(x.name)+'</div><span class="text-xs font-black text-emerald-400">✅ '+c.PRESENT+' present</span><span class="text-xs font-black text-red-400">🏖️ '+c.LEAVE+' leave</span></div>';
+ }).join('');
+}
+async function markAttendance(status){ return markAttendanceFor(HOME_EMAIL,CURRENT_STAFF,status); }
+async function markAttendanceFor(email,name,status){
+ if(!email){ showToast('Login first'); return; }
+ if(!DB) initFirebase();
+ const today=attToday(), month=today.slice(0,7), key=attKey(email);
+ const ref=DB.collection('pettycash').doc('attendance-'+month);
+ try{
+  await DB.runTransaction(async tx=>{
+   const doc=await tx.get(ref);
+   const days=(doc.exists&&doc.data().days)||{};
+   days[today]=days[today]||{};
+   days[today][key]={name:name||email,status:status,email:email,time:Date.now(),markedBy:HOME_EMAIL};
+   tx.set(ref,{days:days},{merge:true});
+  });
+  showToast(status==='PRESENT'?'✅ Marked PRESENT':'🏖️ Marked LEAVE');
+  await loadAttendance();
+ }catch(e){ console.error(e); showToast('Could not mark. Try again'); }
+}
 
 /* ===== STAFF PROFILE: staff request -> admin approval -> database ===== */
 const PROFILE_FIELDS=[
