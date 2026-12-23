@@ -785,6 +785,7 @@ async function shareBlob(blob, name){
 }
 let EXPORT_MODE = 'export';
 async function doExportAction(type){
+  if(!(typeof CURRENT_ROLE!=='undefined'&&CURRENT_ROLE==='admin')){ showToast('Export / Share is for admin only'); return; }
   if(!LIST.length){ showToast('List is empty'); return; }
   let blob, name;
   if(type === 'excel'){ blob = makeExcelBlob(); name = exportFileName('xlsx'); }
@@ -794,7 +795,12 @@ async function doExportAction(type){
   else downloadBlob(blob, name);
 }
 
+function applyExportVisibility(){
+  const admin=(typeof CURRENT_ROLE!=='undefined'&&CURRENT_ROLE==='admin');
+  ['exportBtn','shareBtn'].forEach(id=>{const b=document.getElementById(id);if(b)b.style.display=admin?'':'none';});
+}
 function openExport(mode){
+  if(!(typeof CURRENT_ROLE!=='undefined'&&CURRENT_ROLE==='admin')){ showToast('Export / Share is for admin only'); return; }
   if(!LIST.length){ showToast('List is empty'); return; }
   EXPORT_MODE = mode === 'share' ? 'share' : 'export';
   const t = document.getElementById('exportTitle');
@@ -949,7 +955,7 @@ async function homeLogin(){
     const r=await staffEmailLogin(email,pass);
     document.getElementById('homePass').value='';
     if(err) err.classList.add('hidden');
-    const done=()=>applyHomePermissions();
+    const done=()=>{applyHomePermissions();applyExportVisibility();};
     if(r.mustChange) showForceChangePassword(done); else done();
   }catch(e){
     if(err){ err.textContent=e.message==='inactive'?'Access disabled. Contact manager.':'Login failed. Check email/password.'; err.classList.remove('hidden'); }
@@ -961,10 +967,10 @@ async function homeLogout(){
   applyHomePermissions(); showScreen('homeScreen');
 }
 function proceedSection(target){
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z50'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z50'; return; }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z51'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z51'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); }
-  else if(target==='items'){ showScreen(null); focusSearch(); }
+  else if(target==='items'){ showScreen(null); applyExportVisibility(); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
   else if(target==='petty'){ showScreen('pettyScreen'); loadCash(); }
   else enterManage();
@@ -993,7 +999,7 @@ window.__wellmartNativeAuth=async function(token,email,section){
     proceedSection(target);
   }catch(e){}
 };
-document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); });
+document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); applyExportVisibility(); });
 let CURRENT_PERMISSIONS={};
 let AUTH=null;
 let PASSWORD_TARGET = 'manage';
