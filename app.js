@@ -343,10 +343,27 @@ function itemVariants(p){
   return rows.length ? rows.slice().sort((a,b)=> (parseFloat(a.cf)||0)-(parseFloat(b.cf)||0)) : [p];
 }
 
+function fitItemModalAboveKeyboard(){
+  const modal=document.getElementById('item-modal');
+  if(!modal || modal.classList.contains('hidden')) return;
+  const vv=window.visualViewport;
+  if(!vv) return;
+  const kb=Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+  modal.style.paddingBottom=kb+'px';
+  const sheet=modal.firstElementChild;
+  if(sheet) sheet.style.maxHeight=Math.max(240, vv.height-8)+'px';
+}
+if(window.visualViewport && !window.__itemModalKbFit){
+  window.__itemModalKbFit=true;
+  window.visualViewport.addEventListener('resize', fitItemModalAboveKeyboard);
+  window.visualViewport.addEventListener('scroll', fitItemModalAboveKeyboard);
+}
 function openGroupPopup(p){
   const modal=document.getElementById('item-modal');
   if(!modal) return;
   modal.classList.remove('hidden');
+  fitItemModalAboveKeyboard();
+  requestAnimationFrame(fitItemModalAboveKeyboard);
   document.getElementById('popup-title').textContent = p.name;
   document.getElementById('popup-subtitle').textContent = p.group;
   document.getElementById('popup-summary').innerHTML = `
