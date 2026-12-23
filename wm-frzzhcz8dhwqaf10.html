@@ -16,7 +16,13 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <link rel="stylesheet" href="style.css">
-</head>
+<style>
+#homeScreen button[data-tab]{background:#dcfce7!important;color:#15803d!important;border:1px solid #86efac;box-shadow:none!important}
+#homeScreen button[data-tab="manage"],#homeScreen button[data-tab="check"],#homeScreen button[data-tab="customer"]{background:#e0f2fe!important;color:#155e86!important;border-color:#7dd3fc}
+#homeScreen button[data-tab="petty"]{background:#fef3c7!important;color:#b45309!important;border-color:#fcd34d}
+#homeScreen button[data-tab="admin"]{background:#fee2e2!important;color:#b91c1c!important;border-color:#fca5a5}
+button{border-radius:999px}
+</style></head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
 <!-- HOME SCREEN -->
 <div id="homeScreen" class="fixed inset-0 z-[80] bg-slate-900 flex flex-col items-center justify-center overflow-y-auto px-6 py-8">
@@ -496,7 +502,7 @@
   </div>
 </div>
 
-<script src="app.js?v=20261223z54"></script>
+<script src="app.js?v=20261223z55"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
