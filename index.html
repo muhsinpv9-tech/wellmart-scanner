@@ -3885,6 +3885,7 @@ function renderDelivered(){
   +reopenLabelHtml(o)
   +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • <span class="price-tag text-xs">'+esc(o.payment)+'</span>':'')+'</div>'
   +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
+  +(o.deliveryBoy?'<div class="text-sm font-black text-green-700 mt-0.5">🚚 Delivery Boy: '+esc(o.deliveryBoy)+'</div>':'')
   +orderItemsListHtml(o.items)
   +remarksHtml(o)
   +(fb&&fb.status!=='resolved'?'<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mt-3"><div class="font-black text-amber-700">💬 '+esc(fb.type||'Feedback')+'</div>'
@@ -4235,6 +4236,7 @@ function renderOrders(){
   +(o.status==='NOT_DELIVERED'?'<div class="bg-red-50 border-2 border-red-400 rounded-2xl p-3 mt-2 font-black text-red-700 text-center">⚠️ CUSTOMER SAYS ORDER NOT RECEIVED'+(o.notDeliveredAt?' • '+new Date(o.notDeliveredAt).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')+'</div>':'')
   +'<div class="font-black mt-1">'+(o.name?esc(o.name)+' • ':'')+'<a class="text-sky-700" href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a>'+(o.payment?' • <span class="price-tag text-xs">'+esc(o.payment)+'</span>':'')+'</div>'
   +'<div class="text-sm text-slate-600">📍 '+esc(o.building?o.building+', Flat '+o.flat:o.address)+'</div>'
+  +(o.deliveryBoy?'<div class="text-sm font-black text-green-700 mt-0.5">🚚 Delivery Boy: '+esc(o.deliveryBoy)+'</div>':'')
   +shopOrderItemsHtml(o)
   +remarksHtml(o)
   +adminMergeHtml(o)
@@ -4302,8 +4304,37 @@ function rejectMerge(id){
   .then(()=>{endOrderOnline();toast('Placed as separate new order');})
   .catch(e=>{console.error(e);endOrderOnline();toast('Could not create new order');});
 }
-function setOrderStatus(id,status){
+let DELIVERY_BOYS=null;
+function staffDesignation(x){return String((x&&(x.designation||x.position||(x.profile&&(x.profile.designation||x.profile.position))))||'').trim();}
+async function pickDeliveryBoy(id){
+ const o=ORDERS[id];if(!o)return;
+ let boys=[];
+ try{
+  const doc=await DB.collection('pettycash').doc('staff-config').get();
+  const staff=(doc.exists&&doc.data().staff)||[];
+  boys=staff.filter(x=>x&&x.name&&staffDesignation(x).toLowerCase().includes('delivery'))
+    .map(x=>({name:String(x.name).trim(),email:String(x.email||(x.profile&&x.profile.email)||'').trim()}));
+ }catch(e){console.error(e);}
+ DELIVERY_BOYS=boys;
+ const old=document.getElementById('deliveryBoyModal');if(old)old.remove();
+ const ov=document.createElement('div');ov.id='deliveryBoyModal';
+ ov.style.cssText='position:fixed;inset:0;z-index:400;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:16px';
+ ov.innerHTML='<div style="background:#fff;border-radius:20px;padding:18px;width:100%;max-width:420px;max-height:85vh;overflow:auto">'
+  +'<div style="font-weight:900;font-size:17px;text-align:center">🚚 SELECT DELIVERY BOY</div>'
+  +'<div style="font-size:12px;font-weight:700;color:#64748b;text-align:center;margin:4px 0 12px">Designation: Delivery Boy staff only</div>'
+  +(boys.length?boys.map((b,i)=>'<button onclick="chooseDeliveryBoy(\''+id+'\','+i+')" style="width:100%;margin-bottom:8px;padding:13px;border-radius:999px;border:1px solid #86efac;background:#dcfce7;color:#166534;font-weight:900;font-size:15px">👤 '+esc(b.name)+'</button>').join('')
+    :'<div style="background:#fef3c7;border:2px solid #fcd34d;border-radius:14px;padding:12px;font-weight:800;color:#92400e;text-align:center">No Delivery Boy staff yet.<br>Set Designation = Delivery Boy in ADMIN &gt; STAFF MANAGEMENT profile, then try again.</div>')
+  +'<button onclick="document.getElementById(\'deliveryBoyModal\').remove()" style="width:100%;margin-top:8px;padding:12px;border-radius:999px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-weight:900">CANCEL</button></div>';
+ document.body.appendChild(ov);
+}
+function chooseDeliveryBoy(id,i){
+ const b=(DELIVERY_BOYS||[])[i];if(!b)return;
+ const m=document.getElementById('deliveryBoyModal');if(m)m.remove();
+ setOrderStatus(id,'SHIPPED',b.name);
+}
+function setOrderStatus(id,status,deliveryBoy){
  const o=ORDERS[id];if(!o||!DB||ORDER_BUSY)return;
+ if(status==='SHIPPED'&&!deliveryBoy){pickDeliveryBoy(id);return;}
  if(o.status==='DONE'||o.status==='MERGED'||o.status==='CANCELLED'){toast('Delivered order cannot be changed');return;}
  const ALLOWED={NEW:['ACCEPTED'],ACCEPTED:['PROCESSING','SHIPPED'],PROCESSING:['SHIPPED'],NOT_DELIVERED:['SHIPPED'],SHIPPED:['DONE']};
  if(!ALLOWED[o.status]||ALLOWED[o.status].indexOf(status)<0){toast('Order status cannot go backwards');return;}
@@ -4319,7 +4350,7 @@ function setOrderStatus(id,status){
   const upd={};upd['orders.'+id+'.status']=status;
   if(commitStaged){upd['orders.'+id+'.items']=items;upd['orders.'+id+'.total']=total;upd['orders.'+id+'.itemsUpdatedAt']=Date.now();}
   if(status==='ACCEPTED')upd['orders.'+id+'.acceptedAt']=Date.now();
-  if(status==='SHIPPED')upd['orders.'+id+'.shippedAt']=Date.now();
+  if(status==='SHIPPED'){upd['orders.'+id+'.shippedAt']=Date.now();upd['orders.'+id+'.deliveryBoy']=deliveryBoy||'';}
   if(status==='DONE')upd['orders.'+id+'.deliveredAt']=Date.now();
   tx.update(ref,upd);
  })).then(()=>{
