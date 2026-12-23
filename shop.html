@@ -4,8 +4,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest-shop.json">
-<link rel="icon" type="image/png" href="icon.svg?v=20261223z33">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z33">
+<link rel="icon" type="image/png" href="icon.svg?v=20261223z34">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z34">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z33';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z34';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -616,34 +616,30 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
    <div><div class="font-black text-red-600 text-sm">Offer price (AED)</div>
    <input id="offerItemOffer" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Optional" oninput="toggleOfferDuration()" class="w-full border-2 border-red-200 rounded-xl px-3 py-2.5 outline-none mt-1 font-black"></div>
   </div>
-  <div id="offerDurationWrap" class="hidden mt-3">
-   <div class="font-black text-sky-800 text-sm">⏰ Offer duration</div>
-   <div class="grid grid-cols-4 gap-1.5 mt-1.5">
-     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" id="durHappy" name="offerDuration" value="1" data-kind="happy" onchange="toggleOfferDuration()">Hour</label>
-     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="24" data-kind="today" onchange="toggleOfferDuration()">Today</label>
-     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="48" data-kind="today" onchange="toggleOfferDuration()">2 Day</label>
-     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="72" data-kind="weekend" onchange="toggleOfferDuration()">Week</label>
-    </div>
-    <div id="happyHoursWrap" class="hidden items-center justify-center gap-3 mt-2 bg-amber-50 border-2 border-amber-200 rounded-full py-2">
-     <span class="font-black text-amber-800 text-sm">Happy Hour duration</span>
-     <button type="button" class="qty-btn" onclick="changeHappyHours(-1)">−</button>
-     <span id="happyHoursVal" class="font-black text-lg min-w-[52px] text-center">1 hr</span>
-     <button type="button" class="qty-btn" onclick="changeHappyHours(1)">+</button>
-    </div>
+  <div id="offerDurationWrap" class="hidden">
    <div class="mt-3 bg-sky-50 border-2 border-sky-100 rounded-2xl p-3">
     <div class="font-black text-sky-800 text-sm">🕐 OFFER START</div>
-    <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+    <div class="grid grid-cols-3 gap-1.5 mt-1.5">
      <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerStartMode" value="now" checked onchange="updateSchedulePreview('full')">NOW</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerStartMode" value="tomorrow" onchange="updateSchedulePreview('full')">TOMORROW</label>
      <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerStartMode" value="custom" onchange="updateSchedulePreview('full')">CUSTOM</label>
     </div>
     <div id="fullStartWrap" class="hidden mt-2"><input id="fullStartInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('full')" oninput="updateSchedulePreview('full')"></div>
-    <div class="font-black text-sky-800 text-sm mt-3">⏰ OFFER END</div>
-    <div class="grid grid-cols-2 gap-1.5 mt-1.5">
-     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerEndMode" value="auto" checked onchange="updateSchedulePreview('full')">AUTO</label>
-     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerEndMode" value="custom" onchange="updateSchedulePreview('full')">CUSTOM</label>
+    <div class="font-black text-sky-800 text-sm mt-3">⏰ DURATION</div>
+    <div class="grid grid-cols-4 gap-1.5 mt-1.5">
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="hour" onchange="updateSchedulePreview('full')">HOUR</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="day" onchange="updateSchedulePreview('full')">DAY</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="weekend" onchange="updateSchedulePreview('full')">WEEKEND</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="offerDuration" value="custom" onchange="updateSchedulePreview('full')">CUSTOM</label>
     </div>
-    <div id="fullEndAuto" class="text-sm font-black text-red-600 mt-1.5"></div>
-    <div id="fullEndWrap" class="hidden mt-2"><input id="fullEndInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('full')" oninput="updateSchedulePreview('full')"></div>
+    <div id="fullDurStepper" class="hidden items-center justify-center gap-3 mt-2 bg-amber-50 border-2 border-amber-200 rounded-full py-2">
+     <span id="fullDurLabel" class="font-black text-amber-800 text-sm">Hours</span>
+     <button type="button" class="qty-btn" onclick="changeDurCount('full',-1)">−</button>
+     <span id="fullDurVal" class="font-black text-lg min-w-[64px] text-center">1 hr</span>
+     <button type="button" class="qty-btn" onclick="changeDurCount('full',1)">+</button>
+    </div>
+    <div id="fullEndWrap" class="hidden mt-2"><div class="font-black text-sky-800 text-xs mb-1">CUSTOM END DATE &amp; TIME</div><input id="fullEndInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('full')" oninput="updateSchedulePreview('full')"></div>
+    <div id="fullSchedPreview" class="text-sm font-black text-red-600 mt-2"></div>
    </div>
   </div>
   <div id="offerItemErr" class="text-red-600 text-sm font-bold mt-1"></div>
@@ -671,33 +667,29 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
   </div>
   <div class="font-black text-red-600 text-sm mt-3">Offer price (AED)</div>
   <input id="ooOffer" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Offer price *" class="w-full border-2 border-red-200 rounded-xl px-3 py-2.5 outline-none mt-1 font-black">
-  <div class="font-black text-sky-800 text-sm mt-3">⏰ Offer duration</div>
-  <div class="grid grid-cols-4 gap-1.5 mt-1.5">
-   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" id="ooDurHappy" name="ooDuration" value="1" data-kind="happy" onchange="toggleOoDuration()">Hour</label>
-   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="24" data-kind="today" onchange="toggleOoDuration()">Today</label>
-   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="48" data-kind="today" onchange="toggleOoDuration()">2 Day</label>
-   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="72" data-kind="weekend" onchange="toggleOoDuration()">Week</label>
-  </div>
-  <div id="ooHappyHoursWrap" class="hidden items-center justify-center gap-3 mt-2 bg-amber-50 border-2 border-amber-200 rounded-full py-2">
-   <span class="font-black text-amber-800 text-sm">Happy Hour duration</span>
-   <button type="button" class="qty-btn" onclick="changeOoHappyHours(-1)">−</button>
-   <span id="ooHappyHoursVal" class="font-black text-lg min-w-[52px] text-center">1 hr</span>
-   <button type="button" class="qty-btn" onclick="changeOoHappyHours(1)">+</button>
-  </div>
-   <div class="mt-3 bg-sky-50 border-2 border-sky-100 rounded-2xl p-3">
+  <div class="mt-3 bg-sky-50 border-2 border-sky-100 rounded-2xl p-3">
     <div class="font-black text-sky-800 text-sm">🕐 OFFER START</div>
-    <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+    <div class="grid grid-cols-3 gap-1.5 mt-1.5">
      <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooStartMode" value="now" checked onchange="updateSchedulePreview('oo')">NOW</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooStartMode" value="tomorrow" onchange="updateSchedulePreview('oo')">TOMORROW</label>
      <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooStartMode" value="custom" onchange="updateSchedulePreview('oo')">CUSTOM</label>
     </div>
     <div id="ooStartWrap" class="hidden mt-2"><input id="ooStartInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('oo')" oninput="updateSchedulePreview('oo')"></div>
-    <div class="font-black text-sky-800 text-sm mt-3">⏰ OFFER END</div>
-    <div class="grid grid-cols-2 gap-1.5 mt-1.5">
-     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooEndMode" value="auto" checked onchange="updateSchedulePreview('oo')">AUTO</label>
-     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooEndMode" value="custom" onchange="updateSchedulePreview('oo')">CUSTOM</label>
+    <div class="font-black text-sky-800 text-sm mt-3">⏰ DURATION</div>
+    <div class="grid grid-cols-4 gap-1.5 mt-1.5">
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="hour" onchange="updateSchedulePreview('oo')">HOUR</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="day" onchange="updateSchedulePreview('oo')">DAY</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="weekend" onchange="updateSchedulePreview('oo')">WEEKEND</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="ooDuration" value="custom" onchange="updateSchedulePreview('oo')">CUSTOM</label>
     </div>
-    <div id="ooEndAuto" class="text-sm font-black text-red-600 mt-1.5"></div>
-    <div id="ooEndWrap" class="hidden mt-2"><input id="ooEndInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('oo')" oninput="updateSchedulePreview('oo')"></div>
+    <div id="ooDurStepper" class="hidden items-center justify-center gap-3 mt-2 bg-amber-50 border-2 border-amber-200 rounded-full py-2">
+     <span id="ooDurLabel" class="font-black text-amber-800 text-sm">Hours</span>
+     <button type="button" class="qty-btn" onclick="changeDurCount('oo',-1)">−</button>
+     <span id="ooDurVal" class="font-black text-lg min-w-[64px] text-center">1 hr</span>
+     <button type="button" class="qty-btn" onclick="changeDurCount('oo',1)">+</button>
+    </div>
+    <div id="ooEndWrap" class="hidden mt-2"><div class="font-black text-sky-800 text-xs mb-1">CUSTOM END DATE &amp; TIME</div><input id="ooEndInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('oo')" oninput="updateSchedulePreview('oo')"></div>
+    <div id="ooSchedPreview" class="text-sm font-black text-red-600 mt-2"></div>
    </div>
   <div id="ooErr" class="text-red-600 text-sm font-bold mt-2"></div>
   <button id="ooSaveBtn" type="button" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveOfferOnly()">✅ SAVE OFFER</button>
@@ -743,13 +735,30 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
    <div><div class="font-black text-sky-800 text-sm">Selling price (AED)</div><input id="comboSelling" type="number" inputmode="decimal" step="0.01" min="0" class="w-full border-2 border-sky-100 rounded-xl px-3 py-2.5 outline-none mt-1 font-black"></div>
    <div><div class="font-black text-red-600 text-sm">Combo offer price (AED)</div><input id="comboOffer" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Offer price *" class="w-full border-2 border-red-200 rounded-xl px-3 py-2.5 outline-none mt-1 font-black"></div>
   </div>
-  <div class="font-black text-sky-800 text-sm mt-3">⏰ Offer duration</div>
-  <div class="grid grid-cols-4 gap-1.5 mt-1.5">
-   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboDuration" value="1" data-kind="happy">Hour</label>
-   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboDuration" value="24" data-kind="today">Today</label>
-   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboDuration" value="48" data-kind="today">2 Day</label>
-   <label class="flex items-center justify-center gap-1 border-2 border-sky-100 rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboDuration" value="72" data-kind="weekend">Week</label>
-  </div>
+  <div class="mt-3 bg-sky-50 border-2 border-sky-100 rounded-2xl p-3">
+    <div class="font-black text-sky-800 text-sm">🕐 OFFER START</div>
+    <div class="grid grid-cols-3 gap-1.5 mt-1.5">
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboStartMode" value="now" checked onchange="updateSchedulePreview('combo')">NOW</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboStartMode" value="tomorrow" onchange="updateSchedulePreview('combo')">TOMORROW</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboStartMode" value="custom" onchange="updateSchedulePreview('combo')">CUSTOM</label>
+    </div>
+    <div id="comboStartWrap" class="hidden mt-2"><input id="comboStartInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('combo')" oninput="updateSchedulePreview('combo')"></div>
+    <div class="font-black text-sky-800 text-sm mt-3">⏰ DURATION</div>
+    <div class="grid grid-cols-4 gap-1.5 mt-1.5">
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboDuration" value="hour" onchange="updateSchedulePreview('combo')">HOUR</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboDuration" value="day" onchange="updateSchedulePreview('combo')">DAY</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboDuration" value="weekend" onchange="updateSchedulePreview('combo')">WEEKEND</label>
+     <label class="flex items-center justify-center gap-1 border-2 border-sky-100 bg-white rounded-full px-1 py-2 font-black text-xs cursor-pointer"><input type="radio" name="comboDuration" value="custom" onchange="updateSchedulePreview('combo')">CUSTOM</label>
+    </div>
+    <div id="comboDurStepper" class="hidden items-center justify-center gap-3 mt-2 bg-amber-50 border-2 border-amber-200 rounded-full py-2">
+     <span id="comboDurLabel" class="font-black text-amber-800 text-sm">Hours</span>
+     <button type="button" class="qty-btn" onclick="changeDurCount('combo',-1)">−</button>
+     <span id="comboDurVal" class="font-black text-lg min-w-[64px] text-center">1 hr</span>
+     <button type="button" class="qty-btn" onclick="changeDurCount('combo',1)">+</button>
+    </div>
+    <div id="comboEndWrap" class="hidden mt-2"><div class="font-black text-sky-800 text-xs mb-1">CUSTOM END DATE &amp; TIME</div><input id="comboEndInput" type="datetime-local" class="w-full border-2 border-sky-100 bg-white rounded-xl px-3 py-2.5 outline-none font-black" onchange="updateSchedulePreview('combo')" oninput="updateSchedulePreview('combo')"></div>
+    <div id="comboSchedPreview" class="text-sm font-black text-red-600 mt-2"></div>
+   </div>
   <div id="comboErr" class="text-red-600 text-sm font-bold mt-2"></div>
   <button id="comboSaveBtn" class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5 mt-3" onclick="saveComboOffer()">✅ SAVE COMBO</button>
   <button class="w-full bg-slate-200 text-slate-700 font-black rounded-full py-3 mt-2" onclick="closeComboOffer()">Cancel</button>
@@ -1145,17 +1154,21 @@ function countdownText(end,durationHours){
 function endLabel(end){return new Date(end).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
 function toLocalInput(ms){const d=new Date(ms),pad=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
 function fmtDT(ms){return new Date(ms).toLocaleString('en-GB',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
-/* Offer end from offer start (local time):
-   Hour = start + N hours. Today (1 day) = 23:59:59 on the start date.
-   2 Day = 23:59:59 on the next date. Weekend = 23:59:59 on Sunday
-   (the coming Sunday; if the start is Sunday, that same Sunday). */
-function offerEndFromStart(startMs,hours,kind){
+/* Offer timing:
+   Start = NOW / TOMORROW (tomorrow 12:00 AM) / CUSTOM date+time.
+   Duration = HOUR -/+ (start + N hours, Happy Hour),
+   DAY -/+ (1 day ends 23:59:59 on the start date, 2 days next date,
+   N days = start date + N-1, always 23:59:59),
+   WEEKEND (ends Sunday 23:59:59), CUSTOM (pick end date+time). */
+let DUR_STATE={full:{hours:1,days:1},oo:{hours:1,days:1},combo:{hours:1,days:1}};
+function tomorrowStart(){const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate()+1,0,0,0,0).getTime();}
+function offerEndFromStart(startMs,hours,kind,mode){
  const start=Number(startMs)||Date.now(),h=Number(hours)||0;
  const d=new Date(start);
  const endOfDay=(addDays)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+addDays,23,59,59,0).getTime();
- if(kind==='weekend'||h===72)return endOfDay((7-d.getDay())%7);
- if(kind==='today'&&h===48)return endOfDay(1);
- if(kind==='today'&&h===24)return endOfDay(0);
+ if(mode==='weekend'||(!mode&&(kind==='weekend'||h===72)))return endOfDay((7-d.getDay())%7);
+ if(mode==='day')return endOfDay(Math.max(1,Math.round(h/24))-1);
+ if(kind==='today'&&h>0&&h%24===0)return endOfDay(h/24-1);
  return start+h*3600000;
 }
 function countdownStartText(start){
@@ -1170,52 +1183,108 @@ function offerTimingHtml(o){
  if(o.endsAt&&!o.expired)return '<span data-countdown-end="'+o.endsAt+'" data-countdown-duration="'+(o.durationHours||0)+'">'+countdownText(o.endsAt,o.durationHours)+'</span>';
  return '';
 }
-function scheduleDurationFor(prefix){return prefix==='oo'?ooSelectedDuration():selectedDuration();}
+function radioPrefix(prefix){return prefix==='full'?'offer':prefix;}
+function durationModeFor(prefix){
+ const el=document.querySelector('input[name="'+radioPrefix(prefix)+'Duration"]:checked');
+ return el?el.value:'';
+}
+function selectedDurationFor(prefix){
+ const mode=durationModeFor(prefix),st=DUR_STATE[prefix]||{hours:1,days:1};
+ if(mode==='hour')return {hours:st.hours,kind:'happy',mode:mode};
+ if(mode==='day')return {hours:st.days*24,kind:st.days<=2?'today':'weekend',mode:mode,days:st.days};
+ if(mode==='weekend')return {hours:72,kind:'weekend',mode:mode};
+ if(mode==='custom')return {hours:1,kind:'today',mode:mode};
+ return {hours:0,kind:'',mode:''};
+}
+function scheduleDurationFor(prefix){return selectedDurationFor(prefix);}
 function scheduleMode(prefix,which){
- const name=(prefix==='oo'?'oo':'offer')+which+'Mode';
- const el=document.querySelector('input[name="'+name+'"]:checked');
- return el?el.value:(which==='Start'?'now':'auto');
+ const el=document.querySelector('input[name="'+radioPrefix(prefix)+which+'Mode"]:checked');
+ return el?el.value:'now';
+}
+function resolvedStartFor(prefix){
+ const mode=scheduleMode(prefix,'Start');
+ if(mode==='tomorrow')return tomorrowStart();
+ if(mode==='custom'){const v=document.getElementById(prefix+'StartInput').value;const t=v?new Date(v).getTime():0;return (t&&!isNaN(t))?t:0;}
+ return Date.now();
+}
+function changeDurCount(prefix,d){
+ const mode=durationModeFor(prefix),st=DUR_STATE[prefix];
+ if(mode==='hour')st.hours=Math.max(1,Math.min(12,st.hours+d));
+ else if(mode==='day')st.days=Math.max(1,Math.min(7,st.days+d));
+ updateSchedulePreview(prefix);
 }
 function updateSchedulePreview(prefix){
- const sw=document.getElementById(prefix+'StartWrap'),ew=document.getElementById(prefix+'EndWrap'),auto=document.getElementById(prefix+'EndAuto');
- if(!sw||!ew||!auto)return;
- const startCustom=scheduleMode(prefix,'Start')==='custom',endCustom=scheduleMode(prefix,'End')==='custom';
- sw.classList.toggle('hidden',!startCustom);
- ew.classList.toggle('hidden',!endCustom);
- const dur=scheduleDurationFor(prefix);
- let start=Date.now();
- if(startCustom){const v=document.getElementById(prefix+'StartInput').value;const t=v?new Date(v).getTime():0;if(t&&!isNaN(t))start=t;}
- auto.textContent=dur.hours?((endCustom?'AUTO END WOULD BE ':'ENDS ')+fmtDT(offerEndFromStart(start,dur.hours,dur.kind))):'Select offer duration';
+ const sw=document.getElementById(prefix+'StartWrap'),ew=document.getElementById(prefix+'EndWrap'),
+       prev=document.getElementById(prefix+'SchedPreview'),step=document.getElementById(prefix+'DurStepper');
+ if(!sw||!prev)return;
+ sw.classList.toggle('hidden',scheduleMode(prefix,'Start')!=='custom');
+ const dur=selectedDurationFor(prefix),st=DUR_STATE[prefix];
+ if(step){
+  const show=dur.mode==='hour'||dur.mode==='day';
+  step.classList.toggle('hidden',!show);step.classList.toggle('flex',show);
+  if(show){
+   document.getElementById(prefix+'DurLabel').textContent=dur.mode==='hour'?'Hours':'Days';
+   document.getElementById(prefix+'DurVal').textContent=dur.mode==='hour'?(st.hours+(st.hours===1?' hr':' hrs')):(st.days+(st.days===1?' day':' days'));
+  }
+ }
+ if(ew)ew.classList.toggle('hidden',dur.mode!=='custom');
+ if(!dur.mode){prev.textContent='Select duration';return;}
+ const start=resolvedStartFor(prefix)||Date.now();
+ let end;
+ if(dur.mode==='custom'){
+  const v=document.getElementById(prefix+'EndInput').value;end=v?new Date(v).getTime():0;
+  if(!end||isNaN(end)){prev.textContent='STARTS '+fmtDT(start)+' • Select custom end';return;}
+ }else end=offerEndFromStart(start,dur.hours,dur.kind,dur.mode);
+ prev.textContent='STARTS '+fmtDT(start)+' • ENDS '+fmtDT(end);
 }
 function readSchedule(prefix,dur,errEl){
+ if(!dur||!dur.mode){errEl.textContent='Select duration: Hour / Day / Weekend / Custom';return null;}
  let startsAt;
- if(scheduleMode(prefix,'Start')==='custom'){
+ const sm=scheduleMode(prefix,'Start');
+ if(sm==='custom'){
   const v=document.getElementById(prefix+'StartInput').value;
   startsAt=v?new Date(v).getTime():0;
   if(!startsAt||isNaN(startsAt)){errEl.textContent='Select offer start date and time';return null;}
- }else startsAt=Date.now();
- let endsAt;
- if(scheduleMode(prefix,'End')==='custom'){
+ }else if(sm==='tomorrow')startsAt=tomorrowStart();
+ else startsAt=Date.now();
+ let endsAt,hours=dur.hours,kind=dur.kind;
+ if(dur.mode==='custom'){
   const v=document.getElementById(prefix+'EndInput').value;
   endsAt=v?new Date(v).getTime():0;
-  if(!endsAt||isNaN(endsAt)){errEl.textContent='Select offer end date and time';return null;}
- }else endsAt=offerEndFromStart(startsAt,dur.hours,dur.kind);
+  if(!endsAt||isNaN(endsAt)){errEl.textContent='Select custom end date and time';return null;}
+  const spanH=(endsAt-startsAt)/3600000;
+  hours=Math.max(1,Math.ceil(spanH));
+  kind=spanH<=12?'happy':(spanH<=60?'today':'weekend');
+ }else endsAt=offerEndFromStart(startsAt,dur.hours,dur.kind,dur.mode);
  if(!(endsAt>startsAt)){errEl.textContent='Offer end must be after offer start';return null;}
  if(!(endsAt>Date.now())){errEl.textContent='Offer end must be in the future';return null;}
- return {startsAt:startsAt,endsAt:endsAt};
+ return {startsAt:startsAt,endsAt:endsAt,hours:hours,kind:kind,mode:dur.mode};
+}
+function setDurationState(prefix,kind,dur){
+ const st=DUR_STATE[prefix];st.hours=1;st.days=1;
+ let mode='';
+ if(kind==='happy'&&dur>0){mode='hour';st.hours=Math.max(1,Math.min(12,dur));}
+ else if(kind==='today'&&dur>0){mode='day';st.days=Math.max(1,Math.min(7,Math.round(dur/24)||1));}
+ else if(kind==='weekend'){mode=dur>72?'day':'weekend';if(mode==='day')st.days=Math.min(7,Math.round(dur/24));}
+ document.querySelectorAll('input[name="'+radioPrefix(prefix)+'Duration"]').forEach(r=>r.checked=(r.value===mode));
 }
 function setScheduleInputs(prefix,startsAt,endsAt,dur){
- const name=(prefix==='oo'?'oo':'offer');
- const sCustom=Number(startsAt)>0;
- document.querySelectorAll('input[name="'+name+'StartMode"]').forEach(r=>r.checked=(r.value===(sCustom?'custom':'now')));
- const si=document.getElementById(prefix+'StartInput');if(si)si.value=sCustom?toLocalInput(startsAt):toLocalInput(Date.now()+3600000);
- let eCustom=false;
- if(Number(endsAt)>0){
-  if(dur&&dur.hours){const auto=offerEndFromStart(sCustom?startsAt:Date.now(),dur.hours,dur.kind);eCustom=Math.abs(endsAt-auto)>90000;}
-  else eCustom=true;
+ const name=radioPrefix(prefix);
+ const s=Number(startsAt)||0,e=Number(endsAt)||0;
+ let sm='now';
+ if(s>0)sm=(Math.abs(s-tomorrowStart())<60000)?'tomorrow':'custom';
+ document.querySelectorAll('input[name="'+name+'StartMode"]').forEach(r=>r.checked=(r.value===sm));
+ const si=document.getElementById(prefix+'StartInput');
+ if(si)si.value=sm==='custom'?toLocalInput(s):toLocalInput(Date.now()+3600000);
+ /* If saved end does not match the duration rule, it was a custom end. */
+ if(e>0&&dur&&dur.hours){
+  const mode=durationModeFor(prefix);
+  const auto=offerEndFromStart(s>0?s:Date.now(),dur.hours,dur.kind,mode);
+  if(Math.abs(e-auto)>90000)
+   document.querySelectorAll('input[name="'+name+'Duration"]').forEach(r=>r.checked=(r.value==='custom'));
  }
- document.querySelectorAll('input[name="'+name+'EndMode"]').forEach(r=>r.checked=(r.value===(eCustom?'custom':'auto')));
- const ei=document.getElementById(prefix+'EndInput');if(ei)ei.value=Number(endsAt)>0?toLocalInput(endsAt):'';
+ const ei=document.getElementById(prefix+'EndInput');
+ if(ei)ei.value=e>0?toLocalInput(e):toLocalInput(Date.now()+86400000);
  updateSchedulePreview(prefix);
 }
 
@@ -1881,7 +1950,9 @@ function openComboOffer(){
  document.getElementById('comboItem1').selectedIndex=0;
  document.getElementById('comboItem2').selectedIndex=1;
  document.getElementById('comboOffer').value='';
- document.querySelectorAll('input[name="comboDuration"]').forEach(r=>r.checked=false);
+ setDurationState('combo','',0);
+ document.querySelectorAll('input[name="comboStartMode"]').forEach(r=>r.checked=(r.value==='now'));
+ updateSchedulePreview('combo');
  document.getElementById('comboErr').textContent='';
  const btn=document.getElementById('comboSaveBtn');btn.disabled=false;btn.textContent='✅ SAVE COMBO';
  comboDefaults();
@@ -1907,21 +1978,22 @@ function saveComboOffer(){
  const name=document.getElementById('comboName').value.trim().toUpperCase();
  const selling=parseFloat(document.getElementById('comboSelling').value);
  const offer=parseFloat(document.getElementById('comboOffer').value);
- const durEl=document.querySelector('input[name="comboDuration"]:checked');
+ const durSel=selectedDurationFor('combo');
  if(!name){err.textContent='Enter combo name';return;}
  if(!(selling>0)){err.textContent='Enter selling price';return;}
  if(!(offer>0)){err.textContent='Enter combo offer price';return;}
  if(offer>=selling){err.textContent='Offer price must be less than selling price';return;}
- if(!durEl){err.textContent='Select offer duration: Hour / Today / 2 Day / Week';return;}
+ if(!durSel.mode){err.textContent='Select duration: Hour / Day / Weekend / Custom';return;}
+ const sched=readSchedule('combo',durSel,err);if(!sched)return;
  err.textContent='';
- const hours=Number(durEl.value)||0,kind=durEl.getAttribute('data-kind')||'';
+ const hours=sched.hours,kind=sched.kind;
  const code='COMBO'+Date.now().toString().slice(-8);
  const m={id:masterKey(code,'cafe'),biz:'cafe',barcode:code,name:name,appName:name,group:'COMBO',unit:'PCS',price:Math.round(selling*100)/100,isMain:true,isCombo:true,comboItem:false,img:''};
  const img=(offerForMaster(ab[0])&&offerForMaster(ab[0]).img)||resolveLibImg(LIBRARY[ab[0].id])||'';
  COMBO_BUSY=true;
  const btn=document.getElementById('comboSaveBtn');btn.disabled=true;btn.textContent='⏳ SAVING…';
  const lock=document.getElementById('onlineLock');if(lock)lock.classList.remove('hidden');
- const comboStart=Date.now(),comboEnd=offerEndFromStart(comboStart,hours,kind);
+ const comboStart=sched.startsAt,comboEnd=sched.endsAt;
  saveBizMaster(m).then(()=>saveLibraryItem(m,img,name,{sellingPrice:m.price,offerPrice:Math.round(offer*100)/100,offerKind:kind,durationHours:hours,startsAt:comboStart,endsAt:comboEnd,comboItem:false})).then(()=>{
   const S=shopOf('cafe');
   const item={id:'added-cafe-'+Date.now(),biz:'cafe',masterId:m.id,libraryId:m.id,name:name,appName:name,masterName:name,barcode:code,group:'COMBO',category:'',unit:'PCS',price:Math.round(offer*100)/100,sellingPrice:m.price,offerPrice:Math.round(offer*100)/100,tag:'OFFER',img:'',t:Date.now(),startsAt:comboStart,endsAt:comboEnd,durationHours:hours,offerKind:kind,isCombo:true};
@@ -2475,23 +2547,8 @@ function selectFindOfferItem(el){
 /* ----- Offer-only edit (Offers tab Find / View Offer EDIT):
    only offer price + start/end schedule. Item fields stay read-only. ----- */
 let OO_MASTER=null,OO_BIZ='market',OO_SELLING=0,OO_HAPPY=1,OO_SAVING=false,OO_CLEAR_ARM=false;
-function ooSelectedDuration(){
- const el=document.querySelector('input[name="ooDuration"]:checked');
- if(!el)return {hours:0,kind:''};
- return {hours:Number(el.value)||0,kind:el.getAttribute('data-kind')||''};
-}
-function changeOoHappyHours(d){
- OO_HAPPY=Math.max(1,Math.min(12,OO_HAPPY+d));
- const r=document.getElementById('ooDurHappy');if(r){r.value=OO_HAPPY;r.checked=true;}
- const v=document.getElementById('ooHappyHoursVal');if(v)v.textContent=OO_HAPPY+(OO_HAPPY===1?' hr':' hrs');
- toggleOoDuration();
-}
-function toggleOoDuration(){
- const happy=document.getElementById('ooDurHappy'),wrap=document.getElementById('ooHappyHoursWrap');
- const show=!!(happy&&happy.checked);
- if(wrap){wrap.classList.toggle('hidden',!show);wrap.classList.toggle('flex',show);}
- updateSchedulePreview('oo');
-}
+function ooSelectedDuration(){return selectedDurationFor('oo');}
+function toggleOoDuration(){updateSchedulePreview('oo');}
 function openOfferOnly(barcode,biz){
  biz=biz||MANAGE_BIZ;
  let m=MASTER_BY_KEY[masterKey(barcode,biz)];
@@ -2512,14 +2569,9 @@ function openOfferOnly(barcode,biz){
  if(img){imgEl.src=img;imgEl.classList.remove('hidden');noEl.classList.add('hidden');}
  else{imgEl.removeAttribute('src');imgEl.classList.add('hidden');noEl.classList.remove('hidden');if(LIBRARY[m.id]&&LIBRARY[m.id].hasImg)ensureLibImages([m.id]);}
  document.getElementById('ooOffer').value=offerSaved>0?Number(offerSaved).toFixed(2):'';
- document.querySelectorAll('input[name="ooDuration"]').forEach(r=>r.checked=false);
  const kind=(existing&&existing.offerKind)||lib.offerKind||'';
  const dur=(existing&&existing.durationHours)||lib.durationHours||0;
- OO_HAPPY=(kind==='happy'&&dur>0)?Math.min(12,dur):1;
- const hr=document.getElementById('ooDurHappy');if(hr)hr.value=OO_HAPPY;
- const hv=document.getElementById('ooHappyHoursVal');if(hv)hv.textContent=OO_HAPPY+(OO_HAPPY===1?' hr':' hrs');
- if(offerSaved>0&&kind)document.querySelectorAll('input[name="ooDuration"]').forEach(r=>{if(r.getAttribute('data-kind')===kind&&(kind!=='today'||Number(r.value)===dur))r.checked=true;});
- toggleOoDuration();
+ setDurationState('oo',offerSaved>0?kind:'',dur);
  setScheduleInputs('oo',(existing&&(existing.rawStartsAt||existing.startsAt))||lib.startsAt||0,(existing&&(existing.rawEndsAt||existing.endsAt))||lib.endsAt||0,{hours:dur,kind:kind});
  document.getElementById('ooErr').textContent='';
  const saveBtn=document.getElementById('ooSaveBtn');saveBtn.disabled=false;saveBtn.textContent='✅ SAVE OFFER';
@@ -2538,8 +2590,8 @@ function saveOfferOnly(){
  if(!(offer>0)){err.textContent='Enter offer price';return;}
  if(offer>=OO_SELLING){err.textContent='Offer price must be less than selling price (AED '+Number(OO_SELLING).toFixed(2)+')';return;}
  const dur=ooSelectedDuration();
- if(!dur.hours){err.textContent='Select offer duration: Hour / Today / 2 Day / Week';return;}
- const sched=readSchedule('oo',dur,err);if(!sched)return;
+ if(!dur.hours){err.textContent='Select duration: Hour / Day / Weekend / Custom';return;}
+ const sched=readSchedule('oo',dur,err);if(!sched)return;dur.hours=sched.hours;dur.kind=sched.kind;
  err.textContent='';
  const roundedOffer=Math.round(offer*100)/100,roundedSelling=Math.round(OO_SELLING*100)/100;
  const existing=offerForMaster(m),lib=LIBRARY[m.id]||{};
@@ -2793,7 +2845,7 @@ function toggleInApp(barcode,biz){
  const offer=(lib.offerPrice>0&&lib.offerPrice<selling)?lib.offerPrice:0;
  const appName=lib.appName||m.appName||m.name;
  const dur=offer?(Number(lib.durationHours)||0):0;
- if(offer&&!dur){openOfferItem(barcode,biz);document.getElementById('offerItemErr').textContent='Select offer duration: Hour / Today / 2 Day / Week';return;}
+ if(offer&&!dur){openOfferItem(barcode,biz);document.getElementById('offerItemErr').textContent='Select duration: Hour / Day / Weekend / Custom';return;}
  let startsAt=0,endsAt=0;
  if(offer&&dur){
   const libStart=Number(lib.startsAt)||0,libEnd=Number(lib.endsAt)||0;
@@ -2961,17 +3013,7 @@ function saveBizMaster(m){
   MASTERS[m.biz]=list;rebuildMasterByKey();
  });
 }
-function selectedDuration(){
- const el=document.querySelector('input[name="offerDuration"]:checked');
- if(!el)return {hours:0,kind:''};
- return {hours:Number(el.value)||0,kind:el.getAttribute('data-kind')||''};
-}
-function changeHappyHours(d){
- HAPPY_HOURS=Math.max(1,Math.min(12,HAPPY_HOURS+d));
- const r=document.getElementById('durHappy');if(r){r.value=HAPPY_HOURS;r.checked=true;}
- const v=document.getElementById('happyHoursVal');if(v)v.textContent=HAPPY_HOURS+(HAPPY_HOURS===1?' hr':' hrs');
- toggleOfferDuration();
-}
+function selectedDuration(){return selectedDurationFor('full');}
 function openOfferItem(barcode,biz,preset){
  biz=biz||MANAGE_BIZ;
  const m=preset||MASTER_BY_KEY[masterKey(barcode,biz)];
@@ -3001,17 +3043,9 @@ function openOfferItem(barcode,biz,preset){
  document.getElementById('offerItemSelling').value=selling>0?Number(selling).toFixed(2):'';
  const offerSaved=(existing&&existing.offerPrice>0)?existing.offerPrice:((lib.offerPrice>0)?lib.offerPrice:0);
  document.getElementById('offerItemOffer').value=offerSaved>0?Number(offerSaved).toFixed(2):'';
- document.querySelectorAll('input[name="offerDuration"]').forEach(r=>r.checked=false);
  const kind=(existing&&existing.offerKind)||lib.offerKind||'';
  const dur=(existing&&existing.durationHours)||lib.durationHours||0;
- HAPPY_HOURS=(kind==='happy'&&dur>0)?Math.min(12,dur):1;
- const hr=document.getElementById('durHappy');if(hr)hr.value=HAPPY_HOURS;
- const hv=document.getElementById('happyHoursVal');if(hv)hv.textContent=HAPPY_HOURS+(HAPPY_HOURS===1?' hr':' hrs');
- if(offerSaved>0&&kind){
-  document.querySelectorAll('input[name="offerDuration"]').forEach(r=>{
-   if(r.getAttribute('data-kind')===kind&&(kind!=='today'||Number(r.value)===dur))r.checked=true;
-  });
- }
+ setDurationState('full',offerSaved>0?kind:'',dur);
  toggleOfferDuration();
  setScheduleInputs('full',(existing&&(existing.rawStartsAt||existing.startsAt))||lib.startsAt||0,(existing&&(existing.rawEndsAt||existing.endsAt))||lib.endsAt||0,{hours:dur,kind:kind});
  const img=(existing&&existing.img)||resolveLibImg(LIBRARY[m.id])||'';
@@ -3053,9 +3087,6 @@ function readModalMaster(m){
 function toggleOfferDuration(){
  const v=parseFloat(document.getElementById('offerItemOffer').value);
  document.getElementById('offerDurationWrap').classList.toggle('hidden',!(v>0));
- const happy=document.getElementById('durHappy');
- const wrap=document.getElementById('happyHoursWrap');
- if(wrap){const show=v>0&&happy&&happy.checked;wrap.classList.toggle('hidden',!show);wrap.classList.toggle('flex',!!show);}
  updateSchedulePreview('full');
 }
 function closeOfferItem(){
@@ -3079,7 +3110,7 @@ function saveOfferItemLibraryOnly(){
  if(offerVal&&!(offer>0)){err.textContent='Enter a valid offer price, or leave it empty';return;}
  if(offer>0&&!(selling>0)){err.textContent='Enter selling price also, or clear offer price';return;}
  if(offer>0&&offer>=selling){err.textContent='Offer price must be less than selling price';return;}
- if(offer>0&&!selectedDuration().hours){err.textContent='Select offer duration: Hour / Today / 2 Day / Week';return;}
+ if(offer>0&&!selectedDuration().hours){err.textContent='Select duration: Hour / Day / Weekend / Custom';return;}
  let sched={startsAt:0,endsAt:0};
  if(offer>0){sched=readSchedule('full',selectedDuration(),err);if(!sched)return;}
  err.textContent='';
@@ -3091,7 +3122,7 @@ function saveOfferItemLibraryOnly(){
  const existing=m.isNew?null:offerForMaster(m);
  const pic=MODAL_PIC||resolveLibImg(LIBRARY[m.id])||'';
  const roundedSelling=Math.round(selling*100)/100,roundedOffer=Math.round(offer*100)/100;
- const dur=roundedOffer>0?selectedDuration():{hours:0,kind:''};
+ const dur=roundedOffer>0?{hours:sched.hours,kind:sched.kind}:{hours:0,kind:''};
  m.appName=appName;m.price=roundedSelling||m.price;
  saveBizMaster(m).then(()=>saveLibraryItem(m,pic,appName,{sellingPrice:roundedSelling,offerPrice:roundedOffer,offerKind:dur.kind,durationHours:dur.hours,startsAt:sched.startsAt,endsAt:sched.endsAt,comboItem:!!m.comboItem})).then(()=>{
   if(existing){
@@ -3149,7 +3180,7 @@ function saveOfferItem(){
  if(!(selling>0)){err.textContent='Enter selling price';return;}
  if(offerVal&&!(offer>0)){err.textContent='Enter a valid offer price, or leave it empty';return;}
  if(offer>0&&offer>=selling){err.textContent='Offer price must be less than selling price';return;}
- if(offer>0&&!selectedDuration().hours){err.textContent='Select offer duration: Hour / Today / 2 Day / Week';return;}
+ if(offer>0&&!selectedDuration().hours){err.textContent='Select duration: Hour / Day / Weekend / Custom';return;}
  err.textContent='';
  const roundedSelling=Math.round(selling*100)/100;
  const roundedOffer=offer>0?Math.round(offer*100)/100:0;
@@ -3158,8 +3189,8 @@ function saveOfferItem(){
  const existing0=m.isNew?null:offerForMaster(m);
  let endsAt=0,startsAt=0,durationHours=0,offerKind='';
  if(roundedOffer>0){
-  durationHours=durSel.hours;offerKind=durSel.kind;
   const sched=readSchedule('full',durSel,err);if(!sched)return;
+  durationHours=sched.hours;offerKind=sched.kind;
   startsAt=sched.startsAt;endsAt=sched.endsAt;
  }
  const pic=MODAL_PIC;
@@ -4140,7 +4171,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z33',badge:'icon.svg?v=20261223z33',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z34',badge:'icon.svg?v=20261223z34',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
