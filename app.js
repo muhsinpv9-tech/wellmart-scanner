@@ -1759,6 +1759,69 @@ function pettyReport(){
   const expected=(CASH.petty||0)+system;
   return {shifts:shiftRows,groups,totalExp,grand,income,bankToMain,tempCR,tempDB,cashOffice,change,cashTotal:cashOffice+change,cardMag,cardNet,card,system,banks,reportTotal,expected,diff:reportTotal-expected};
 }
+function dailyReportSections(){
+  const R=pettyReport(), S=[];
+  const sec=(title,rows)=>S.push({title,rows});
+  sec('OPENING',[['Petty Cash',CASH.petty],['Counter Change',R.change],['CASH IN HAND',(CASH.petty||0)+R.change,1]]);
+  R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?' (RUNNING)':''),[['Counter to Petty',x.toPetty],['Counter to Bill',x.toBill],['Closing Cash',x.closing],['SHIFT '+x.n+' TOTAL',x.total,1]]));
+  sec('GRAND TOTAL',[['Petty + Shift Totals',R.grand,1]]);
+  R.groups.forEach(g=>sec(g.name,[...(g.list.length?g.list.map(e=>[e.supplier||'Expense',e.amount,0,e.source==='counter'?'COUNTER':'PETTY']):[['No entries',0]]),[g.name+' TOTAL',g.total,1]]));
+  sec('EXPENSE SUMMARY',[['EXPENSE TOTAL',R.totalExp,1],['TOTAL CASH - EXPENSES',R.grand-R.totalExp,1]]);
+  sec('OTHER INCOME',[...((CASH.incomes||[]).length?(CASH.incomes||[]).map(e=>[e.from||'Income',e.amount]):[['No entries',0]]),['OTHER INCOME TOTAL',R.income,1]]);
+  sec('BANK TO MAIN CASH',[...((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>[bankLabel(e.account||'legacy'),e.amount]):[['No entries',0]]),['BANK TO MAIN TOTAL',R.bankToMain,1]]);
+  const cr=(CASH.tempLoans||[]).filter(e=>!e.repaid), db=(CASH.tempPays||[]).filter(e=>!e.returned);
+  sec('TEMP CR - CARRY FORWARD',[...(cr.length?cr.map(e=>[e.name||'Temp loan',e.amount]):[['No entries',0]]),['TEMP CR TOTAL',R.tempCR,1]]);
+  sec('TEMP DB - CARRY FORWARD',[...(db.length?db.map(e=>[e.name||'Temp pay',e.amount]):[['No entries',0]]),['TEMP DB TOTAL',R.tempDB,1]]);
+  sec('CASH IN HAND',[['Office Drawer Cash',R.cashOffice],['Counter Change',R.change],['TOTAL CASH IN HAND',R.cashTotal,1]]);
+  R.banks.forEach(b=>{ if(b.account==='legacy'&&!b.opening&&!b.closing)return;
+    sec(b.label,[['Opening Balance',b.opening],['Bank Received',b.received],['Bank Payments',-b.payments],['Bank to Main Cash',-b.toMain],[b.label+' BALANCE',b.closing,1]]); });
+  const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED':Math.abs(R.diff)<0.005?'MATCHED':R.diff<0?'SHORT AED '+fmt(-R.diff)+' - CHECK TEMP GIVEN':'EXCESS AED '+fmt(R.diff)+' - CHECK TEMP LOAN TAKEN';
+  sec('FINAL MATCH',[['BANK RECEIVED TOTAL',R.card,1],['TOTAL SYSTEM SALE',R.system,1],['Cash + Bank + Expenses - Income - Bank to Main - Temp CR + Temp DB',R.reportTotal],['Opening Petty + Total System Sale',R.expected],['STATUS',status,1,'status']]);
+  return {R,S,status,date:new Date()};
+}
+function dailyReportHtml(){
+  const {R,S,status,date}=dailyReportSections();
+  const ds=date.toLocaleDateString('en-GB')+'  '+date.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+  const cards=[['TOTAL CASH IN HAND',R.cashTotal],['SYSTEM SALE',R.system],['EXPENSES',R.totalExp],['BANK RECEIVED',R.card]]
+    .map(x=>`<div class="card"><small>${x[0]}</small><b>AED ${fmt(x[1])}</b></div>`).join('');
+  const secs=S.map(s=>`<section><h2>${escHtml(s.title)}</h2><table>${s.rows.map(r=>`<tr class="${r[2]?'total':''}"><td>${escHtml(r[0])}${r[3]&&r[3]!=='status'?` <span>${escHtml(r[3])}</span>`:''}</td><td>${r[3]==='status'?escHtml(r[1]):'AED '+fmt(r[1])}</td></tr>`).join('')}</table></section>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Wellmart Daily Report</title><style>
+  @page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;background:#eef3f1;color:#17211c;font-family:Arial,Helvetica,sans-serif}
+  .page{max-width:820px;margin:18px auto;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 12px 35px #0002}
+  header{background:linear-gradient(135deg,#064e3b,#047857 55%,#b45309);color:#fff;padding:28px 32px;display:flex;justify-content:space-between;align-items:center}
+  header h1{margin:0;font-size:34px;letter-spacing:2px}header p{margin:4px 0 0;color:#d1fae5;font-weight:bold}header .date{text-align:right;font-weight:bold}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:18px 24px 4px}.card{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:12px}.card small{display:block;color:#047857;font-size:10px;font-weight:bold;letter-spacing:.6px}.card b{display:block;margin-top:5px;font-size:17px}
+  main{padding:14px 24px 24px;columns:2;column-gap:18px}section{break-inside:avoid;border:1px solid #dbe7df;border-radius:14px;overflow:hidden;margin:0 0 14px}
+  h2{margin:0;background:#064e3b;color:#fff;font-size:12px;letter-spacing:1px;padding:9px 12px}table{width:100%;border-collapse:collapse;font-size:12.5px}
+  td{padding:7px 12px;border-bottom:1px solid #edf2ef;vertical-align:top}td:last-child{text-align:right;white-space:nowrap;font-weight:bold}td span{color:#047857;font-size:10px;font-weight:bold}
+  tr.total td{background:#fef3c7;color:#92400e;font-weight:bold;border-top:1px solid #fcd34d}
+  .status{margin:0 24px 24px;text-align:center;font-size:20px;font-weight:bold;padding:16px;border-radius:16px;background:${status==='MATCHED'?'#d1fae5;color:#065f46':status.startsWith('SHORT')?'#fee2e2;color:#991b1b':'#fef3c7;color:#92400e'}}
+  footer{text-align:center;color:#6b7a70;font-size:11px;padding:0 20px 22px}
+  @media(max-width:640px){.cards{grid-template-columns:1fr 1fr}main{columns:1}header{padding:22px}header h1{font-size:27px}}
+  @media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;border-radius:0}main{columns:2}}
+  </style></head><body><div class="page"><header><div><h1>WELLMART</h1><p>SUPERMARKET • DAILY REPORT</p></div><div class="date">${ds}</div></header>
+  <div class="cards">${cards}</div><main>${secs}</main><div class="status">${escHtml(status)}</div>
+  <footer>Wellmart Daily Report • Generated from Petty Cash</footer></div></body></html>`;
+}
+function printDailyReport(){
+  const w=window.open('','_blank');
+  if(!w){showToast('Allow pop-ups to print report');return;}
+  w.document.open();w.document.write(dailyReportHtml());w.document.close();
+  setTimeout(()=>{w.focus();w.print();},350);
+}
+async function shareDailyReport(){
+  const {R,S,status,date}=dailyReportSections();
+  const lines=['WELLMART SUPERMARKET','DAILY REPORT - '+date.toLocaleDateString('en-GB'),''];
+  S.forEach(s=>{lines.push(s.title);s.rows.forEach(r=>lines.push('  '+r[0]+': '+(r[3]==='status'?r[1]:'AED '+fmt(r[1]))));lines.push('');});
+  const text=lines.join('\n');
+  try{
+    const blob=new Blob([dailyReportHtml()],{type:'text/html'});
+    const file=new File([blob],'Wellmart-Daily-Report.html',{type:'text/html'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Wellmart Daily Report',text:'Wellmart Daily Report - '+status});return;}
+  }catch(e){ if(e&&e.name==='AbortError')return; }
+  if(navigator.share){try{await navigator.share({title:'Wellmart Daily Report',text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(text);showToast('Report copied - paste to share');}catch(e){showToast('Use PRINT REPORT to save/share PDF');}
+}
 function bookCashHand(){ return pettyReport().cashTotal; }
 function physicalCashState(){
   const el=document.getElementById('physicalCash');
