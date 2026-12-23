@@ -2505,6 +2505,19 @@ function ensureCloseLayout(rec){
       g.className='mt-3 bg-slate-700/40 border border-slate-600 rounded-2xl px-3 py-3'; }
     return g; };
   const strip=row=>{ if(row){ row.classList.remove('bg-slate-700/60','mt-2','mt-3','px-3','py-3','rounded-xl'); row.classList.add('py-1.5'); } return row; };
+  let openingGroup=document.getElementById('ccOpeningGroup');
+  if(!openingGroup){ openingGroup=document.createElement('div'); openingGroup.id='ccOpeningGroup';
+    openingGroup.className='mt-3 bg-slate-700/40 border border-slate-600 rounded-2xl px-3 py-3';
+    openingGroup.innerHTML='<div id="ccOpeningTitle" class="font-black text-sm mb-2">OPENING SHIFT</div>'
+      +'<label class="text-[11px] text-slate-400 font-bold">NAME</label>'
+      +'<input id="ccOpenName" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1 mb-2">'
+      +'<div id="ccOpenWhen" class="text-[12px] text-slate-400 mb-2"></div>'
+      +'<label class="text-[11px] text-slate-400 font-bold">COUNTER CHANGE (OPENING)</label>'
+      +'<input id="ccOpenChange" type="number" inputmode="decimal" oninput="updateOpeningTotal()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1 mb-2">'
+      +'<label class="text-[11px] text-slate-400 font-bold">GIVEN CASH (MAIN CASH TO COUNTER)</label>'
+      +'<input id="ccOpenGiven" type="number" inputmode="decimal" oninput="updateOpeningTotal()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">'
+      +'<div class="flex justify-between py-2 mt-1"><span class="font-bold text-sm">TOTAL (GIVEN + CHANGE)</span><span id="ccOpenTotal" class="font-black text-emerald-400">0.00</span></div>';
+  }
   const cardGroup=mkGroup('ccCardGroup'), payGroup=mkGroup('ccPayGroup'),
         tcGroup=mkGroup('ccTempCreditGroup'), lessGroup=mkGroup('ccLessGroup');
   let tcDetails=document.getElementById('ccTempCreditDetails');
@@ -2516,11 +2529,15 @@ function ensureCloseLayout(rec){
   [strip(givenRow),strip(tempLoanRow),strip(drawerChangeRow),strip(nextMainRow)]
     .forEach(el=>{ if(el) lessGroup.appendChild(el); });
   // Single merged card: start shift above, then close counter sections.
-  [dyn,title,labelOf(changeFlex),changeFlex,labelOf(ccCash),ccCash,cardGroup,
+  [dyn,openingGroup,title,labelOf(changeFlex),changeFlex,labelOf(ccCash),ccCash,cardGroup,
    payGroup,tcGroup,labelOf(ccSystem),ccSystem,lessGroup,cashier,byId('ccStatus'),closeBtn]
     .forEach(el=>{ if(el) card.appendChild(el); });
-  return {card,dyn,details,tcDetails,cashier,givenRow,closeBtn};
+  return {card,dyn,details,tcDetails,cashier,givenRow,closeBtn,openingGroup};
 }
+function updateOpeningTotal(){ const el=document.getElementById('ccOpenTotal');
+  if(el) el.textContent=fmt((Number(document.getElementById('ccOpenGiven')?.value||0)||0)+(Number(document.getElementById('ccOpenChange')?.value||0)||0)); }
+function openingRecForClose(d){ return todayShiftStarts().find(x=>d.shiftStartT&&Number(x.t)===Number(d.shiftStartT))
+  ||todayShiftStarts().find(x=>Number(x.shift)===Number(d.shift||0))||null; }
 function renderCash(){
   updateCashDateTime();
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=v;};
@@ -2740,10 +2757,10 @@ function renderCash(){
   // single DAY OPEN button only. After Day Open, START SHIFT (Shift 1
   // first) and the close screen show as before.
   const counterDayBtn=document.getElementById('counterDayOpenBtn');
-  if(counterDayBtn) counterDayBtn.classList.toggle('hidden',!!CASH.dayOpen);
+  if(counterDayBtn) counterDayBtn.classList.toggle('hidden',!!CASH.dayOpen||!!editClose);
   const startShiftCard=document.getElementById('startShiftCard');
-  if(startShiftCard) startShiftCard.classList.toggle('hidden',!CASH.dayOpen);
-  if(!CASH.dayOpen){
+  if(startShiftCard) startShiftCard.classList.toggle('hidden',!CASH.dayOpen&&!editClose);
+  if(!CASH.dayOpen&&!editClose){
     if(closeCounterCard) closeCounterCard.classList.add('hidden');
     if(closedShiftsHeading) closedShiftsHeading.classList.add('hidden');
     const ch=document.getElementById('counterHistory'); if(ch) ch.classList.add('hidden');
@@ -2754,21 +2771,29 @@ function renderCash(){
   const ccN=openRec?Number(openRec.shift):(activeShiftRec()?Number(activeShiftRec().shift):1);
   const layout=openRec?ensureCloseLayout(openRec):null;
   if(layout&&openRec){
+    if(layout.openingGroup&&!editClose) layout.openingGroup.style.display='none';
     const mine=!!editClose||canFullCloseShift(openRec);
     // Other user's open shift: only "Shift N not closed", no details/payments.
     [...layout.card.children].forEach(el=>{
       if(el===layout.dyn) { el.style.display=''; return; }
+      if(el===layout.openingGroup){ el.style.display=editClose?'':'none'; return; }
       el.style.display=mine?'':'none';
     });
     if(!mine){
       layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3 bg-slate-700">Shift ${openRec.shift} not closed</div>`
         +(!openRec.paused?`<button type="button" onclick="temporaryCloseShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#dcfce7;color:#166534;border:1px solid #86efac">⏸ CLOSE TEMPORARY</button>`:'');
     } else if(editClose){
+      if(layout.openingGroup){ layout.openingGroup.style.display='';
+        const ot=document.getElementById('ccOpeningTitle'); if(ot) ot.textContent='OPENING SHIFT (SHIFT '+openRec.shift+')';
+        const ow=document.getElementById('ccOpenWhen'); if(ow) ow.textContent='Opened: '+new Date(openRec.t).toLocaleString(); }
       layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3" style="background:#dbeafe;color:#1e40af">✏️ EDIT CLOSED SHIFT ${openRec.shift} • ${escHtml(openRec.name||'')}</div>`
         +`<button type="button" onclick="cancelEditShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">✖ CANCEL EDIT</button>`;
       if(layout.card.dataset.editFor!==String(editClose.t)){
         const setVal=(id,v)=>{const el=document.getElementById(id); if(el&&v!=null) el.value=fmt(v);};
         setVal('ccChange',editClose.counterChange!=null?editClose.counterChange:(CASH.openingChange||0));
+        const on=document.getElementById('ccOpenName'); if(on) on.value=openRec.name||'';
+        setVal('ccOpenChange',openRec.counterChange!=null?openRec.counterChange:(editClose.counterChange!=null?editClose.counterChange:(CASH.openingChange||0)));
+        setVal('ccOpenGiven',openRec.givenCash!=null?openRec.givenCash:(editClose.cashToCounterRow!=null?editClose.cashToCounterRow:(editClose.cashGiven||0)));
         setVal('ccCash',editClose.cash); setVal('ccCardMag',editClose.cardMag);
         setVal('ccCardNet',editClose.cardNet); setVal('ccSystem',editClose.system);
         layout.card.dataset.editFor=String(editClose.t);
@@ -2803,7 +2828,7 @@ function renderCash(){
   }
   set('ccPayments',fmt(ccCalc.payments)); set('ccGiven',fmt(ccCalc.cashToCounter));
   set('ccTempCredit',fmt(ccCalc.tempCredit)); set('ccTempLoan',fmt(ccCalc.tempLoan)); set('ccDrawerChange','-'+fmt(Number(document.getElementById('ccChange')?.value||0))); set('ccNextMain',fmt(Math.max(0,Number(document.getElementById('ccCash')?.value||0)-Number(document.getElementById('ccChange')?.value||0))));
-  set('ccPaymentsLabel',paymentsLabel(ccN).toUpperCase());
+  set('ccPaymentsLabel',paymentsLabel(ccN).toUpperCase()); if(editClose) updateOpeningTotal();
   const ccChangeEl=document.getElementById('ccChange');
   if(ccChangeEl&&ccChangeEl.readOnly&&document.activeElement!==ccChangeEl&&!editClose&&!(openRec&&openRec.paused)) ccChangeEl.value=fmt(counterChangeDefault());
   const ccS=document.getElementById('ccStatus');
@@ -3559,6 +3584,25 @@ async function closeCounter(){
     if(!changeEl||changeEl.value.trim()===''||Number(changeEl.value)<0){ showToast('Enter counter change'); return; }
     if(!(sys>0)){ showToast('Enter system sale'); return; }
     const counterChange=Number(changeEl.value);
+    // Opening shift tab: entered opening details edit in same window.
+    const openName=(document.getElementById('ccOpenName')?.value||'').trim();
+    const openChangeEl=document.getElementById('ccOpenChange'), openGivenEl=document.getElementById('ccOpenGiven');
+    if(!openName){ showToast('Enter opening name'); return; }
+    if(!openChangeEl||openChangeEl.value.trim()===''||Number(openChangeEl.value)<0){ showToast('Enter opening counter change'); return; }
+    if(!openGivenEl||openGivenEl.value.trim()===''||Number(openGivenEl.value)<0){ showToast('Enter opening given cash'); return; }
+    const openChange=Number(openChangeEl.value), openGiven=Number(openGivenEl.value);
+    const orec=openingRecForClose(d);
+    if(orec){ const oldGiven=Number(orec.givenCash||0), starts=todayShiftStarts();
+      const firstStarted=starts.length&&starts[0].t===orec.t;
+      orec.name=openName; orec.counterChange=openChange; orec.givenCash=openGiven;
+      if(orec.prevCloseTotal!=null) orec.startDiff=Math.round((openGiven+openChange-Number(orec.prevCloseTotal))*100)/100;
+      const add=(CASH.counterAdds||[]).find(e=>e.shiftStartT!=null&&Number(e.shiftStartT)===Number(orec.t))
+        ||(CASH.counterAdds||[]).find(e=>Number(e.t)===Number(orec.t));
+      if(add){ add.amount=openGiven; add.by=openName; }
+      else if(!firstStarted&&openGiven>0) CASH.counterAdds=[...(CASH.counterAdds||[]),{amount:openGiven,shift:Number(orec.shift),shiftStartT:orec.t,by:openName,t:orec.t}];
+      if(firstStarted){ CASH.petty=(CASH.petty||0)+(openGiven-oldGiven); CASH.openingChange=openChange; }
+    }
+    d.shiftName=openName; d.cashier=openName;
     const ctx=ctxForClose(d,Math.max(0,dayShifts().findIndex(x=>x.t===d.t)),CASH.dayStartT||0);
     const calc=shiftCalc(ctx);
     const changeTerm=d.drawerChangeMinus?-counterChange:(d.counterChange!=null?counterChange:0);
