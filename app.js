@@ -2083,7 +2083,7 @@ function renderOrders(){
       <div class="flex gap-2 items-start">
         <div class="flex-1 min-w-0">
           <div class="text-[13px] leading-tight">${o.status==='pending'?markerDot(o)+' ':''}${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">${escHtml(o.staff||'')} • ${escHtml(o.section||'')} • ${escHtml(o.barcode||'')}${o.cf?' • CF '+escHtml(o.cf):''}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">${orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':''}${escHtml(o.staff||'')} • ${escHtml(o.section||'')} • ${escHtml(o.barcode||'')}${o.cf?' • CF '+escHtml(o.cf):''}</div>
           <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.escalated?'<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400 text-slate-900">⬆ ESCALATED</span>':''}${o.supplier?`<span class="text-[11px] font-bold text-violet-300">🏢 ${escHtml(o.supplier)}</span>`:''}${isAdminLike()&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
         </div>
         <div class="flex gap-1 items-center shrink-0">
@@ -2108,27 +2108,26 @@ async function openPlaceOrder(){
   const od=document.getElementById('poOrderer'); if(od) od.textContent=loggedOrderer();
   const savedSec=localStorage.getItem('wellmart_staff_section')||'';
   document.getElementById('poSection').value=['Food','Cosmetics','Drinks','Market','Cigarette','Supplier'].includes(savedSec)?savedSec:'';
+  document.getElementById('poSupplier').value='';
   poSectionChange();
   const m=document.getElementById('placeOrderModal'); m.classList.remove('hidden'); m.classList.add('flex');
 }
 function closePlaceOrder(){
   const m=document.getElementById('placeOrderModal'); m.classList.add('hidden'); m.classList.remove('flex');
 }
-function poSectionChange(){
-  const isSup=document.getElementById('poSection').value==='Supplier';
-  document.getElementById('poSupplier').classList.toggle('hidden',!isSup);
+function poSectionChange(){ /* supplier box always visible, optional */ }
+function orderLabelOf(o){
+  if(o&&o.orderLabel) return o.orderLabel;
+  if(o&&o.orderNo) return String(o.orderNo).padStart(5,'0')+(o.supplier?'.('+o.supplier+')':'');
+  return '';
 }
 async function confirmPlaceOrder(){
   const name=loggedOrderer();
-  let section=(document.getElementById('poSection').value||'').trim();
-  if(section==='Supplier'){
-    const sup=(document.getElementById('poSupplier').value||'').trim();
-    if(!sup){ showToast('Enter supplier name'); return; }
-    section='Supplier: '+sup;
-  }
-  if(!name){ showToast('Login first'); return; } if(!section){ showToast('Select section'); return; }
+  const section=(document.getElementById('poSection').value||'').trim();
+  const supplier=(document.getElementById('poSupplier').value||'').trim();
+  if(!name){ showToast('Login first'); return; } if(!section){ showToast('Select category'); return; }
   closePlaceOrder();
-  await saveListOnline(name,section);
+  await saveListOnline(name,section,supplier);
 }
 let PENDING_ORDER=null, PLACING=false;
 function sameItem(a,b){
@@ -2137,14 +2136,15 @@ function sameItem(a,b){
   return String(a.name||'').trim().toLowerCase()===String(b.name||'').trim().toLowerCase() && !!String(a.name||'').trim();
 }
 function isActiveOrder(o){ return o.status==='ordered' || (o.status==='pending' && effectiveMarker(o)!=='notreceived'); }
-async function saveListOnline(nameArg,sectionArg){
+async function saveListOnline(nameArg,sectionArg,supplierArg){
   if(PLACING) return; PLACING=true;
-  try{ await saveListOnlineInner(nameArg,sectionArg); } finally { PLACING=false; }
+  try{ await saveListOnlineInner(nameArg,sectionArg,supplierArg); } finally { PLACING=false; }
 }
-async function saveListOnlineInner(nameArg,sectionArg){
+async function saveListOnlineInner(nameArg,sectionArg,supplierArg){
   const name=(nameArg||'').trim();
   const section=(sectionArg||'').trim();
-  if(!name||!section){ showToast('Select name and section'); return; }
+  const supplier=(supplierArg||'').trim();
+  if(!name||!section){ showToast('Select category'); return; }
   if(!LIST.length){ showToast('List is empty'); return; }
   localStorage.setItem('wellmart_staff_name',name);
   localStorage.setItem('wellmart_staff_section',section);
@@ -2155,7 +2155,7 @@ async function saveListOnlineInner(nameArg,sectionArg){
     const dupIdx=LIST.map((it,i)=>existing.some(o=>sameItem(o,it))?i:-1).filter(i=>i>=0);
     const dups=dupIdx.map(i=>LIST[i]);
     if(dups.length){
-      PENDING_ORDER={name,section,dupIdx,existingIds:[...new Set(dups.flatMap(d=>existing.filter(o=>sameItem(o,d)).map(o=>o.id)))]};
+      PENDING_ORDER={name,section,supplier,dupIdx,existingIds:[...new Set(dups.flatMap(d=>existing.filter(o=>sameItem(o,d)).map(o=>o.id)))]};
       document.getElementById('dupList').innerHTML=dups.map(d=>{
         const ex=existing.find(o=>sameItem(o,d));
         return `<div class="bg-slate-700/70 rounded-xl px-3 py-2.5"><div class="font-black text-sm text-white">${escHtml(d.name)}</div><div class="text-[11px] text-slate-300 mt-0.5">Qty ${d.qty||1} • Already: ${escHtml(ex.staff||'')} • ${escHtml(ex.section||'')} • ${statusLabel(ex.status)}</div></div>`;
@@ -2164,17 +2164,17 @@ async function saveListOnlineInner(nameArg,sectionArg){
       return;
     }
   }catch(e){ console.error(e); }
-  await writeOrder(name,section,[]);
+  await writeOrder(name,section,supplier);
 }
 function closeDup(){ const m=document.getElementById('dupModal'); m.classList.add('hidden'); m.classList.remove('flex'); PENDING_ORDER=null; }
 async function dupChoice(mode){
   if(!PENDING_ORDER) return;
-  const {name,section,dupIdx,existingIds}=PENDING_ORDER;
+  const {name,section,supplier,dupIdx,existingIds}=PENDING_ORDER;
   closeDup();
   if(mode==='remove'){
     LIST=LIST.filter((it,i)=>!dupIdx.includes(i));
     if(!LIST.length){ saveList(); renderList(); showToast('Duplicate items removed. Nothing to order'); return; }
-    await writeOrder(name,section,[]);
+    await writeOrder(name,section,supplier);
   }else{
     // Escalate: only colour the existing card green, do not add the item again
     try{
@@ -2185,20 +2185,29 @@ async function dupChoice(mode){
     }catch(e){ console.error(e); }
     LIST=LIST.filter((it,i)=>!dupIdx.includes(i));
     if(!LIST.length){ saveList(); renderList(); showToast('⬆ Escalated'); return; }
-    await writeOrder(name,section,[]);
+    await writeOrder(name,section,supplier);
   }
 }
-async function writeOrder(name,section,escalateIdx){
+async function writeOrder(name,section,supplier){
+  supplier=(supplier||'').trim();
   try{
-    const batch=DB.batch();
-    LIST.forEach((it,idx)=>{
-      const ref=DB.collection('orders').doc();
-      batch.set(ref,{barcode:it.barcode,name:it.name,qty:it.qty||1,cf:it.cf||'',cost:Number(it.cost||0),mrp:Number(it.mrp||0),
-        staff:name,section:section,status:'pending',marker:'new',escalated:escalateIdx.includes(idx),supplier:'',createdAt:Date.now(),updatedAt:Date.now(),
-        history:[{t:Date.now(),by:name,action:escalateIdx.includes(idx)?'escalated duplicate':'added'}]});
+    const counterRef=DB.collection('pettycash').doc('order-counter');
+    const items=LIST.slice();
+    let label='';
+    await DB.runTransaction(async tx=>{
+      const snap=await tx.get(counterRef);
+      const next=snap.exists?Number(snap.data().next||1):1;
+      const orderNo=next;
+      label=String(orderNo).padStart(5,'0')+(supplier?'.('+supplier+')':'');
+      tx.set(counterRef,{next:next+1,updatedAt:Date.now()},{merge:true});
+      items.forEach(it=>{
+        const ref=DB.collection('orders').doc();
+        tx.set(ref,{barcode:it.barcode,name:it.name,qty:it.qty||1,cf:it.cf||'',cost:Number(it.cost||0),mrp:Number(it.mrp||0),
+          staff:name,section:section,orderNo:orderNo,orderLabel:label,status:'pending',marker:'new',escalated:false,supplier:supplier,createdAt:Date.now(),updatedAt:Date.now(),
+          history:[{t:Date.now(),by:name,action:'added'}]});
+      });
     });
-    await batch.commit();
-    showToast('✅ Order placed! '+LIST.length+' items');
+    showToast('✅ Order '+label+' placed! '+items.length+' items');
     LIST=[]; saveList(); renderList(); saveMyListCloud(false);
   }catch(e){ console.error(e); showToast('Could not save. Try again'); }
 }
@@ -2268,7 +2277,7 @@ function osRowHtml(o){
   return '<div class="border border-slate-700 rounded-2xl px-3 py-2" style="background:#1e293b">'
     +'<div class="flex gap-2 items-start"><div class="flex-1 min-w-0">'
     +'<div class="text-[13px] leading-tight font-bold">'+escHtml((o.name||'').toUpperCase())+'</div>'
-    +'<div class="text-[11px] text-slate-400 mt-0.5">'+escHtml(o.staff||'')+' • '+escHtml(o.section||'')+' • '+escHtml(o.barcode||'')+(o.cf?' • CF '+escHtml(o.cf):'')+'</div>'
+    +'<div class="text-[11px] text-slate-400 mt-0.5">'+(orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':'')+escHtml(o.staff||'')+' • '+escHtml(o.section||'')+' • '+escHtml(o.barcode||'')+(o.cf?' • CF '+escHtml(o.cf):'')+'</div>'
     +(label?'<div class="mt-1">'+label+'</div>':'')
     +'</div><b class="text-sm shrink-0">× '+(o.qty||1)+'</b></div>'
     +'<div class="flex gap-2 mt-2">'+buttons+'</div></div>';
@@ -2331,7 +2340,7 @@ function renderOrderHistory(){
     return '<div class="border border-slate-700 rounded-2xl px-3 py-2" style="background:#1e293b">'
       +'<div class="flex gap-2 items-start"><div class="flex-1 min-w-0">'
       +'<div class="text-[13px] leading-tight font-bold">'+escHtml((o.name||'').toUpperCase())+'</div>'
-      +'<div class="text-[11px] text-slate-400 mt-0.5">'+escHtml(o.staff||'')+' • '+escHtml(o.section||'')+(o.barcode?' • '+escHtml(o.barcode):'')+'</div>'
+      +'<div class="text-[11px] text-slate-400 mt-0.5">'+(orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':'')+escHtml(o.staff||'')+' • '+escHtml(o.section||'')+(o.barcode?' • '+escHtml(o.barcode):'')+'</div>'
       +'<div class="text-[11px] text-emerald-300 mt-0.5">RECEIVED'+(when?' • '+escHtml(when):'')+'</div>'
       +'</div><b class="text-sm shrink-0">× '+(o.qty||1)+'</b></div></div>';
   }).join(''):'<div class="text-center text-slate-400 text-sm py-8">No received items</div>';

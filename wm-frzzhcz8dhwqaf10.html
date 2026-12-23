@@ -606,7 +606,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z77"></script>
+<script src="app.js?v=20261223z78"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
@@ -629,10 +629,10 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <div id="placeOrderModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/70 p-4">
   <div class="w-full max-w-sm bg-slate-800 rounded-3xl p-5 border border-slate-700">
     <h3 class="text-white font-black text-lg tracking-widest mb-1">🛒 PLACE ORDER</h3>
-    <p class="text-slate-400 text-xs mb-4">Select section to place the order.</p>
+    <p class="text-slate-400 text-xs mb-4">Select category. Supplier name is optional.</p>
     <div class="w-full bg-slate-700/60 rounded-xl px-3 py-3 text-white mb-2.5 font-bold text-sm">Order by: <span id="poOrderer">-</span></div>
     <select id="poSection" onchange="poSectionChange()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-      <option value="">Select section</option>
+      <option value="">Select category</option>
       <option>Food</option>
       <option>Cosmetics</option>
       <option>Drinks</option>
@@ -640,7 +640,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <option>Cigarette</option>
       <option>Supplier</option>
     </select>
-    <input id="poSupplier" placeholder="Enter supplier name" class="hidden w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2.5">
+    <input id="poSupplier" placeholder="Supplier name (optional) — e.g. Bismi Wholesale" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2.5">
     <button onclick="confirmPlaceOrder()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE ORDER</button>
     <button onclick="closePlaceOrder()" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Cancel</button>
   </div>
