@@ -1,5 +1,5 @@
-const CACHE_NAME = "wellmart-cache-v202";
-const ASSETS = ["style.css","app.js","manifest.json","icon.svg?v=20261223z41","banner.jpg"];
+const CACHE_NAME = "wellmart-cache-v203";
+const ASSETS = ["style.css","app.js","manifest.json","icon.svg?v=20261223z42","banner.jpg"];
 self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)).catch(()=>{}));
@@ -25,8 +25,8 @@ self.addEventListener("push", (e) => {
   const body = n.body || d.body || "A new customer order has arrived";
   e.waitUntil(self.registration.showNotification(title, {
     body: body,
-    icon: "icon.svg?v=20261223z41",
-    badge: "icon.svg?v=20261223z41",
+    icon: "icon.svg?v=20261223z42",
+    badge: "icon.svg?v=20261223z42",
     tag: d.orderId ? "wellmart-order-" + d.orderId : "wellmart-order",
     renotify: true,
     vibrate: [200, 100, 200, 100, 400],

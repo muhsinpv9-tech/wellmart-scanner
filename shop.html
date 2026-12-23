@@ -4,8 +4,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest-shop.json">
-<link rel="icon" type="image/png" href="icon.svg?v=20261223z41">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z41">
+<link rel="icon" type="image/png" href="icon.svg?v=20261223z42">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z42">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z41';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z42';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -310,7 +310,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z41"></script>
+  <script async src="default-banner.js?v=20261223z42"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -1683,7 +1683,7 @@ function renderOffers(){
 }
 
 let RATE_STARS=5;
-const GOOGLE_REVIEW_URL='https://www.google.com/search?client=ms-android-samsung-a1-terr1-rvo0cqb&hs=f8YW&sca_esv=1fa9ee4af469d8ca&sxsrf=AKL5yDhTpKo4IW1jPc0gy6i5NuaM8vuL4g:1797986168745&q=wellmart+supermarket+reviews&uds=AE2AFgbMMISdoQkMuAszrqYKTAZ5ekUDvwBqpnqk78cQ5hUvNdFjj5xEVqUGNfVQ-GV1dwLDsiZinA5rClmeHuh8ARpPI50vPJpOyMk6hH5wl3D3sodfx7JNbf5qzHGdGCPPoBtiVqzQw3a1ih7WTumFzNbrY1q40Fj2lfUHE4VBfqcdBps0ufWOXumzTyqMQbTWJQTNdSVX8BQFbmjDtsmVA2YOPT2S_cNt1xVECKgmnEym40bVmCchjrke1wFjNxWnI9sA2Nm7P1u1djjGQFo7UPyUAbOlCKSLeb8Za_yt4jztnmin84eTbwz5qZtcTKlNMcoaN23CYKdfYgAHQeJajrV2MJgIxpHDtlx8oeB4HwEzXrZK3e7GbmN-TbLTWoCNi1nDyGe6hsWdVJfh7_az57TiPQbiRNetxyY4UeHQw-cZxh53IZmBNfpKZSLsAxHLvfk8FbIUep6UZ5WN17SVCG1ja0PrDg&si=AE1YtOqiKPb2pdLXAi8quZ9vbH4aVq_aX8-3H9iFBLpRNK95czwJTH7v_hu0UgHYN5sXCkt_US_ylP3hNn_Dwe5buBVYo0H70dLdovA9e_o7PA9DCn0yhA4EUUtoGivorDxOXAN-S1ftsUZxCJPNeaMLY4_0c0yX2g%3D%3D&sa=X&sqi=2&ved=2ahUKEwiv-5e3pOiYAxXw0gIHHUISAW4Qk8gLegQIGxAB&ictx=1#ebo=1';
+const GOOGLE_REVIEW_URL='https://www.google.com/maps/search/?api=1&query=Wellmart+Supermarket+RDK+Building+Dubai+Investment+Park';
 function renderRateStars(){const h=document.getElementById('rateStars');if(!h)return;h.innerHTML=[1,2,3,4,5].map(n=>'<button type="button" aria-label="'+n+' star" onclick="RATE_STARS='+n+';renderRateStars()" style="font-size:34px;line-height:1;background:none;border:none;padding:2px;color:'+(n<=RATE_STARS?'#f59e0b':'#cbd5e1')+'">★</button>').join('');}
 function postGoogleReview(){const c=(document.getElementById('rateComment')||{}).value||'';const txt=('★'.repeat(RATE_STARS)+' '+c.trim()).trim();try{if(navigator.clipboard)navigator.clipboard.writeText(txt);}catch(e){}window.open(GOOGLE_REVIEW_URL,'_blank','noopener');}
 function renderCart(){ renderRateStars();
@@ -4308,7 +4308,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z41',badge:'icon.svg?v=20261223z41',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z42',badge:'icon.svg?v=20261223z42',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
