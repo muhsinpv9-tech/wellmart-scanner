@@ -2014,6 +2014,7 @@ function expireNoStock(){
   });
 }
 setInterval(()=>{ const ps=document.getElementById('pettyScreen'); if(ps&&!ps.classList.contains('hidden')) renderCash(); if(ORDERS.length){ expireNoStock(); const m=document.getElementById('manageScreen'); if(m&&!m.classList.contains('hidden')) renderOrders(); renderOrderStatus(); renderOrderHistory(); } },60000);
+function isReordered(o){ return o.reordered===true || (Array.isArray(o.history)&&o.history.some(h=>h&&h.action==='re order')); }
 function markerDot(o){ const m=effectiveMarker(o); return m==='nostock'?'🟡':m==='notreceived'?'🔴':'🟢'; }
 function statusBadge(st){
   const map={pending:'background:#2e2a20;color:#d3be93;border:1px solid #6b5d3f',ordered:'background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a',received:'background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a'};
@@ -2039,7 +2040,7 @@ function renderOrders(){
     if(o.status==='ordered') counts.placed++;
     else if(o.status==='pending'){
       const m=effectiveMarker(o);
-      if(m==='nostock') counts.nostock++;
+      if(m==='nostock'){ if(isReordered(o)) counts.nostock++; }
       else if(m==='notreceived') counts.notreceived++;
       else counts.new++;
     }
@@ -2057,7 +2058,8 @@ function renderOrders(){
   let rows;
   if(ORDER_FILTER==='pending'){
     rows=ORDERS.filter(o=>o.status==='pending'&&effectiveMarker(o)!=='notreceived');
-    if(MARKER_FILTER!=='all') rows=rows.filter(o=>effectiveMarker(o)===MARKER_FILTER);
+    if(MARKER_FILTER==='nostock') rows=rows.filter(o=>effectiveMarker(o)==='nostock'&&isReordered(o));
+    else if(MARKER_FILTER!=='all') rows=rows.filter(o=>effectiveMarker(o)===MARKER_FILTER);
   }else{
     rows=MARKER_FILTER==='notreceived'
       ? ORDERS.filter(o=>o.status==='pending'&&effectiveMarker(o)==='notreceived')
@@ -2186,7 +2188,7 @@ async function writeOrder(name,supplier){
       items.forEach(it=>{
         const ref=DB.collection('orders').doc();
         tx.set(ref,{barcode:it.barcode,name:it.name,qty:it.qty||1,cf:it.cf||'',cost:Number(it.cost||0),mrp:Number(it.mrp||0),
-          staff:name,orderNo:orderNo,orderLabel:label,status:'pending',marker:'new',escalated:false,supplier:supplier,createdAt:Date.now(),updatedAt:Date.now(),
+          staff:name,orderNo:orderNo,orderLabel:label,status:'pending',marker:'new',reordered:false,escalated:false,supplier:supplier,createdAt:Date.now(),updatedAt:Date.now(),
           history:[{t:Date.now(),by:name,action:'added'}]});
       });
     });
@@ -2202,7 +2204,7 @@ function orderQty(id,delta){
 }
 function setStockSel(id,val){ STOCK_SEL[id]=val; renderOrders(); }
 function reOrderItem(id){
-  DB.collection('orders').doc(id).update({status:'pending',marker:'new',noStockSince:0,escalated:false,supplier:'',updatedAt:Date.now(),
+  DB.collection('orders').doc(id).update({status:'pending',marker:'new',reordered:true,noStockSince:0,escalated:false,supplier:'',updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_STAFF||CURRENT_ROLE,action:'re order'})});
   showToast('✅ Re-ordered as new');
 }
