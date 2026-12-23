@@ -1209,7 +1209,7 @@ function approvedStaffRecord(){
       || (STAFF_CONFIG||[]).find(x=>x.name&&x.name.toLowerCase()===(CURRENT_STAFF||'').toLowerCase()) || null;
 }
 function profileSummary(p){
-  if(!p||!PROFILE_KEYS.some(k=>p[k])) return '<div class="text-slate-400">No approved profile yet. Tap EDIT to create your profile.</div>';
+  if(!p||!PROFILE_KEYS.some(k=>p[k])) return '';
   return PROFILE_FIELDS.filter(f=>p[f[0]]).map(f=>`<div class="flex gap-2 py-1 border-b border-slate-700/60"><div class="w-40 shrink-0 text-[11px] font-bold text-slate-400">${escHtml(f[1])}</div><div class="min-w-0 break-words">${escHtml(p[f[0]])}</div></div>`).join('');
 }
 function buildProfileFields(values){
@@ -1225,28 +1225,41 @@ function buildProfileFields(values){
     return head+`<label class="block text-[11px] font-bold text-slate-400 mt-1.5">${escHtml(f[1])}</label>`+input;
   }).join('');
 }
+
+function profileHasData(p){return !!(p&&PROFILE_KEYS.some(k=>p[k]));}
+function renderProfileHome(){
+  const home=document.getElementById('profileHome'); if(!home)return;
+  const req=MY_PROFILE_REQUEST, pending=req&&req.status==='pending';
+  const created=profileHasData(MY_APPROVED_PROFILE)||profileHasData(req&&req.profile);
+  let status='';
+  if(pending)status='<button class="w-full py-3.5 rounded-full font-black bg-amber-100 text-amber-800 border border-amber-300">⏳ PENDING APPROVAL</button>';
+  else if(req&&req.status==='approved')status='<button class="w-full py-3.5 rounded-full font-black bg-emerald-100 text-emerald-800 border border-emerald-300">✅ APPROVED</button>';
+  else if(req&&req.status==='rejected')status='<button class="w-full py-3.5 rounded-full font-black bg-red-100 text-red-800 border border-red-300">❌ REJECTED</button>';
+  home.innerHTML=created
+    ? '<button onclick="toggleProfileView()" class="w-full py-4 rounded-full font-black tracking-wide bg-violet-100 text-violet-800 border border-violet-300">👤 VIEW PROFILE</button>'+status
+    : '<button onclick="toggleProfileEdit(true)" class="w-full py-4 rounded-full font-black tracking-wide bg-violet-100 text-violet-800 border border-violet-300">➕ CREATE PROFILE</button>';
+}
+function toggleProfileView(){
+  const v=document.getElementById('profileView'); if(!v)return;
+  const show=v.classList.contains('hidden');
+  if(show){
+    const p=(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending'&&MY_PROFILE_REQUEST.profile)||MY_APPROVED_PROFILE||(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.profile);
+    document.getElementById('profileApproved').innerHTML=profileSummary(p);
+    document.getElementById('profileEditForm').classList.add('hidden');
+  }
+  v.classList.toggle('hidden',!show);
+}
 async function loadMyProfile(){
-  const st=document.getElementById('profileStatus'), ap=document.getElementById('profileApproved');
-  if(st) st.textContent='Loading profile…';
   try{
     if(!DB) initFirebase();
     await loadStaffConfig();
     const rec=approvedStaffRecord(); MY_APPROVED_PROFILE=(rec&&rec.profile)||null;
     const doc=await DB.collection('pettycash').doc(profileRequestId()).get();
     MY_PROFILE_REQUEST=doc.exists?doc.data():null;
-    if(ap) ap.innerHTML=profileSummary(MY_APPROVED_PROFILE);
-    const btn=document.getElementById('profileEditBtn');
-    if(btn) btn.textContent=MY_APPROVED_PROFILE?'✏️ EDIT':'➕ CREATE PROFILE';
-    if(st){
-      if(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending') st.innerHTML='⏳ <span class="text-amber-400">PENDING ADMIN APPROVAL</span><div class="text-xs text-slate-400 mt-1">Your submitted changes are not saved to the approved profile yet. You can tap EDIT to update the pending request.</div>';
-      else if(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='approved') st.innerHTML='✅ <span class="text-emerald-400">PROFILE APPROVED</span>';
-      else if(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='rejected') st.innerHTML='❌ <span class="text-red-400">REQUEST REJECTED</span><div class="text-xs text-slate-400 mt-1">Tap EDIT, correct the details and send again.</div>';
-      else st.innerHTML=MY_APPROVED_PROFILE?'✅ Approved profile saved.':'👤 No profile yet. Create your profile and send for admin approval.';
-    }
-    updateProfileBadge();
+    renderProfileHome(); updateProfileBadge();
     if(CURRENT_ROLE==='admin') loadProfileRequests('profileAdminQueue');
     else { const q=document.getElementById('profileAdminQueue'); if(q)q.innerHTML=''; }
-  }catch(e){ if(st)st.textContent='Could not load profile. Check internet and try again.'; }
+  }catch(e){ showToast('Could not load profile. Check internet and try again.'); }
 }
 function toggleProfileEdit(force){
   const form=document.getElementById('profileEditForm'); if(!form)return;
@@ -1254,8 +1267,9 @@ function toggleProfileEdit(force){
   if(show){
     const values=(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending'&&MY_PROFILE_REQUEST.profile)||MY_APPROVED_PROFILE||{email:HOME_EMAIL,fullName:CURRENT_STAFF||''};
     buildProfileFields(values);
-    const sb=document.getElementById('profileSubmitBtn');
-    if(sb)sb.textContent=(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending')?'UPDATE PENDING REQUEST':'SEND FOR ADMIN APPROVAL';
+    const sb=document.getElementById('profileSubmitBtn'); if(sb)sb.textContent='SEND TO APPROVAL';
+    const ft=document.getElementById('profileFormTitle'); if(ft)ft.textContent=(profileHasData(MY_APPROVED_PROFILE)||profileHasData(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.profile))?'EDIT PROFILE':'CREATE PROFILE';
+    document.getElementById('profileView').classList.add('hidden');
     form.classList.remove('hidden'); form.scrollIntoView({behavior:'smooth'});
   }else form.classList.add('hidden');
 }
@@ -1294,12 +1308,12 @@ function updateProfileBadge(count){
 }
 async function loadProfileRequests(targetId){
   const el=document.getElementById(targetId); if(!el||CURRENT_ROLE!=='admin')return;
-  el.innerHTML='<div class="text-sm text-slate-400">Loading profile requests…</div>';
+  el.innerHTML='';
   try{
     await loadStaffConfig();
     const reqs=(await fetchProfileRequests()).filter(r=>r.status==='pending');
     updateProfileBadge(reqs.length);
-    if(!reqs.length){el.innerHTML='<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3 text-sm text-slate-400">No pending profile requests.</div>';return;}
+    if(!reqs.length){el.innerHTML='';return;}
     el.innerHTML='<div class="font-black tracking-wide mb-2">📝 PROFILE REQUESTS ('+reqs.length+')</div>'+reqs.map(r=>{
       const old=((STAFF_CONFIG||[]).find(x=>(x.email&&x.email.toLowerCase()===r.email)||(x.name&&x.name.toLowerCase()===(r.name||'').toLowerCase()))||{}).profile||{};
       const changes=PROFILE_FIELDS.filter(f=>(r.profile?.[f[0]]||'')!==(old[f[0]]||'')).map(f=>`<div class="text-xs py-1 border-b border-slate-700/60"><b class="text-slate-400">${escHtml(f[1])}:</b> ${old[f[0]]?escHtml(old[f[0]])+' → ':''}<b>${escHtml(r.profile?.[f[0]]||'(blank)')}</b></div>`).join('')||'<div class="text-xs text-slate-400">No field changes.</div>';
