@@ -486,7 +486,10 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4">
         <div class="font-black text-sm mb-3">TODAY SUMMARY</div>
         <div id="closeSummary" class="space-y-1.5 text-sm"></div>
-        <button onclick="closeDay()" class="w-full mt-4 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">CLOSE DAY</button>
+        <label class="text-[11px] text-slate-400 font-bold block mt-4">PHYSICAL CASH (IN HAND)</label>
+        <input id="physicalCash" type="number" inputmode="decimal" placeholder="Count drawer cash and enter" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <div id="physicalCashStatus" class="mt-3 text-center font-black rounded-xl py-3 bg-slate-700">Enter physical cash</div>
+        <button id="closeDayBtn" onclick="closeDay()" class="w-full mt-4 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">CLOSE DAY</button>
       </div>
       <div class="font-black text-sm mt-4 mb-2">COUNTER CLOSE DETAILS - VIEW / EDIT</div><div id="closeShiftHistory" class="mt-3 space-y-2"></div>
       <div class="font-black text-sm mt-4 mb-2">DAY CLOSE DETAILS - VIEW / EDIT</div><div id="dayHistory" class="mt-3 space-y-2"></div>
@@ -663,7 +666,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z99"></script>
+<script src="app.js?v=20261223z100"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

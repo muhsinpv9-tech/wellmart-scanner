@@ -1713,6 +1713,18 @@ function counterToPetty(){
 function tempOut(){ return (CASH.tempPays||[]).filter(e=>!e.returned).reduce((a,e)=>a+Number(e.amount||0),0); }
 function tempIn(){ return (CASH.tempLoans||[]).filter(e=>!e.repaid).reduce((a,e)=>a+Number(e.amount||0),0); }
 function cashMain(){ return (CASH.petty||0)+(CASH.income||0)+(CASH.counter||0)+(CASH.bankToMain||0)+tempIn()-tempOut()-(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0); }
+function bookCashHand(){
+  const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
+  const sh=k=>shifts.reduce((a,d)=>a+Number(d[k]||0),0);
+  const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
+  return (CASH.petty||0)+sh('cash')+sh('toPetty')+counterToPetty()+(CASH.income||0)+(CASH.bankToMain||0)+tempIn()-totalExp-tempOut();
+}
+function physicalCashState(){
+  const el=document.getElementById('physicalCash');
+  const raw=el?el.value.trim():'';
+  const phys=Number(raw||0), book=bookCashHand(), diff=phys-book;
+  return {entered:raw!=='',phys,book,diff,matched:raw!==''&&Math.abs(diff)<0.005};
+}
 function fmt(n){ return Number(n||0).toFixed(2); }
 async function loadCash(){
   if(!initFirebase()) return;
@@ -1843,6 +1855,17 @@ function renderCash(){
       +line('BANK BALANCE (CARRIED)',(CASH.bankBalance||0)+(CASH.dayOpen?card:0),true)
       +`<div class="text-center font-black rounded-xl py-3 mt-3 ${status.includes('MATCHED')?'bg-emerald-600':status.includes('SHORT')?'bg-red-700':status.includes('EXCESS')?'bg-amber-500 text-slate-900':'bg-slate-700'}">${status}</div>`;
   }
+  const pcs=document.getElementById('physicalCashStatus'), cdb=document.getElementById('closeDayBtn');
+  if(pcs||cdb){
+    const st=physicalCashState();
+    if(pcs){
+      if(!st.entered){ pcs.textContent='Enter physical cash - book cash AED '+fmt(st.book); pcs.className='mt-3 text-center font-black rounded-xl py-3 bg-slate-700'; }
+      else if(st.matched){ pcs.textContent='✅ MATCHED - AED '+fmt(st.phys); pcs.className='mt-3 text-center font-black rounded-xl py-3 bg-emerald-600'; }
+      else if(st.diff<0){ pcs.textContent='🔴 SHORT AED '+fmt(-st.diff); pcs.className='mt-3 text-center font-black rounded-xl py-3 bg-red-700'; }
+      else { pcs.textContent='🟡 EXCESS AED '+fmt(st.diff); pcs.className='mt-3 text-center font-black rounded-xl py-3 bg-amber-500 text-slate-900'; }
+    }
+    if(cdb){ cdb.disabled=!st.matched; cdb.classList.toggle('opacity-40',!st.matched); }
+  }
   const pa=document.getElementById('pettyAddAmt'), pb=document.getElementById('pettyAddBtn');
   if(pa&&pb){
     const locked=!!CASH.dayOpen;
@@ -1886,7 +1909,7 @@ function renderCash(){
     :'<div class="text-center text-slate-400 text-sm py-3">No counter closed yet today</div>';
   }
   const dh=document.getElementById('dayHistory');
-  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>`<div class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}Closed ${escHtml(d.date)}</div><div class="font-black text-amber-400 text-sm">AED ${fmt(d.main)}</div></div><div class="text-xs text-slate-400 mt-1">Petty ${fmt(d.petty)} • Other Income ${fmt(d.income)} • Counter ${fmt(d.counter)} • Expense ${fmt(d.expense)} • Card ${fmt(d.card)} • Bank Balance ${fmt(d.bankBalance)}</div><button onclick="editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
+  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>`<div class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}Closed ${escHtml(d.date)}</div><div class="font-black text-amber-400 text-sm">AED ${fmt(d.main)}</div></div><div class="text-xs text-slate-400 mt-1">Petty ${fmt(d.petty)} • Other Income ${fmt(d.income)} • Counter ${fmt(d.counter)} • Expense ${fmt(d.expense)} • Card ${fmt(d.card)} • Bank Balance ${fmt(d.bankBalance)}${d.physicalCash!=null?' • Physical Cash '+fmt(d.physicalCash):''}</div><button onclick="editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
 }
 
 let EDIT_CB=null, EDIT_FIELDS=[];
@@ -2111,12 +2134,15 @@ async function closeCounter(){
 }
 function closeDay(){
   if(!CASH.dayOpen){ showToast('Day is not open'); return; }
+  const pst=physicalCashState();
+  if(!pst.matched){ showToast(pst.entered?'Physical cash not matched - day cannot close':'Enter physical cash first'); return; }
   openEdit('Close today? Income, counter and expenses will reset. Next day opens by entering petty cash.',[],async()=>{
   const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
   const dayCard=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0)).reduce((a,d)=>a+Number(d.card||0),0);
   CASH.bankBalance=(CASH.bankBalance||0)+dayCard;
-  CASH.days=[...(CASH.days||[]),{date:new Date().toLocaleDateString(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),card:dayCard,bankBalance:CASH.bankBalance,t:Date.now(),snapshot:{petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expenses:CASH.expenses||[],incomes:CASH.incomes||[],transfers:CASH.transfers||[],bankToMain:CASH.bankToMain||0,bankMainEntries:CASH.bankMainEntries||[],dayStartT:CASH.dayStartT||0,lastCounterCloseT:CASH.lastCounterCloseT||0}}];
+  CASH.days=[...(CASH.days||[]),{date:new Date().toLocaleDateString(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,card:dayCard,bankBalance:CASH.bankBalance,t:Date.now(),snapshot:{petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expenses:CASH.expenses||[],incomes:CASH.incomes||[],transfers:CASH.transfers||[],bankToMain:CASH.bankToMain||0,bankMainEntries:CASH.bankMainEntries||[],dayStartT:CASH.dayStartT||0,lastCounterCloseT:CASH.lastCounterCloseT||0}}];
   CASH.petty=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.lastCounterCloseT=Date.now();
+  const pe=document.getElementById('physicalCash'); if(pe) pe.value='';
   await saveCash(); showToast('✅ Day closed'); },'CLOSE DAY');
 }
 
