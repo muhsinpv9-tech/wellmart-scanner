@@ -1827,6 +1827,8 @@ function bankKey(a){ return a==='magnetic'?'bankMagBalance':a==='network'?'bankN
 function bankLabel(a){ return a==='magnetic'?'MAGNETIC ACCOUNT':a==='network'?'NETWORK ACCOUNT':'OLD BANK BALANCE'; }
 function bankBal(a){ return Number(CASH[bankKey(a)]||0); }
 function bankTotal(){ return bankBal('magnetic')+bankBal('network')+bankBal('legacy'); }
+function shiftName(n){ return 'Shift '+n; }
+function paymentsLabel(n){ return 'Payments ('+shiftName(n)+')'; }
 function pettyReport(){
   const shifts=dayShifts();
   let since=CASH.dayStartT||0; const shiftRows=[]; let shiftTotals=0;
@@ -1868,7 +1870,7 @@ function dailyReportSections(){
   const R=pettyReport(), S=[];
   const sec=(title,rows)=>S.push({title,rows});
   sec('OPENING',[['ADD TO COUNTER (PETTY / COUNTER)',CASH.petty],['Counter Change',R.floatIn],['CASH IN HAND',(CASH.petty||0)+R.floatIn,1]]);
-  R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?' (RUNNING)':''),[['PETTY / COUNTER Payments',x.payments],...(x.unified?[['Cash Given to Counter',-x.given]]:[]),['Closing Cash',x.closing],...(!x.running?[['Counter Change',x.change]]:[]),['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Card - Magnetic',x.cardMag],['Card - Network',x.cardNet],['Total Card Sale',x.card],['System Sale',x.system],['Difference',x.status||'RUNNING',1,'status']]));
+  R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?' (RUNNING)':''),[[paymentsLabel(x.n),x.payments],...(x.unified?[['Cash Given to Counter',-x.given]]:[]),['Closing Cash',x.closing],...(!x.running?[['Counter Change',x.change]]:[]),['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Card - Magnetic',x.cardMag],['Card - Network',x.cardNet],['Total Card Sale',x.card],['System Sale',x.system],['Difference',x.status||'RUNNING',1,'status']]));
   sec('GRAND TOTAL',[['PETTY / COUNTER + Shift Totals',R.grand,1]]);
   R.groups.forEach(g=>sec(g.name,[...(g.list.length?g.list.map(e=>[expenseLabel(e),e.amount,0,expSourceLabel(e)]):[['No entries',0]]),[g.name+' TOTAL',g.total,1]]));
   sec('EXPENSE SUMMARY',[['EXPENSE TOTAL',R.totalExp,1],['TOTAL CASH - EXPENSES',R.grand-R.totalExp,1]]);
@@ -2045,7 +2047,7 @@ function renderCash(){
     let h=head('OPENING')+line('ADD TO COUNTER (PETTY / COUNTER)',CASH.petty)+line('Counter Change',R.floatIn)+line('CASH IN HAND',(CASH.petty||0)+R.floatIn,true);
     R.shifts.forEach(x=>{
       h+=head('SHIFT '+x.n+(x.running?' (RUNNING)':''))
-        +sub('PETTY / COUNTER Payments',x.payments)+(x.unified?sub('Cash Given to Counter',-x.given):'')+sub('Closing Cash',x.closing)+(!x.running?sub('Counter Change',x.change):'')
+        +sub(paymentsLabel(x.n),x.payments)+(x.unified?sub('Cash Given to Counter',-x.given):'')+sub('Closing Cash',x.closing)+(!x.running?sub('Counter Change',x.change):'')
         +line('Shift '+x.n+' Total',x.total,true);
     });
     h+=line('GRAND TOTAL',R.grand,true);
@@ -2122,7 +2124,7 @@ function renderCash(){
   }
   if(s2Note) s2Note.textContent=admAdd?'Shift 1 closing cash: AED '+fmt(admShifts[0].cash):(CASH.dayOpen&&admShifts.length>=2?'Shift 2 closed':admEligible?'Shift 1 closing cash: AED '+fmt(admShifts[0].cash)+' - give back to counter for Shift 2.':(shift2Added()?'Shift 2 cash already given to counter (old entry - edit/delete in OTHER > COUNTER CASH).':'Available after Shift 1 counter close.'));
   const ccCalc={payments:currentAddback(),given:currentGiven()};
-  set('ccPayments',fmt(ccCalc.payments)); set('ccGiven',fmt(ccCalc.given));
+  set('ccPayments',fmt(ccCalc.payments)); set('ccGiven',fmt(ccCalc.given)); set('ccPaymentsLabel',paymentsLabel(dayShifts().length+1).toUpperCase());
   const ccChangeEl=document.getElementById('ccChange');
   if(ccChangeEl&&ccChangeEl.readOnly&&document.activeElement!==ccChangeEl) ccChangeEl.value=fmt(counterChangeDefault());
   const ccS=document.getElementById('ccStatus');
@@ -2135,7 +2137,7 @@ function renderCash(){
     else { ccS.textContent='🟡 EXCESS AED '+fmt(diff); ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-amber-500 text-slate-900'; }
   }
   const coh=document.getElementById('counterHistory');
-  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">Shift close ${new Date(d.t).toLocaleString()}</div><div class="font-black text-sky-400 text-sm">${escHtml(d.status)}</div></div><div class="text-xs text-slate-400 mt-1">Cash ${fmt(d.cash)} • Magnetic ${fmt(d.cardMag)} • Network ${fmt(d.cardNet)} • Card ${fmt(d.card)} • PETTY / COUNTER ${fmt(d.toPetty)}${d.cashGiven!=null?' • Cash Given -'+fmt(d.cashGiven):''}${d.counterChange!=null?' • Counter Change '+fmt(d.counterChange):''} • Total ${fmt(d.total)} • System ${fmt(d.system)}</div><button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
+  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>{const si=dayShifts().findIndex(x=>x.t===d.t); return `<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">Shift close ${new Date(d.t).toLocaleString()}</div><div class="font-black text-sky-400 text-sm">${escHtml(d.status)}</div></div><div class="text-xs text-slate-400 mt-1">Cash ${fmt(d.cash)} • Magnetic ${fmt(d.cardMag)} • Network ${fmt(d.cardNet)} • Card ${fmt(d.card)} • ${si>=0?paymentsLabel(si+1):'Payments'} ${fmt(d.toPetty)}${d.cashGiven!=null?' • Cash Given -'+fmt(d.cashGiven):''}${d.counterChange!=null?' • Counter Change '+fmt(d.counterChange):''} • Total ${fmt(d.total)} • System ${fmt(d.system)}</div><button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`;}).join(''):'';
   const csh=document.getElementById('closeShiftHistory');
   if(csh){
     const shifts=dayShifts();
@@ -2147,7 +2149,7 @@ function renderCash(){
           <div class="flex justify-between"><span>Card - Magnetic</span><span>AED ${fmt(d.cardMag)}</span></div>
           <div class="flex justify-between"><span>Card - Network</span><span>AED ${fmt(d.cardNet)}</span></div>
           <div class="flex justify-between"><span>Total Card Sale</span><span>AED ${fmt(d.card)}</span></div>
-          <div class="flex justify-between"><span>PETTY / COUNTER Payments</span><span>AED ${fmt(d.toPetty)}</span></div>
+          <div class="flex justify-between"><span>${paymentsLabel(i+1)}</span><span>AED ${fmt(d.toPetty)}</span></div>
           ${d.cashGiven!=null?`<div class="flex justify-between"><span>Cash Given to Counter</span><span>-AED ${fmt(d.cashGiven)}</span></div>`:''}
           ${d.counterChange!=null?`<div class="flex justify-between"><span>Counter Change</span><span>AED ${fmt(d.counterChange)}</span></div>`:''}
           <div class="flex justify-between font-black"><span>Total</span><span>AED ${fmt(d.total)}</span></div>
@@ -2187,7 +2189,7 @@ function editShift(t){ const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d)
     {key:'mag',label:'Card Sale - Magnetic',value:d.cardMag||0,type:'number'},
     {key:'net',label:'Card Sale - Network',value:d.cardNet||0,type:'number'},
     {key:'change',label:'Counter Change',value:d.counterChange!=null?d.counterChange:(CASH.openingChange||0),type:'number'},
-    {key:'toPetty',label:'PETTY / COUNTER Payments (auto)',value:d.toPetty||0,type:'number',readonly:true},
+    {key:'toPetty',label:paymentsLabel(Math.max(1,dayShifts().findIndex(x=>x.t===t)+1))+' (auto)',value:d.toPetty||0,type:'number',readonly:true},
     {key:'cashGiven',label:'Cash Given to Counter (auto, minus)',value:unified?-Number(d.cashGiven||0):0,type:'number',readonly:true},
     {key:'system',label:'System Sale',value:d.system||0,type:'number'}],async v=>{
     d.cash=v.cash; d.cardMag=v.mag; d.cardNet=v.net; d.card=v.mag+v.net;

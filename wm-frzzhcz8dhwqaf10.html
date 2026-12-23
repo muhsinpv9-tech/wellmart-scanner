@@ -489,7 +489,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - NETWORK</label>
         <input id="ccCardNet" type="number" inputmode="decimal" placeholder="Network machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">TOTAL CARD SALE</span><span id="ccCardTotal" class="font-black text-sky-400">0.00</span></div>
-        <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">PAYMENTS FROM COUNTER</span><span id="ccPayments" class="font-black text-amber-400">0.00</span></div>
+        <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span id="ccPaymentsLabel" class="font-bold text-sm">PAYMENTS (SHIFT 1)</span><span id="ccPayments" class="font-black text-amber-400">0.00</span></div>
         <div class="flex justify-between mt-2 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">LESS: CASH GIVEN TO COUNTER</span><span class="font-black text-red-400">-<span id="ccGiven">0.00</span></span></div>
         <label class="text-[11px] text-slate-400 font-bold block mt-3">SYSTEM SALE</label>
         <input id="ccSystem" type="number" inputmode="decimal" placeholder="System sale" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
