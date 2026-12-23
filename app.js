@@ -389,55 +389,105 @@ function openGroupPopup(p){
   }
 }
 
-// Draw the item popup as an image card so Share sends text + image.
+// Draw the CURRENT item popup exactly as it looks on screen
+// (screenshot-style): title + X, group, MRP/Cost/Stock boxes,
+// CF table with variants, Share/Add-or-qty row, Close button.
+// No old WELLMART header card.
 function makeItemImage(p){
-  const W = 960, pad = 48;
+  const W = 960, pad = 40;
   const canvas = document.createElement('canvas');
   const measure = canvas.getContext('2d');
-  measure.font = '800 46px system-ui, sans-serif';
+  measure.font = '800 44px system-ui, sans-serif';
   const words = String(p.name||'').toUpperCase().split(' ');
   const lines = []; let line = '';
   for(const w of words){
     const test = line ? line + ' ' + w : w;
-    if(measure.measureText(test).width > W - pad*2 && line){ lines.push(line); line = w; }
+    if(measure.measureText(test).width > W - pad*2 - 90 && line){ lines.push(line); line = w; }
     else line = test;
   }
   if(line) lines.push(line);
-  const H = 120 + 56 + lines.length*58 + 52 + 36 + 170 + 48;
+  const vars = itemVariants(p);
+  const qc = document.getElementById('popup-qty-controls');
+  const fromList = qc && !qc.classList.contains('hidden');
+  const qty = fromList ? (document.getElementById('popup-qty')?.textContent || '1') : null;
+  const titleH = lines.length*54, boxesH = 132, headH = 64, rowH = 72;
+  const H = pad + titleH + 40 + 32 + boxesH + 32 + headH + vars.length*rowH + 32 + 96 + 16 + 96 + pad;
   canvas.width = W; canvas.height = H;
   const c = canvas.getContext('2d');
-  c.fillStyle = '#1e293b'; c.fillRect(0,0,W,H);
-  c.fillStyle = '#059669'; c.fillRect(0,0,W,120);
-  c.fillStyle = '#ffffff'; c.font = '900 52px system-ui, sans-serif';
-  c.fillText('WELLMART', pad, 80);
-  c.font = '400 30px system-ui, sans-serif'; c.fillStyle = '#a7f3d0';
-  const sub = 'Supermarket • Item Master';
-  c.fillText(sub, W - pad - c.measureText(sub).width, 78);
-  let y = 120 + 76;
-  c.fillStyle = '#ffffff'; c.font = '800 46px system-ui, sans-serif';
-  for(const l of lines){ c.fillText(l, pad, y); y += 58; }
+  const rr = (x,y,w,h,r,fill)=>{ c.fillStyle=fill; c.beginPath(); c.roundRect(x,y,w,h,r); c.fill(); };
+  rr(0,0,W,H,48,'#1e293b');
+  let y = pad;
+  c.fillStyle = '#ffffff'; c.font = '800 44px system-ui, sans-serif'; c.textAlign='left';
+  for(const l of lines){ y += 44; c.fillText(l, pad, y); y += 10; }
+  // X button top-right
+  c.fillStyle = '#334155'; c.beginPath(); c.arc(W-pad-32, pad+32, 32, 0, Math.PI*2); c.fill();
+  c.fillStyle = '#ffffff'; c.font = '700 34px system-ui, sans-serif'; c.textAlign='center';
+  c.fillText('✕', W-pad-32, pad+44); c.textAlign='left';
   y += 6;
-  c.fillStyle = '#94a3b8'; c.font = '400 32px system-ui, sans-serif';
-  const meta = [p.group, p.barcode, 'CF ' + (p.cf || '-')].filter(Boolean).join('  •  ');
-  c.fillText(meta, pad, y);
-  y += 40;
-  const gap = 20, bw = (W - pad*2 - gap*2) / 3, bh = 170;
+  c.fillStyle = '#94a3b8'; c.font = '400 28px system-ui, sans-serif';
+  y += 28; c.fillText(String(p.group||''), pad, y);
+  y += 32;
+  const gap = 16, bw = (W - pad*2 - gap*2) / 3;
   const boxes = [
-    ['Cost', 'AED ' + Number(p.cost||0).toFixed(2), Number(p.cost)>Number(p.mrp) && Number(p.mrp)>0],
-    ['MRP', 'AED ' + Number(p.mrp||0).toFixed(2), Number(p.cost)>Number(p.mrp) && Number(p.mrp)>0],
-    ['Stock', String(p.stock ?? '-'), parseFloat(p.stock) < 0]
+    ['MRP', 'AED ' + Number(p.mrp||0).toFixed(2)],
+    ['Cost', 'AED ' + Number(p.cost||0).toFixed(2)],
+    ['Stock', String(p.stock ?? '')]
   ];
-  boxes.forEach(([label, value, warn], i)=>{
+  boxes.forEach(([label, value], i)=>{
     const x = pad + i*(bw+gap);
-    c.fillStyle = '#334155';
-    c.beginPath(); c.roundRect(x, y, bw, bh, 28); c.fill();
+    rr(x, y, bw, boxesH, 24, '#334155');
     c.textAlign = 'center';
-    c.fillStyle = '#94a3b8'; c.font = '400 34px system-ui, sans-serif';
-    c.fillText(label, x + bw/2, y + 62);
-    c.fillStyle = warn ? '#f87171' : '#ffffff'; c.font = '800 46px system-ui, sans-serif';
-    c.fillText(value, x + bw/2, y + 128);
+    c.fillStyle = '#94a3b8'; c.font = '400 28px system-ui, sans-serif';
+    c.fillText(label, x + bw/2, y + 48);
+    c.fillStyle = '#ffffff'; c.font = '800 40px system-ui, sans-serif';
+    c.fillText(value, x + bw/2, y + 102);
     c.textAlign = 'left';
   });
+  y += boxesH + 32;
+  // CF table
+  const colX = [pad+24, pad+130, W-pad-310, W-pad-170, W-pad-24];
+  rr(pad, y, W-pad*2, headH, 12, '#334155');
+  c.fillStyle = '#cbd5e1'; c.font = '700 26px system-ui, sans-serif';
+  ['CF','Barcode','Cost','MRP','Stock'].forEach((h,i)=>{
+    c.textAlign = i>=2 ? 'right' : 'left';
+    c.fillText(h, colX[i], y + 42);
+  });
+  c.textAlign = 'left'; y += headH;
+  vars.forEach(v=>{
+    const cur = v.barcode === p.barcode;
+    if(cur) rr(pad, y, W-pad*2, rowH, 12, 'rgba(6,78,59,0.55)');
+    c.fillStyle = '#ffffff'; c.font = (cur?'800':'400') + ' 32px system-ui, sans-serif';
+    const cells = [v.cf||'-', v.barcode, Number(v.cost||0).toFixed(2), Number(v.mrp||0).toFixed(2), String(v.stock ?? '')];
+    cells.forEach((t,i)=>{
+      c.textAlign = i>=2 ? 'right' : 'left';
+      if(i===1) c.font = (cur?'800':'400') + ' 30px ui-monospace, monospace';
+      c.fillText(t, colX[i], y + 48);
+      if(i===1) c.font = (cur?'800':'400') + ' 32px system-ui, sans-serif';
+    });
+    c.textAlign = 'left'; y += rowH;
+  });
+  y += 32;
+  const btnW = (W - pad*2 - 16) / 2, btnH = 96;
+  rr(pad, y, btnW, btnH, 32, '#334155');
+  c.fillStyle = '#ffffff'; c.font = '700 34px system-ui, sans-serif'; c.textAlign='center';
+  c.fillText('Share Item', pad + btnW/2, y + 60);
+  if(fromList){
+    const x = pad + btnW + 16;
+    rr(x, y, btnW, btnH, 32, '#334155');
+    rr(x+24, y+16, 80, 64, 20, '#475569');
+    rr(x+btnW-104, y+16, 80, 64, 20, '#059669');
+    c.font = '700 40px system-ui, sans-serif';
+    c.fillText('-', x+64, y+62);
+    c.fillText(String(qty), x+btnW/2, y+62);
+    c.fillText('+', x+btnW-64, y+62);
+  } else {
+    rr(pad + btnW + 16, y, btnW, btnH, 32, '#059669');
+    c.fillText('➕ Add to List', pad + btnW + 16 + btnW/2, y + 60);
+  }
+  y += btnH + 16;
+  rr(pad, y, W-pad*2, btnH, 32, '#334155');
+  c.fillText('Close', W/2, y + 60);
+  c.textAlign = 'left';
   return new Promise(res => canvas.toBlob(res, 'image/png'));
 }
 
