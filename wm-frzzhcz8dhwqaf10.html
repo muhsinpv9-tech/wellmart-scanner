@@ -153,8 +153,8 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 
 <!-- ORDER MANAGEMENT -->
 <div id="manageScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
-  <div class="bg-violet-800 px-4 py-3 flex items-center gap-3">
-    <button onclick="backHome()" class="w-10 h-10 text-lg rounded-full bg-violet-900 font-bold text-xs whitespace-nowrap shrink-0">←</button>
+  <div class="px-4 py-3 flex items-center gap-3" style="background:#174a32">
+    <button onclick="backHome()" class="w-10 h-10 text-lg rounded-full font-bold text-xs whitespace-nowrap shrink-0" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button>
     <div class="font-black tracking-wide text-sm whitespace-nowrap">ORDER MANAGEMENT</div>
     <span id="roleBadge" class="ml-auto text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0"></span>
   </div>
@@ -163,8 +163,8 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <div id="manageSummary" class="grid grid-cols-4 gap-1.5 text-center"></div>
       <div id="adminTools" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-2">
         <div class="flex gap-2">
-          <input id="supplierName" placeholder="Supplier name" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-          <button onclick="assignSelected()" class="px-4 rounded-xl font-black text-sm bg-violet-600">PLACE ORDER</button>
+          <input id="supplierName" placeholder="Supplier name" class="flex-1 min-w-0 rounded-full px-4 py-2.5 outline-none text-sm" style="background:#1e2a31;color:#dde3e8;border:1px solid #3a4a52">
+          <button onclick="assignSelected()" class="px-4 rounded-full font-black text-sm" style="background:#dcfce7;color:#166534;border:1px solid #86efac">PLACE ORDER</button>
         </div>
       </div>
       <div class="flex gap-2" id="statusFilters">
@@ -607,7 +607,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z84"></script>
+<script src="app.js?v=20261223z85"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

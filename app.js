@@ -826,9 +826,9 @@ function renderList(){
         <div class="text-[11px] leading-tight"><span class="${costCls}">Cost ${costNum.toFixed(2)}${isCostHigh?' ⚠':''}</span> <span class="${mrpCls}">| MRP ${it.mrp.toFixed(2)}</span> <span class="${stockCls}">| Stock ${it.stock||'-'}${isStockNeg?' ⚠':''}</span></div>
       </div>
       <div class="flex gap-1 items-center shrink-0">
-        <button onclick="changeQty('${it.barcode}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>
+        <button onclick="changeQty('${it.barcode}',-1)" class="w-7 h-7 rounded-full font-bold text-sm" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">-</button>
         <b class="w-5 text-center text-sm">${it.qty}</b>
-        <button onclick="changeQty('${it.barcode}',1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">+</button>
+        <button onclick="changeQty('${it.barcode}',1)" class="w-7 h-7 rounded-full font-bold text-sm" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">+</button>
         <button onclick="viewListItem('${it.barcode}')" class="w-7 h-7 bg-slate-700 rounded-lg text-sm" title="View details">👁</button>
       </div></div>`;
     }
@@ -837,9 +837,9 @@ function renderList(){
       <small class="text-slate-400 font-mono text-[11px] leading-tight">${it.barcode}</small>
       <small class="${mrpCls} text-[11px] leading-tight">| MRP ${it.mrp.toFixed(2)}</small> <small class="${costCls} text-[11px] leading-tight">| Cost ${costNum.toFixed(2)} ${isCostHigh?'⚠':''}</small> <small class="${stockCls} text-[11px] leading-tight">| Stock ${it.stock||'-'} ${isStockNeg?'⚠':''}</small> <small class="text-slate-400 text-[11px] leading-tight">| CF ${it.cf||'-'}</small></div>
       <div class="flex gap-1 items-center shrink-0">
-        <button onclick="changeQty('${it.barcode}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>
+        <button onclick="changeQty('${it.barcode}',-1)" class="w-7 h-7 rounded-full font-bold text-sm" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">-</button>
         <b class="w-5 text-center text-sm">${it.qty}</b>
-        <button onclick="changeQty('${it.barcode}',1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">+</button>
+        <button onclick="changeQty('${it.barcode}',1)" class="w-7 h-7 rounded-full font-bold text-sm" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">+</button>
         <button onclick="viewListItem('${it.barcode}')" class="w-7 h-7 bg-slate-700 rounded-lg text-sm" title="View details">👁</button>
       </div></div>`;
   }).join('') || '';
@@ -1201,19 +1201,7 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
 });
 let CURRENT_PERMISSIONS={};
 let AUTH=null;
-let PASSWORD_TARGET = 'manage';
-const ADMIN_PASS_HASH = '322103b4740bf181d8bb5f69e1846ff16601b15131f2a7d6fac1ef1bc8955b43';
-const SUPERVISOR_PASS_HASH = 'e85311815dbd0888aaf989710b32e05c093b5080c1696cd2c4dc860208fc8d83';
-function isAdminLike(){ return CURRENT_ROLE==='admin'||CURRENT_ROLE==='supervisor'; }
-const STAFF_PASS_HASHES = {
-  '9cd03a6a2745a28d25e195330be91b91620451f351b929bef31da73936b04202':'Ashiq',
-  'edfb9eeb8a0a5f9db53ac0789efcec994b2cf1bab1ecfebd37fd457873345c6f':'Sruthi',
-  'b26dcaff5348482633234f4cda13e696cafb110ef3a9c826ffe8fb4c2ecfac86':'Vyshakh',
-  'e2a4e09b240be99a3eecd36623db2c1cdfef45a6a4a5c90029f2d45b9a369530':'Muhsin',
-  'd9505f1f7b173fbddd2c65dd68e8924757fda556c587af0ae721cef83ba7b9cf':'Simon',
-  '70173e131c32273532a94670729e9cb3fb1d4aac5bad880e72e6925d3f48831e':'Sidheek',
-  '0a860283bd5a052289ec9bfe066a793ba6dcfc00f44f4d4a13232685c05c6f27':'Ribu'
-};
+function isAdminLike(){ return CURRENT_ROLE==='admin'; } // new user permissions only: admin = Muhsin login
 function showScreen(id){
   if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
   ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen'].forEach(x=>{
@@ -1236,9 +1224,10 @@ function openSection(name){
   proceedSection(name);
 }
 function enterManage(){
+  if(!HOME_EMAIL||!permAllowed('manageStatusOrder',mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
   resetOrderFilters();
   const badge = document.getElementById('roleBadge');
-  if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : CURRENT_ROLE==='supervisor' ? 'SUPERVISOR' : ('STAFF • '+CURRENT_STAFF.toUpperCase());
+  if(badge) badge.textContent = CURRENT_ROLE === 'admin' ? 'ADMIN' : ('STAFF • '+CURRENT_STAFF.toUpperCase());
   showScreen('manageScreen');
   startOrders();
 }
@@ -2027,16 +2016,14 @@ function expireNoStock(){
 setInterval(()=>{ const ps=document.getElementById('pettyScreen'); if(ps&&!ps.classList.contains('hidden')) renderCash(); if(ORDERS.length){ expireNoStock(); const m=document.getElementById('manageScreen'); if(m&&!m.classList.contains('hidden')) renderOrders(); renderOrderStatus(); renderOrderHistory(); } },60000);
 function markerDot(o){ const m=effectiveMarker(o); return m==='nostock'?'🟡':m==='notreceived'?'🔴':'🟢'; }
 function statusBadge(st){
-  const map={pending:'bg-amber-500 text-slate-900',ordered:'bg-violet-500 text-white',received:'bg-emerald-500 text-white'};
-  return `<span class="text-[10px] font-black px-2 py-0.5 rounded-full ${map[st]||map.pending}">${statusLabel(st)}</span>`;
+  const map={pending:'background:#2e2a20;color:#d3be93;border:1px solid #6b5d3f',ordered:'background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a',received:'background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a'};
+  return `<span class="text-[10px] font-black px-2 py-0.5 rounded-full" style="${map[st]||map.pending}">${statusLabel(st)}</span>`;
 }
 function renderOrders(){
   expireNoStock();
   const box=document.getElementById('ordersList'); if(!box) return;
-  if(CURRENT_ROLE==='supervisor') ORDER_FILTER='pending';
   document.querySelectorAll('#statusFilters button').forEach(b=>{
-    b.style.display=(CURRENT_ROLE==='supervisor'&&b.dataset.f!=='pending')?'none':'';
-    b.className='flex-1 py-2.5 rounded-full font-black text-xs '+(b.dataset.f===ORDER_FILTER?'bg-violet-600 text-white':'bg-slate-700');
+    b.className='flex-1 py-2.5 rounded-full font-black text-xs'; b.setAttribute('style',(b.dataset.f==='pending'?'background:#2e2a20;color:#d3be93;border:1px solid #6b5d3f':'background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a')+(b.dataset.f===ORDER_FILTER?';box-shadow:inset 0 0 0 2px '+(b.dataset.f==='pending'?'#a68b4b':'#5d8a6a'):''));
   });
   const mf=document.getElementById('markerFilters');
   if(mf){
@@ -2044,7 +2031,7 @@ function renderOrders(){
     const subs=ORDER_FILTER==='pending'
       ? [['all','ALL'],['new','🟢 NEW'],['nostock','🟡 NO STOCK']]
       : [['all','ALL'],['notreceived','🔴 STATUS']];
-    mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1.5 px-1 rounded-full font-bold text-[10px] whitespace-nowrap ${MARKER_FILTER===m?'bg-slate-500 text-white':'bg-slate-700'}">${label}</button>`).join('');
+    mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1.5 px-1 rounded-full font-bold text-[10px] whitespace-nowrap" style="${MARKER_FILTER===m?'background:#1e2a31;color:#a9c3cf;border:1px solid #4a6a78;box-shadow:inset 0 0 0 2px #5d8296':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">${label}</button>`).join('');
   }
   const counts={new:0,placed:0,nostock:0,notreceived:0};
   ORDERS.forEach(o=>{
@@ -2083,24 +2070,24 @@ function renderOrders(){
   box.innerHTML=rows.map(o=>{
     const dup = isActiveOrder(o) && ORDERS.some(x=>x.id!==o.id && sameItem(x,o) && isActiveOrder(x));
     const canEdit = isAdminLike() || o.status==='pending';
-    return `<div class="border ${o.escalated?'border-emerald-400':dup?'border-red-500':'border-slate-700'} rounded-2xl p-3" style="background:${o.escalated?'linear-gradient(145deg,rgba(16,185,129,.40),rgba(4,120,87,.28))':'#1e293b'}">
+    return `<div class="border ${o.escalated?'border-emerald-400':dup?'border-red-500':'border-slate-700'} rounded-2xl p-3" style="background:${o.escalated?'#1e2e24':'#1a2027'}">
       <div class="flex gap-2 items-start">
         <div class="flex-1 min-w-0">
           <div class="text-[13px] leading-tight">${o.status==='pending'?markerDot(o)+' ':''}${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
           <div class="text-[11px] text-slate-400 mt-0.5">${orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':''}${escHtml(o.staff||'')}${o.barcode?' • '+escHtml(o.barcode):''}${o.cf?' • CF '+escHtml(o.cf):''}</div>
-          <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.escalated?'<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400 text-slate-900">⬆ ESCALATED</span>':''}${o.supplier?`<span class="text-[11px] font-bold text-violet-300">🏢 ${escHtml(o.supplier)}</span>`:''}${isAdminLike()&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
+          <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.escalated?'<span class="text-[10px] font-black px-2 py-0.5 rounded-full" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">⬆ ESCALATED</span>':''}${o.supplier?`<span class="text-[11px] font-bold" style="color:#a9c3cf">🏢 ${escHtml(o.supplier)}</span>`:''}${isAdminLike()&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
         </div>
         <div class="flex gap-1 items-center shrink-0">
-          ${canEdit?`<button onclick="orderQty('${o.id}',-1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">-</button>`:''}
+          ${canEdit?`<button onclick="orderQty('${o.id}',-1)" class="w-7 h-7 rounded-full font-bold text-sm" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">-</button>`:''}
           <b class="w-6 text-center text-sm">${o.qty||1}</b>
-          ${canEdit?`<button onclick="orderQty('${o.id}',1)" class="w-7 h-7 bg-slate-700 rounded-lg font-bold text-sm">+</button>`:''}
+          ${canEdit?`<button onclick="orderQty('${o.id}',1)" class="w-7 h-7 rounded-full font-bold text-sm" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">+</button>`:''}
         </div>
       </div>
       <div class="flex gap-2 mt-2">
-        ${o.status==='pending'&&isAdminLike()&&effectiveMarker(o)!=='notreceived'?`<button onclick="setStockSel('${o.id}','in')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='in'?'bg-emerald-500 text-white ring-2 ring-emerald-300':'bg-slate-700 text-slate-300'}">✓ IN STOCK</button><button onclick="setStockSel('${o.id}','no')" class="flex-1 py-2 rounded-lg font-black text-[11px] ${STOCK_SEL[o.id]==='no'?'bg-amber-500 text-slate-900 ring-2 ring-amber-300':'bg-slate-700 text-slate-300'}">🟡 NO STOCK</button>`:''}
-        ${o.status==='pending'&&((CURRENT_ROLE==='staff'&&['nostock','notreceived'].includes(effectiveMarker(o)))||(CURRENT_ROLE==='admin'&&effectiveMarker(o)==='notreceived'))?`<button onclick="reOrderItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">↻ RE ORDER</button>`:''}
-        ${o.status==='ordered'?`<button onclick="receivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-emerald-600 font-black text-[11px]">✓ RECEIVED</button><button onclick="notReceivedItem('${o.id}')" class="flex-1 py-2 rounded-lg bg-red-700 font-black text-[11px]">🔴 NOT RECEIVED</button>`:''}
-        ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="w-10 py-2 rounded-lg bg-red-900/70 font-bold text-[11px] shrink-0">🗑</button>`:''}
+        ${o.status==='pending'&&isAdminLike()&&effectiveMarker(o)!=='notreceived'?`<button onclick="setStockSel('${o.id}','in')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a${STOCK_SEL[o.id]==='in'?';box-shadow:inset 0 0 0 2px #5d8a6a':''}">✓ IN STOCK</button><button onclick="setStockSel('${o.id}','no')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#2e2a20;color:#d3be93;border:1px solid #6b5d3f${STOCK_SEL[o.id]==='no'?';box-shadow:inset 0 0 0 2px #a68b4b':''}">🟡 NO STOCK</button>`:''}
+        ${o.status==='pending'&&((CURRENT_ROLE==='staff'&&['nostock','notreceived'].includes(effectiveMarker(o)))||(CURRENT_ROLE==='admin'&&effectiveMarker(o)==='notreceived'))?`<button onclick="reOrderItem('${o.id}')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">↻ RE ORDER</button>`:''}
+        ${o.status==='ordered'?`<button onclick="receivedItem('${o.id}')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a">✓ RECEIVED</button><button onclick="notReceivedItem('${o.id}')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">🔴 NOT RECEIVED</button>`:''}
+        ${canEdit?`<button onclick="deleteOrder('${o.id}')" class="w-10 py-2 rounded-full font-bold text-[11px] shrink-0" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">🗑</button>`:''}
       </div>
     </div>`;
   }).join('');
@@ -2343,6 +2330,7 @@ function renderOrderHistory(){
 }
 
 async function assignSelected(){
+  if(CURRENT_ROLE!=='admin'){ showToast('Admin only'); return; }
   const supplier=(document.getElementById('supplierName').value||'').trim();
   if(!supplier){ showToast('Enter supplier name'); return; }
   const ids=VISIBLE_PENDING.filter(id=>ORDERS.some(o=>o.id===id&&o.status==='pending'));
