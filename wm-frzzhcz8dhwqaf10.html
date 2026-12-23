@@ -347,17 +347,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <input id="expSupplier" style="scroll-margin-top:64px" placeholder="Supplier name" autocomplete="off" oninput="supplierInput()" onfocus="supplierFocus()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
           <div id="supplierDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-44 overflow-y-auto"></div>
         </div>
-        <div class="grid grid-cols-2 gap-1 mt-3 p-1 rounded-full border border-slate-500" role="group" aria-label="Payment type">
-          <button type="button" data-exp-payment="CASH PURCHASES" aria-pressed="true" onclick="setExpPaymentGroup('CASH PURCHASES')" class="h-11 px-1 rounded-full font-black text-[11px] leading-tight" style="background:#dbeafe;color:#1d4ed8;border:2px solid #60a5fa">✓ CASH PURCHASE</button>
-          <button type="button" data-exp-payment="CREDIT BILL PAYMENTS" aria-pressed="false" onclick="setExpPaymentGroup('CREDIT BILL PAYMENTS')" class="h-11 px-1 rounded-full font-black text-[11px] leading-tight" style="background:transparent;color:#cbd5e1;border:1px solid transparent">CREDIT BILL PAYMENT</button>
-        </div>
-        <input id="expAmount" type="number" inputmode="decimal" placeholder="Amount" oninput="clearExpSource()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
-        <div class="font-black text-sm mt-4 mb-2">CASH SOURCE</div>
-        <div class="grid grid-cols-2 gap-1 p-1 rounded-full border border-slate-500" role="group" aria-label="Cash source">
-          <input type="radio" name="expSource" value="petty" checked class="hidden"><input type="radio" name="expSource" value="counter" class="hidden">
-          <button type="button" data-exp-source="petty" aria-pressed="true" onclick="expSourcePicked('petty')" class="h-11 rounded-full font-black text-sm" style="background:#dbeafe;color:#1d4ed8;border:2px solid #60a5fa">✓ PETTY</button>
-          <button type="button" data-exp-source="counter" aria-pressed="false" onclick="expSourcePicked('counter')" class="h-11 rounded-full font-black text-sm" style="background:transparent;color:#cbd5e1;border:1px solid transparent">COUNTER</button>
-        </div>
+        <input id="expAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
         <button onclick="saveExpense()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">SAVE</button>
       </div>
       <button type="button" id="balanceDetailsBtn" onclick="toggleCashDetails('balance')" class="w-full mt-3 h-11 rounded-full font-black text-[11px]" style="background:#fde68a;color:#92400e;border:1px solid #f59e0b">👁 VIEW MAIN CASH / BALANCE DETAILS</button>
@@ -685,7 +675,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z105"></script>
+<script src="app.js?v=20261223z106"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
