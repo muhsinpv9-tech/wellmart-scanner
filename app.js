@@ -1763,7 +1763,7 @@ function dailyReportSections(){
   const R=pettyReport(), S=[];
   const sec=(title,rows)=>S.push({title,rows});
   sec('OPENING',[['Petty Cash',CASH.petty],['Counter Change',R.change],['CASH IN HAND',(CASH.petty||0)+R.change,1]]);
-  R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?' (RUNNING)':''),[['Counter to Petty',x.toPetty],['Counter to Bill',x.toBill],['Closing Cash',x.closing],['SHIFT '+x.n+' TOTAL',x.total,1]]));
+  R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?' (RUNNING)':''),[['Counter to Petty',x.toPetty],['Counter to Bill',x.toBill],['Closing Cash',x.closing],['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Card - Magnetic',x.cardMag],['Card - Network',x.cardNet],['Total Card Sale',x.card],['System Sale',x.system],['Difference',x.status||'RUNNING',1,'status']]));
   sec('GRAND TOTAL',[['Petty + Shift Totals',R.grand,1]]);
   R.groups.forEach(g=>sec(g.name,[...(g.list.length?g.list.map(e=>[e.supplier||'Expense',e.amount,0,e.source==='counter'?'COUNTER':'PETTY']):[['No entries',0]]),[g.name+' TOTAL',g.total,1]]));
   sec('EXPENSE SUMMARY',[['EXPENSE TOTAL',R.totalExp,1],['TOTAL CASH - EXPENSES',R.grand-R.totalExp,1]]);
@@ -1775,6 +1775,8 @@ function dailyReportSections(){
   sec('CASH IN HAND',[['Office Drawer Cash',R.cashOffice],['Counter Change',R.change],['TOTAL CASH IN HAND',R.cashTotal,1]]);
   R.banks.forEach(b=>{ if(b.account==='legacy'&&!b.opening&&!b.closing)return;
     sec(b.label,[['Opening Balance',b.opening],['Bank Received',b.received],['Bank Payments',-b.payments],['Bank to Main Cash',-b.toMain],[b.label+' BALANCE',b.closing,1]]); });
+  sec('SALE SUMMARY',[['Cash Sale (Shift Totals)',R.shifts.reduce((a,x)=>a+x.total,0)],['Card Sale - Magnetic',R.cardMag],['Card Sale - Network',R.cardNet],['TOTAL CARD SALE',R.card,1],['TOTAL SALE (CASH + CARD)',R.shifts.reduce((a,x)=>a+x.total,0)+R.card,1],['TOTAL SYSTEM SALE',R.system,1]]);
+  sec('CASH SUMMARY',[['Opening Petty',CASH.petty],['Grand Total Cash',R.grand],['Less: Expenses',-R.totalExp],['Add: Other Income',R.income],['Add: Bank to Main Cash',R.bankToMain],['Add: Temp CR',R.tempCR],['Less: Temp DB',-R.tempDB],['Office Drawer Cash',R.cashOffice],['Counter Change',R.change],['TOTAL CASH IN HAND',R.cashTotal,1]]);
   const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED':Math.abs(R.diff)<0.005?'MATCHED':R.diff<0?'SHORT AED '+fmt(-R.diff)+' - CHECK TEMP GIVEN':'EXCESS AED '+fmt(R.diff)+' - CHECK TEMP LOAN TAKEN';
   sec('FINAL MATCH',[['BANK RECEIVED TOTAL',R.card,1],['TOTAL SYSTEM SALE',R.system,1],['Cash + Bank + Expenses - Income - Bank to Main - Temp CR + Temp DB',R.reportTotal],['Opening Petty + Total System Sale',R.expected],['STATUS',status,1,'status']]);
   return {R,S,status,date:new Date()};
@@ -1789,7 +1791,7 @@ function dailyReportHtml(){
   @page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;background:#eef3f1;color:#17211c;font-family:Arial,Helvetica,sans-serif}
   .page{max-width:820px;margin:18px auto;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 12px 35px #0002}
   header{background:linear-gradient(135deg,#064e3b,#047857 55%,#b45309);color:#fff;padding:28px 32px;display:flex;justify-content:space-between;align-items:center}
-  header h1{margin:0;font-size:34px;letter-spacing:2px}header p{margin:4px 0 0;color:#d1fae5;font-weight:bold}header .date{text-align:right;font-weight:bold}
+  header h1{margin:0;font-size:34px;letter-spacing:2px}.logo{width:58px;height:58px;border-radius:50%;background:#f59e0b;color:#064e3b;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;border:3px solid #fff3}.brand{display:flex;gap:14px;align-items:center}.sign{display:grid;grid-template-columns:1fr 1fr 1fr;gap:28px;margin:8px 24px 24px;color:#52635a;font-size:11px;font-weight:bold}.sign div{border-top:1px solid #9db3a6;padding-top:7px}header p{margin:4px 0 0;color:#d1fae5;font-weight:bold}header .date{text-align:right;font-weight:bold}
   .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:18px 24px 4px}.card{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:12px}.card small{display:block;color:#047857;font-size:10px;font-weight:bold;letter-spacing:.6px}.card b{display:block;margin-top:5px;font-size:17px}
   main{padding:14px 24px 24px;columns:2;column-gap:18px}section{break-inside:avoid;border:1px solid #dbe7df;border-radius:14px;overflow:hidden;margin:0 0 14px}
   h2{margin:0;background:#064e3b;color:#fff;font-size:12px;letter-spacing:1px;padding:9px 12px}table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -1799,9 +1801,9 @@ function dailyReportHtml(){
   footer{text-align:center;color:#6b7a70;font-size:11px;padding:0 20px 22px}
   @media(max-width:640px){.cards{grid-template-columns:1fr 1fr}main{columns:1}header{padding:22px}header h1{font-size:27px}}
   @media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;border-radius:0}main{columns:2}}
-  </style></head><body><div class="page"><header><div><h1>WELLMART</h1><p>SUPERMARKET • DAILY REPORT</p></div><div class="date">${ds}</div></header>
+  </style></head><body><div class="page"><header><div class="brand"><div class="logo">WM</div><div><h1>WELLMART</h1><p>SUPERMARKET • DAILY BUSINESS REPORT</p></div></div><div class="date">${ds}</div></header>
   <div class="cards">${cards}</div><main>${secs}</main><div class="status">${escHtml(status)}</div>
-  <footer>Wellmart Daily Report • Generated from Petty Cash</footer></div></body></html>`;
+  <div class="sign"><div>Prepared By</div><div>Checked By</div><div>Approved By</div></div><footer>Wellmart Daily Report • Generated from Petty Cash • Cash, Card, Bank, Temp and System Sale matched in one report</footer></div></body></html>`;
 }
 function printDailyReport(){
   const w=window.open('','_blank');
@@ -1951,7 +1953,9 @@ function renderCash(){
         +sub('Opening Balance',b.opening)+sub('Bank Received',b.received)+sub('Bank Payments',-b.payments)+sub('Bank to Main Cash',-b.toMain)
         +line(b.label+' BALANCE',b.closing,true);
     });
-    const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED':Math.abs(R.diff)<0.005?'✅ MATCHED':R.diff<0?'🔴 SHORT AED '+fmt(-R.diff)+' - CHECK TEMP GIVEN':'🟡 EXCESS AED '+fmt(R.diff)+' - CHECK TEMP LOAN TAKEN';
+    sec('SALE SUMMARY',[['Cash Sale (Shift Totals)',R.shifts.reduce((a,x)=>a+x.total,0)],['Card Sale - Magnetic',R.cardMag],['Card Sale - Network',R.cardNet],['TOTAL CARD SALE',R.card,1],['TOTAL SALE (CASH + CARD)',R.shifts.reduce((a,x)=>a+x.total,0)+R.card,1],['TOTAL SYSTEM SALE',R.system,1]]);
+  sec('CASH SUMMARY',[['Opening Petty',CASH.petty],['Grand Total Cash',R.grand],['Less: Expenses',-R.totalExp],['Add: Other Income',R.income],['Add: Bank to Main Cash',R.bankToMain],['Add: Temp CR',R.tempCR],['Less: Temp DB',-R.tempDB],['Office Drawer Cash',R.cashOffice],['Counter Change',R.change],['TOTAL CASH IN HAND',R.cashTotal,1]]);
+  const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED':Math.abs(R.diff)<0.005?'✅ MATCHED':R.diff<0?'🔴 SHORT AED '+fmt(-R.diff)+' - CHECK TEMP GIVEN':'🟡 EXCESS AED '+fmt(R.diff)+' - CHECK TEMP LOAN TAKEN';
     h+=line('BANK RECEIVED TOTAL',R.card,true)
       +line('TOTAL SYSTEM SALE',R.system,true)
       +head('FINAL MATCH')
