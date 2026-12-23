@@ -3,15 +3,15 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z36">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z37">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WELL MART">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z36">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z37">
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z36';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z37';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -128,7 +128,8 @@ html,body{overscroll-behavior-y:none}
 #shopBanner.banner-none{display:none!important}
 .banner-slide{display:none}
 .banner-slide.active{display:block}
-.banner-slide img,.banner-slide video{display:block;width:100%;height:auto}
+.banner-slide{aspect-ratio:720/268;overflow:hidden}
+.banner-slide img,.banner-slide video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 #bannerDots{position:absolute;left:0;right:0;bottom:7px;display:flex;justify-content:center;gap:6px;z-index:2}
 #bannerDots:empty{display:none}
 #bannerDots button{width:8px;height:8px;border-radius:999px;border:none;padding:0;cursor:pointer;background:rgba(255,255,255,.55);box-shadow:0 1px 3px rgba(0,0,0,.45)}
@@ -254,7 +255,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
 .crm-subtab.active{background:#dcfce7;color:#15803d;border-color:#86efac}
 .crm-count{display:inline-block;background:#dc2626;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;line-height:18px;vertical-align:1px}
 .crm-count.hidden{display:none}
-.crm-cart-btn{min-height:50px;border-radius:999px;border:2px solid #bae6fd;color:#155e86;font-weight:900;font-size:13px;line-height:1.2;padding:8px 6px;box-shadow:0 2px 8px rgba(15,122,185,.12)}
+.crm-cart-btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-width:0;white-space:nowrap;min-height:50px;border-radius:999px;border:2px solid #bae6fd;color:#155e86;font-weight:900;font-size:12px;line-height:1.2;padding:8px 4px;box-shadow:0 2px 8px rgba(15,122,185,.12)}
 .crm-kind-btn{flex:1;min-height:48px;border-radius:999px;border:2px solid #bae6fd;background:#e0f2fe;color:#155e86;font-weight:900;font-size:13px;padding:8px 4px}
 .crm-kind-btn.active{background:#dcfce7;color:#15803d;border-color:#86efac}
 </style></head>
@@ -300,8 +301,8 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
   </div>
  </section>
  <section id="tab-offers">
-  <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z32"></script>
+  <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
+  <script async src="default-banner.js?v=20261223z37"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -1379,7 +1380,7 @@ window.addEventListener('scroll',function(){
   if(b.id==='default-banner'){
    if(defaultVideo){defaultVideo.setAttribute('aria-label',b.title||'WellMart Supermarket');if(src&&defaultVideo.getAttribute('src')!==src)defaultVideo.src=src;s.appendChild(defaultVideo);}
   }else if(b.type==='video'){
-   const v=document.createElement('video');v.autoplay=true;v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.setAttribute('aria-label',b.title||'Well Mart offers');v.style.cssText='aspect-ratio:720/268;object-fit:contain;background:#111';
+   const v=document.createElement('video');v.autoplay=true;v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.setAttribute('aria-label',b.title||'Well Mart offers');v.disablePictureInPicture=true;v.disableRemotePlayback=true;v.setAttribute('disablepictureinpicture','');v.setAttribute('disableremoteplayback','');v.setAttribute('controlslist','nodownload nofullscreen noremoteplayback');v.removeAttribute('controls');v.style.cssText='width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none';
    v.addEventListener('play',function(){if(!s.classList.contains('active')||wrap.classList.contains('collapsed')||wrap.classList.contains('banner-none'))v.pause();});
    v.src=src;s.appendChild(v);
   }else{
@@ -4186,7 +4187,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z36',badge:'icon.svg?v=20261223z36',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z37',badge:'icon.svg?v=20261223z37',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
