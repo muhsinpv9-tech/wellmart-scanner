@@ -907,7 +907,8 @@ function exportPDF(){
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
-const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:''},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi'},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh'},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq'}};
+const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'',itemViewOrder:true,manageStatusOrder:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true}};
+let CURRENT_PERMISSIONS={};
 let AUTH=null;
 let PASSWORD_TARGET = 'manage';
 const ADMIN_PASS_HASH = '322103b4740bf181d8bb5f69e1846ff16601b15131f2a7d6fac1ef1bc8955b43';
@@ -939,7 +940,7 @@ function resetOrderFilters(){
 }
 function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; resetOrderFilters(); showScreen('homeScreen'); }
 function openSection(name){
-  if(name === 'items'){ showScreen(null); focusSearch(); }
+  if(name === 'items'){ CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; PASSWORD_TARGET='items'; openPassword(); }
   else if(name === 'petty'){ showScreen('pettyScreen'); loadCash(); }
   else if(name === 'check'){ showScreen('checkScreen'); openItemCheck(); }
   else if(name === 'manage' || name === 'admin'){
@@ -1112,6 +1113,7 @@ async function submitPassword(){
       try{ const ad=await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).get();
         if(ad.exists && ad.data().active===false) throw new Error('inactive');
         if(ad.exists && ad.data().role) mapped.role=ad.data().role;
+        CURRENT_PERMISSIONS=(ad.exists&&ad.data().permissions)||{};
         mustChange = ad.exists ? ad.data().mustChangePassword===true : mapped.role!=='admin';
         if(mapped.role==='admin' && mustChange){ mustChange=false;
           try{ await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).set({mustChangePassword:false},{merge:true}); }catch(e2){} }
@@ -1119,8 +1121,12 @@ async function submitPassword(){
     }catch(e){ err.textContent='Email login failed. Check email/password.'; err.classList.remove('hidden'); return; }
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff;
     if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
+    if(PASSWORD_TARGET==='items'){
+      const allowed=CURRENT_PERMISSIONS.itemViewOrder!==undefined?CURRENT_PERMISSIONS.itemViewOrder===true:mapped.itemViewOrder===true;
+      if(!allowed){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Item View / Order access is not allowed for this account.'; err.classList.remove('hidden'); return; }
+    }
     document.getElementById('enterPass').value=''; closePassword();
-    const proceed=()=>{ if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else enterManage(); };
+    const proceed=()=>{ if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else if(PASSWORD_TARGET==='items'){ showScreen(null); focusSearch(); } else enterManage(); };
     if(mustChange) showForceChangePassword(proceed); else proceed();
     return;
   }
@@ -1138,6 +1144,14 @@ async function submitPassword(){
   if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){
     CURRENT_ROLE=null; CURRENT_STAFF='';
     err.textContent='Contact manager'; err.classList.remove('hidden'); return;
+  }
+  if(PASSWORD_TARGET==='items'){
+    const allowedNames=['Ashiq','Sruthi'];
+    if(!(CURRENT_ROLE==='admin'||CURRENT_ROLE==='supervisor'||allowedNames.includes(CURRENT_STAFF))){
+      CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Item View / Order access is not allowed for this account.'; err.classList.remove('hidden'); return;
+    }
+    document.getElementById('enterPass').value=''; closePassword();
+    showScreen(null); focusSearch(); return;
   }
   document.getElementById('enterPass').value = '';
   closePassword();
