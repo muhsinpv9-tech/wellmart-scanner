@@ -1063,7 +1063,7 @@ function exportPDF(){
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
-const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'Muhsin',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true}};
+const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'Muhsin',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:false,utility:false,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true}};
 let HOME_EMAIL=''; let CURRENT_UID='';
 const DESIGNATIONS=['Admin','Manager','Cashier','Salesman','Delivery Boy','Store Keeper'];
 const DESIGNATION_RIGHTS={
@@ -1096,7 +1096,7 @@ function mappedForEmail(email,access){
   return {role:role,staff:name,itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:role==='admin',customerPreview:true,staffProfile:true};
 }
 const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',utility:'utility',viewonly:'itemViewOnly'};
-function permAllowed(key,mapped){ if(key==='itemViewOnly') return true; if(key==='utility') return true; const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
+function permAllowed(key,mapped){ if(HOME_EMAIL==='sruthi@wellmartdip.com'&&(key==='manageStatusOrder'||key==='utility')) return false; if(key==='itemViewOnly') return true; if(key==='utility') return true; const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
 function applyHomePermissions(){
   const mapped=mappedForEmail(HOME_EMAIL);
   if(typeof applyCashTabPermissions==='function') applyCashTabPermissions();
@@ -1251,7 +1251,7 @@ function resetOrderFilters(){
   OM_SORT='newest'; OM_STAFF_FILTER=''; OM_ORDERNO_FILTER='';
 }
 function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); return; } hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
-function backUtility(){ VIEW_ONLY=false; applyViewOnly(); if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
+function backUtility(){ if(HOME_EMAIL==='sruthi@wellmartdip.com'){ backHome(); return; } VIEW_ONLY=false; applyViewOnly(); if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
 function openSection(name){
   if(!HOME_EMAIL){ showToast('Login first'); const e=document.getElementById('homeEmail'); if(e)e.focus(); return; }
   if(!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
