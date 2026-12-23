@@ -16,6 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <link rel="stylesheet" href="style.css">
+<script>try{if(new URLSearchParams(location.search).get("native")==="1")document.documentElement.classList.add("nativeEmbed");}catch(e){}</script>
 <style>
 #homeScreen button[data-tab]{background:#dcfce7!important;color:#15803d!important;border:1px solid #86efac;box-shadow:none!important}
 #homeScreen button[data-tab="manage"],#homeScreen button[data-tab="check"],#homeScreen button[data-tab="customer"]{background:#e0f2fe!important;color:#155e86!important;border-color:#7dd3fc}
@@ -27,6 +28,7 @@ button{border-radius:999px}
 .loginGlass{background:linear-gradient(155deg,rgba(120,60,140,.45),rgba(190,50,70,.35) 45%,rgba(90,120,230,.45));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.25);border-radius:36px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
 .loginField{background:transparent!important;border:0;border-bottom:1px solid rgba(255,255,255,.75);border-radius:0;padding:10px 2px;color:#fff;outline:none;width:100%}
 .loginField::placeholder{color:rgba(255,255,255,.85)}
+html.nativeEmbed #homeLogin,html.nativeEmbed #homeTitle{display:none!important}
 </style></head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
 <!-- HOME SCREEN -->
@@ -540,7 +542,7 @@ button{border-radius:999px}
   </div>
 </div>
 
-<script src="app.js?v=20261223z58"></script>
+<script src="app.js?v=20261223z59"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

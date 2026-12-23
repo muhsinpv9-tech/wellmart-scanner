@@ -991,8 +991,8 @@ async function homeLogout(){
   applyHomePermissions(); showScreen('homeScreen');
 }
 function proceedSection(target){
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z58'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z58'; return; }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z59'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z59'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
   else if(target==='items'){ showScreen(null); applyExportVisibility(); focusSearch(); }
@@ -1001,6 +1001,7 @@ function proceedSection(target){
   else enterManage();
 }
 /* Native app bridge: token is verified with Firebase, never taken from URL. */
+const NATIVE_SECTION=(()=>{try{const q=new URLSearchParams(location.search);return q.get('native')==='1'?(q.get('section')||'home'):'';}catch(e){return '';}})();
 window.__wellmartNativeAuth=async function(token,email,section){
   try{
     email=(email||'').trim().toLowerCase();
@@ -1022,9 +1023,9 @@ window.__wellmartNativeAuth=async function(token,email,section){
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email;
     applyHomePermissions();
     const target=section||'home';
-    if(target==='home'){ showScreen('homeScreen'); return; }
+    if(target==='home'){ showScreen('homeScreen'); window.__wmNativeDone=true; return; }
     if(!permAllowed(TAB_PERM[target],mapped)){ showScreen('homeScreen'); return; }
-    proceedSection(target);
+    proceedSection(target); window.__wmNativeDone=true;
   }catch(e){}
 };
 document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); applyExportVisibility();
@@ -1045,7 +1046,8 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
       if(mapped.role==='admin') mustChange=false;
     }catch(e){}
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email;
-    const done=()=>{applyHomePermissions();applyExportVisibility();};
+    const done=()=>{applyHomePermissions();applyExportVisibility();
+      if(NATIVE_SECTION&&NATIVE_SECTION!=='home'&&permAllowed(TAB_PERM[NATIVE_SECTION],mapped)){window.__wmNativeDone=true;proceedSection(NATIVE_SECTION);}};
     if(mustChange) showForceChangePassword(done); else done();
   }); }catch(e){}
 });
