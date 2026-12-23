@@ -2103,7 +2103,7 @@ function renderOrders(){
   expireNoStock();
   const box=document.getElementById('ordersList'); if(!box) return;
   document.querySelectorAll('#statusFilters button').forEach(b=>{
-    b.className='flex-1 py-2.5 rounded-full font-black text-xs'; b.setAttribute('style',(b.dataset.f==='pending'?'background:#2e2a20;color:#d3be93;border:1px solid #6b5d3f':'background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a')+(b.dataset.f===ORDER_FILTER?';box-shadow:inset 0 0 0 2px '+(b.dataset.f==='pending'?'#a68b4b':'#5d8a6a'):''));
+    b.className='flex-1 py-2.5 rounded-full font-black text-xs'; const sel=b.dataset.f===ORDER_FILTER; b.setAttribute('style',b.dataset.f==='pending'?(sel?'background:#6b5726;color:#fff3d6;border:2px solid #d9b45c;box-shadow:inset 0 0 0 2px #d9b45c,0 0 0 1px #d9b45c':'background:#2e2a20;color:#d3be93;border:1px solid #6b5d3f'):(sel?'background:#2f6b45;color:#e6f7ec;border:2px solid #7fc79a;box-shadow:inset 0 0 0 2px #7fc79a,0 0 0 1px #7fc79a':'background:#1e2e24;color:#a9c7b2;border:1px solid #3f5d4a'));
   });
   const mf=document.getElementById('markerFilters');
   if(mf){
@@ -2112,8 +2112,8 @@ function renderOrders(){
       ? [['all','ALL'],['new','🟢 NEW'],['reorder','🟡 RE ORDER']]
       : [['all','ALL'],['notreceived','🔴 NOT RECVD']];
     const fActive=OM_SORT!=='newest'||OM_ORDERNO_FILTER||(isAdminLike()&&OM_STAFF_FILTER);
-    mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1 px-1 rounded-full font-bold text-[10px] whitespace-nowrap" style="${MARKER_FILTER===m?'background:#1e2a31;color:#a9c3cf;border:1px solid #4a6a78;box-shadow:inset 0 0 0 2px #5d8296':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">${label}</button>`).join('')
-      +`<button onclick="toggleOmFilter()" class="flex-none px-3 py-1 rounded-full font-black text-[10px] whitespace-nowrap" style="${fActive?'background:#1e2a31;color:#a9c3cf;border:1px solid #4a6a78;box-shadow:inset 0 0 0 2px #5d8296':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">⚙ FILTER</button>`;
+    mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1 px-1 rounded-full font-bold text-[10px] whitespace-nowrap" style="${MARKER_FILTER===m?'background:#2c5a73;color:#eaf6fb;border:2px solid #8fc3dd;box-shadow:inset 0 0 0 2px #8fc3dd':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">${label}</button>`).join('')
+      +`<button onclick="toggleOmFilter()" class="flex-none px-3 py-1 rounded-full font-black text-[10px] whitespace-nowrap" style="${fActive?'background:#2c5a73;color:#eaf6fb;border:2px solid #8fc3dd;box-shadow:inset 0 0 0 2px #8fc3dd':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">⚙ FILTER</button>`;
   }
   const counts={new:0,placed:0,nostock:0,notreceived:0};
   ORDERS.forEach(o=>{
