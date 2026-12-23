@@ -1099,6 +1099,7 @@ const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCas
 function permAllowed(key,mapped){ if(key==='itemViewOnly') return true; if(key==='utility') return true; const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
 function applyHomePermissions(){
   const mapped=mappedForEmail(HOME_EMAIL);
+  if(typeof applyCashTabPermissions==='function') applyCashTabPermissions();
   document.querySelectorAll('[data-tab]').forEach(b=>{
     const key=TAB_PERM[b.getAttribute('data-tab')];
     b.style.display=(HOME_EMAIL&&permAllowed(key,mapped))?'':'none';
@@ -1178,7 +1179,7 @@ function proceedSection(target){
   else if(target==='items'){ VIEW_ONLY=false; applyViewOnly(); showScreen(null); applyExportVisibility(); startOrders(); renderOrderStatus(); focusSearch(); }
   else if(target==='viewonly'){ VIEW_ONLY=true; applyViewOnly(); showScreen(null); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
-  else if(target==='petty'){ showScreen('pettyScreen'); loadCash(); }
+  else if(target==='petty'){ showScreen('pettyScreen'); applyCashTabPermissions(); loadCash(); }
   else enterManage();
 }
 /* Native app bridge: token is verified with Firebase, never taken from URL. */
@@ -2018,8 +2019,19 @@ function toggleCashDetails(which){
   const count=(CASH.expenses||[]).length+(CASH.tempPays||[]).length+(CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT).length;
   btn.textContent=(show?'🙈 HIDE ':'👁 VIEW ')+(which==='balance'?'OPENING BALANCE DETAILS':'PURCHASE / EXPENSE DETAILS ('+count+')');
 }
+function cashTabAllowed(t){ return HOME_EMAIL!=='sruthi@wellmartdip.com' || t==='main' || t==='counter'; }
+function applyCashTabPermissions(){
+  const tabs=document.getElementById('cashTabs'); if(!tabs) return;
+  let visible=0;
+  tabs.querySelectorAll('button').forEach(b=>{ const ok=cashTabAllowed(b.dataset.t); b.style.display=ok?'':'none'; if(ok) visible++; });
+  tabs.style.gridTemplateColumns='repeat('+Math.max(visible,1)+',minmax(0,1fr))';
+  if(!cashTabAllowed(CASH_TAB)) CASH_TAB='main';
+  ['main','income','bank','counter','close'].forEach(x=>{const el=document.getElementById('cashTab-'+x); if(el) el.classList.toggle('hidden',x!==CASH_TAB);});
+}
 function setCashTab(t){
+  if(!cashTabAllowed(t)) t='main';
   CASH_TAB=t;
+  applyCashTabPermissions();
   document.querySelectorAll('#cashTabs button').forEach(b=>{
     b.className='h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center'; b.style.cssText=b.dataset.t===t?'background:#fde68a;color:#92400e;border:2px solid #d97706':'background:#fef3c7;color:#b45309;border:1px solid #fcd34d';
   });
