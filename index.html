@@ -3,15 +3,15 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z48">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z49">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WELL MART">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z48">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z49">
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z48';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z49';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -309,7 +309,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z48"></script>
+  <script async src="default-banner.js?v=20261223z49"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -995,6 +995,7 @@ let BIZ_MASTER_SYNC=false;
 function masterKey(barcode,biz){return (!biz||biz==='market')?'master-'+barcode:biz+'-'+barcode;}
 function bizFromId(id){id=String(id||'');return id.indexOf('cafe-')===0?'cafe':(id.indexOf('mobile-')===0?'mobile':'market');}
 function rebuildMasterByKey(){MASTER_BY_KEY={};BIZS.forEach(b=>{(MASTERS[b.id]||[]).forEach(o=>{MASTER_BY_KEY[o.id]=o;});});MASTER=MASTERS[MANAGE_BIZ]||[];}
+const WELLMART_PREVIEW=new URLSearchParams(location.search).get('preview')==='1';
 const ADMIN=false; /* customer root: shop side is not available here */
 
 
@@ -1088,14 +1089,16 @@ async function staffAuthLogin(){
   if(mc==='inactive'){await AUTH.signOut();err.textContent='Access disabled. Contact manager.';return;}
   if(mc==='nodelivery'){await AUTH.signOut();err.textContent='Delivery Management access is not allowed for this account. Use Main App.';return;}
   STAFF_AUTH_USER={email:email,role:STAFF_AUTH_MAP[email].role,name:STAFF_AUTH_MAP[email].name};
-  const enter=()=>{document.getElementById('staffAuthOverlay').style.display='none'; toast('Welcome '+STAFF_AUTH_USER.name+'!');};
+  const enter=()=>{applyManageTabVisibility();document.getElementById('staffAuthOverlay').style.display='none'; toast('Welcome '+STAFF_AUTH_USER.name+'!');};
   if(mc) showForceChangePassword(enter); else enter();
  }catch(e){err.textContent='Login failed. Check email/password.';}
 }
+function canManageSectionWeb(){return sessionStorage.getItem('wm_old_unlock')==='1'||(STAFF_AUTH_USER&&STAFF_AUTH_USER.email==='muhsin@wellmartdip.com');}
+function applyManageTabVisibility(){const b=document.getElementById('manageTab');if(b)b.classList.toggle('hidden',!(ADMIN&&canManageSectionWeb()));}
 function staffOldUnlock(){
  const em=document.getElementById('staffAuthEmail'),pa=document.getElementById('staffAuthPass'),err=document.getElementById('staffAuthErr');
  if(em.dataset.old!=='1'){em.dataset.old='1';em.value='Shop';em.disabled=true;pa.value='';pa.placeholder='Old shop code';err.textContent='Enter old shop code, then press Use old shop code again.';pa.focus();return;}
- if(pa.value.trim()==='1234'){sessionStorage.setItem('wm_old_unlock','1');document.getElementById('staffAuthOverlay').style.display='none';}
+ if(pa.value.trim()==='1234'){sessionStorage.setItem('wm_old_unlock','1');applyManageTabVisibility();document.getElementById('staffAuthOverlay').style.display='none';}
  else err.textContent='Wrong code';
 }
 try{ if(AUTH) AUTH.onAuthStateChanged(async u=>{
@@ -1103,7 +1106,7 @@ try{ if(AUTH) AUTH.onAuthStateChanged(async u=>{
   if(ADMIN){const mc=await staffMustChange(u);
    if(mc==='inactive'||mc==='nodelivery'){await AUTH.signOut();STAFF_AUTH_USER=null;staffAuthGate();const e2=document.getElementById('staffAuthErr');if(e2)e2.textContent=mc==='nodelivery'?'Delivery Management access is not allowed for this account. Use Main App.':'Access disabled. Contact manager.';return;}
    if(mc){staffAuthGate();showForceChangePassword(()=>{const ov=document.getElementById('staffAuthOverlay');if(ov)ov.style.display='none';});return;}}
-  const ov=document.getElementById('staffAuthOverlay'); if(ov)ov.style.display='none';}
+  applyManageTabVisibility();const ov=document.getElementById('staffAuthOverlay'); if(ov)ov.style.display='none';}
  else if(ADMIN) staffAuthGate();
 });}catch(e){}
 
@@ -1120,7 +1123,7 @@ if(ADMIN){
  const lo=document.getElementById('shopLogoutBtn');if(lo)lo.classList.remove('hidden');
  document.getElementById('ordersTab').classList.remove('hidden');
  document.getElementById('deliveredTab').classList.remove('hidden');
- document.getElementById('manageTab').classList.remove('hidden');
+ applyManageTabVisibility();
  document.getElementById('cartTab').classList.add('hidden');
 }else{document.body.classList.add('cust');}
 let CUSTOMER=null; try{ CUSTOMER=JSON.parse(localStorage.getItem('wellmart_customer')||'null'); }catch(e){ CUSTOMER=null; }
@@ -1617,7 +1620,7 @@ function setTab(t){
  if(ADMIN&&t==='login')t='offers';
  if(t==='orders'&&!ADMIN)t='offers';
  if(t==='delivered'&&!ADMIN)t='offers';
- if(t==='manage'&&!ADMIN)t='offers';
+ if(t==='manage'&&(!ADMIN||!canManageSectionWeb())){if(ADMIN)toast('MANAGE is for admin only');t='offers';}
  if(t==='viewoffers'&&!ADMIN)t='offers';
  if(t==='items')t='manage';
  if(t==='shopping')t='offers'; /* no customer catalogue */
@@ -1645,7 +1648,7 @@ function qtyControl(key){
  return '<div class="flex items-center gap-2"><button class="qty-btn" onclick="event.stopPropagation();changeQty(\''+key+'\',-1)">−</button><span class="font-black text-lg min-w-[24px] text-center '+(LAST_QTY_KEY===key?'qty-pop':'')+'">'+q+'</span><button class="qty-btn" onclick="event.stopPropagation();changeQty(\''+key+'\',1)">+</button></div>';
 }
 const CATALOG={};
-function addItem(key){
+function addItem(key){if(WELLMART_PREVIEW){toast('Customer Preview — read only');return;}
  if(key.indexOf('master-')===0)return; /* catalogue items are not orderable */
  const isOffer=true;
  if(isOffer&&(SHOP.paused||allBizOff())){toast('We will come soon');return;}
@@ -1657,7 +1660,7 @@ function addItem(key){
  if(CART[key])CART[key].qty++;else CART[key]={name:it.name,price:it.price,qty:1};
  LAST_QTY_KEY=key;saveCart(true);toast('Added: '+it.name);refreshLists();
 }
-function changeQty(key,d){if(appOff()){updateAppLiveUI();return;}if(!CART[key])return;CART[key].qty+=d;if(CART[key].qty<=0)delete CART[key];LAST_QTY_KEY=key;saveCart(true);refreshLists();}
+function changeQty(key,d){if(WELLMART_PREVIEW){toast('Customer Preview — read only');return;}if(appOff()){updateAppLiveUI();return;}if(!CART[key])return;CART[key].qty+=d;if(CART[key].qty<=0)delete CART[key];LAST_QTY_KEY=key;saveCart(true);refreshLists();}
 function findOffer(id){return OFFERS.find(o=>o.id===id);}
 function backFromItem(){setTab(ITEM_BACK||'offers');}
 function openItem(id){
@@ -1682,7 +1685,7 @@ function openItem(id){
  setTab('item');
 }
 function itemQtyChange(d){ITEM_QTY=Math.max(1,ITEM_QTY+d);const q=document.getElementById('itemQty');q.textContent=ITEM_QTY;q.classList.remove('qty-pop');void q.offsetWidth;q.classList.add('qty-pop');}
-function addFromItem(){
+function addFromItem(){if(WELLMART_PREVIEW){toast('Customer Preview — read only');return;}
  const o=findOffer(ITEM_ID);if(!o||!(o.price>0))return;
  if(ITEM_ID.indexOf('master-')!==0&&SHOP.paused){toast('We will come soon');return;}
  CATALOG[ITEM_ID]={name:o.name,price:o.price};
@@ -1831,7 +1834,7 @@ let PENDING_MERGE=null; /* {prev, candidate} while modal open */
 function orderItemsHtml(items){
  return (items||[]).map(orderItemLineHtml).join('');
 }
-function placeOrder(){
+function placeOrder(){if(WELLMART_PREVIEW){toast('Customer Preview — read only');return;}
  if(appOff()){updateAppLiveUI();return;}
  if(!CUSTOMER){setTab('login');return;}
  const phone=CUSTOMER.mobile;
@@ -4431,7 +4434,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z48',badge:'icon.svg?v=20261223z48',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z49',badge:'icon.svg?v=20261223z49',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
@@ -4470,4 +4473,4 @@ startShopSync();startItemsSync();if(ADMIN){loadMaster();startBannerAdminSync();}
 updateCustomerUI();updateBadge();setPayment('CASH');startTracking();
 if(!ADMIN&&!CUSTOMER)setTab('login');
 </script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("service-worker.js").catch(function(){});}</script>
-</body></html>
+<script>if(WELLMART_PREVIEW){document.addEventListener('DOMContentLoaded',function(){var d=document.createElement('div');d.textContent='👁️ CUSTOMER PREVIEW — READ ONLY';d.style.cssText='position:sticky;top:0;z-index:999;background:#0f172a;color:#fff;text-align:center;font-weight:900;padding:8px;font-size:13px';document.body.prepend(d);});}</script></body></html>

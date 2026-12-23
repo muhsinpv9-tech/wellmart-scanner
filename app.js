@@ -907,7 +907,93 @@ function exportPDF(){
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
-const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true,pettyCash:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false}};
+const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'Muhsin',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true}};
+let HOME_EMAIL='';
+const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview'};
+function permAllowed(key,mapped){ const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
+function applyHomePermissions(){
+  const mapped=AUTH_EMAIL_MAP[HOME_EMAIL];
+  document.querySelectorAll('[data-tab]').forEach(b=>{
+    const key=TAB_PERM[b.getAttribute('data-tab')];
+    b.style.display=(!HOME_EMAIL||permAllowed(key,mapped))?'':'none';
+  });
+  const login=document.getElementById('homeLogin'), user=document.getElementById('homeUser');
+  if(login) login.classList.toggle('hidden',!!HOME_EMAIL);
+  if(user){ user.classList.toggle('hidden',!HOME_EMAIL); user.classList.toggle('flex',!!HOME_EMAIL); }
+  const nm=document.getElementById('homeUserName');
+  if(nm&&mapped) nm.textContent=(mapped.role==='admin'?'ADMIN':'STAFF')+' • '+mapped.staff.toUpperCase();
+}
+async function staffEmailLogin(email,password){
+  const mapped=AUTH_EMAIL_MAP[email];
+  if(!mapped) throw new Error('not-allowed');
+  if(!DB) initFirebase();
+  if(!AUTH) throw new Error('auth unavailable');
+  const cred=await AUTH.signInWithEmailAndPassword(email,password);
+  let mustChange=false;
+  try{ const ad=await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).get();
+    if(ad.exists && ad.data().active===false) throw new Error('inactive');
+    if(ad.exists && ad.data().role) mapped.role=ad.data().role;
+    CURRENT_PERMISSIONS=(ad.exists&&ad.data().permissions)||{};
+    mustChange = ad.exists ? ad.data().mustChangePassword===true : mapped.role!=='admin';
+    if(mapped.role==='admin' && mustChange){ mustChange=false;
+      try{ await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).set({mustChangePassword:false},{merge:true}); }catch(e2){} }
+  }catch(e){ if(e.message==='inactive') throw e; }
+  CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email;
+  return {mapped,mustChange};
+}
+async function homeLogin(){
+  const email=(document.getElementById('homeEmail')?.value||'').trim().toLowerCase();
+  const pass=document.getElementById('homePass')?.value||'';
+  const err=document.getElementById('homeLoginErr');
+  try{
+    const r=await staffEmailLogin(email,pass);
+    document.getElementById('homePass').value='';
+    if(err) err.classList.add('hidden');
+    const done=()=>applyHomePermissions();
+    if(r.mustChange) showForceChangePassword(done); else done();
+  }catch(e){
+    if(err){ err.textContent=e.message==='inactive'?'Access disabled. Contact manager.':'Login failed. Check email/password.'; err.classList.remove('hidden'); }
+  }
+}
+async function homeLogout(){
+  HOME_EMAIL=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={};
+  try{ if(AUTH) await AUTH.signOut(); }catch(e){}
+  applyHomePermissions(); showScreen('homeScreen');
+}
+function proceedSection(target){
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z49'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z49'; return; }
+  if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); }
+  else if(target==='items'){ showScreen(null); focusSearch(); }
+  else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
+  else if(target==='petty'){ showScreen('pettyScreen'); loadCash(); }
+  else enterManage();
+}
+/* Native app bridge: token is verified with Firebase, never taken from URL. */
+window.__wellmartNativeAuth=async function(token,email,section){
+  try{
+    email=(email||'').trim().toLowerCase();
+    const mapped=AUTH_EMAIL_MAP[email]; if(!mapped||!token) return;
+    const key=(typeof firebaseConfig!=='undefined'&&firebaseConfig.apiKey)||'';
+    const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
+    const data=await res.json();
+    const u=data&&data.users&&data.users[0];
+    if(!u||(u.email||'').toLowerCase()!==email) return;
+    if(!DB) initFirebase();
+    try{ const ad=await DB.collection('pettycash').doc('staff-access-'+u.localId).get();
+      if(ad.exists&&ad.data().active===false) return;
+      if(ad.exists&&ad.data().role) mapped.role=ad.data().role;
+      CURRENT_PERMISSIONS=(ad.exists&&ad.data().permissions)||{};
+    }catch(e){}
+    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email;
+    applyHomePermissions();
+    const target=section||'home';
+    if(target==='home'){ showScreen('homeScreen'); return; }
+    if(!permAllowed(TAB_PERM[target],mapped)){ showScreen('homeScreen'); return; }
+    proceedSection(target);
+  }catch(e){}
+};
+document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); });
 let CURRENT_PERMISSIONS={};
 let AUTH=null;
 let PASSWORD_TARGET = 'manage';
@@ -938,15 +1024,17 @@ function resetOrderFilters(){
   if(sf){ sf.innerHTML='<option value="">All Staff</option>'; sf.disabled=false; sf.value=''; }
   if(cf){ cf.innerHTML='<option value="">All Categories</option>'; cf.value=''; }
 }
-function backHome(){ CURRENT_ROLE = null; CURRENT_STAFF=''; resetOrderFilters(); showScreen('homeScreen'); }
+function backHome(){ resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
 function openSection(name){
-  if(name === 'items'){ CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; PASSWORD_TARGET='items'; openPassword(); }
-  else if(name === 'petty'){ CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; PASSWORD_TARGET='petty'; openPassword(); }
-  else if(name === 'check'){ CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; PASSWORD_TARGET='check'; openPassword(); }
-  else if(name === 'manage' || name === 'admin'){
-    CURRENT_ROLE = null; CURRENT_STAFF=''; PASSWORD_TARGET=name;
-    openPassword();
+  if(name==='delivery'||name==='customer'){
+    if(HOME_EMAIL && !permAllowed(TAB_PERM[name],AUTH_EMAIL_MAP[HOME_EMAIL])){ showToast('Access is not allowed for this account.'); return; }
+    proceedSection(name); return;
   }
+  if(HOME_EMAIL){
+    if(!permAllowed(TAB_PERM[name],AUTH_EMAIL_MAP[HOME_EMAIL])){ showToast('Access is not allowed for this account.'); return; }
+    proceedSection(name); return;
+  }
+  PASSWORD_TARGET=name; openPassword();
 }
 function enterManage(){
   resetOrderFilters();
@@ -1103,39 +1191,15 @@ async function submitPassword(){
   const err = document.getElementById('passwordError');
   const email=(document.getElementById('enterEmail')?.value||'').trim().toLowerCase();
   if(email){
-    const mapped=AUTH_EMAIL_MAP[email];
-    if(!mapped){ err.textContent='This email is not allowed'; err.classList.remove('hidden'); return; }
-    try{
-      if(!DB) initFirebase();
-      if(!AUTH) throw new Error('auth unavailable');
-      const cred=await AUTH.signInWithEmailAndPassword(email,document.getElementById('enterPass').value);
-      var mustChange=false;
-      try{ const ad=await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).get();
-        if(ad.exists && ad.data().active===false) throw new Error('inactive');
-        if(ad.exists && ad.data().role) mapped.role=ad.data().role;
-        CURRENT_PERMISSIONS=(ad.exists&&ad.data().permissions)||{};
-        mustChange = ad.exists ? ad.data().mustChangePassword===true : mapped.role!=='admin';
-        if(mapped.role==='admin' && mustChange){ mustChange=false;
-          try{ await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).set({mustChangePassword:false},{merge:true}); }catch(e2){} }
-      }catch(e){ if(e.message==='inactive') throw e; }
-    }catch(e){ err.textContent='Email login failed. Check email/password.'; err.classList.remove('hidden'); return; }
-    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff;
-    if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
-  if(PASSWORD_TARGET==='items'){
-      const allowed=CURRENT_PERMISSIONS.itemViewOrder!==undefined?CURRENT_PERMISSIONS.itemViewOrder===true:mapped.itemViewOrder===true;
-      if(!allowed){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Item View / Order access is not allowed for this account.'; err.classList.remove('hidden'); return; }
+    let r;
+    try{ r=await staffEmailLogin(email,document.getElementById('enterPass').value); }
+    catch(e){ err.textContent=e.message==='inactive'?'Access disabled. Contact manager.':'Email login failed. Check email/password.'; err.classList.remove('hidden'); return; }
+    if(!permAllowed(TAB_PERM[PASSWORD_TARGET],r.mapped)){
+      err.textContent='Access is not allowed for this account.'; err.classList.remove('hidden'); return;
     }
-    if(PASSWORD_TARGET==='petty'){
-      const allowed=CURRENT_PERMISSIONS.pettyCash!==undefined?CURRENT_PERMISSIONS.pettyCash===true:mapped.pettyCash===true;
-      if(!allowed){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Petty Cash access is not allowed for this account.'; err.classList.remove('hidden'); return; }
-    }
-    if(PASSWORD_TARGET==='check'){
-      const allowed=CURRENT_PERMISSIONS.itemCheck!==undefined?CURRENT_PERMISSIONS.itemCheck===true:mapped.itemCheck===true;
-      if(!allowed){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Item Check access is not allowed for this account.'; err.classList.remove('hidden'); return; }
-    }
-    document.getElementById('enterPass').value=''; closePassword();
-    const proceed=()=>{ if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else if(PASSWORD_TARGET==='items'){ showScreen(null); focusSearch(); } else if(PASSWORD_TARGET==='check'){ showScreen('checkScreen'); openItemCheck(); } else if(PASSWORD_TARGET==='petty'){ showScreen('pettyScreen'); loadCash(); } else enterManage(); };
-    if(mustChange) showForceChangePassword(proceed); else proceed();
+    document.getElementById('enterPass').value=''; closePassword(); applyHomePermissions();
+    const proceed=()=>proceedSection(PASSWORD_TARGET);
+    if(r.mustChange) showForceChangePassword(proceed); else proceed();
     return;
   }
   const entered = await hashPass(document.getElementById('enterPass').value.trim().toLowerCase());

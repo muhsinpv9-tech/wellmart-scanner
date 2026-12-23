@@ -19,16 +19,26 @@
 </head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
 <!-- HOME SCREEN -->
-<div id="homeScreen" class="fixed inset-0 z-[80] bg-slate-900 flex flex-col items-center justify-center px-6">
+<div id="homeScreen" class="fixed inset-0 z-[80] bg-slate-900 flex flex-col items-center justify-start overflow-y-auto px-6 py-8">
   <img src="icon.svg" class="w-20 h-20 rounded-3xl mb-4" alt="Wellmart">
   <div class="font-black text-4xl tracking-wide">WELLMART</div>
-  <div class="text-emerald-300 text-sm mb-10">Supermarket</div>
+  <div class="text-emerald-300 text-sm mb-4">Supermarket</div>
+  <div id="homeLogin" class="w-full max-w-sm bg-slate-800 border border-slate-700 rounded-3xl p-4 mb-4">
+    <div class="font-black text-sm mb-2">STAFF LOGIN</div>
+    <input id="homeEmail" type="email" autocapitalize="off" autocomplete="username" placeholder="Staff email" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2">
+    <input id="homePass" type="password" autocapitalize="off" autocomplete="current-password" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+    <div id="homeLoginErr" class="hidden text-red-400 text-xs font-bold mt-2"></div>
+    <button onclick="homeLogin()" class="w-full mt-3 bg-emerald-600 text-white py-3 rounded-2xl font-black tracking-widest">LOGIN</button>
+  </div>
+  <div id="homeUser" class="hidden w-full max-w-sm mb-4 flex items-center justify-between bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3"><span id="homeUserName" class="font-black text-sm"></span><button onclick="homeLogout()" class="bg-slate-700 px-3 py-1.5 rounded-full text-xs font-black">LOGOUT</button></div>
   <div class="w-full max-w-sm space-y-3">
-    <button onclick="openSection('items')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">🔍 ITEM VIEW / ORDER</button>
-    <button onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 MANAGE STATUS ORDER</button>
-    <button onclick="openSection('petty')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-amber-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">💵 PETTY CASH</button>
-    <button onclick="openSection('admin')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">🛡️ ADMIN</button>
-    <button onclick="openSection('check')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">🔎 ITEM CHECK</button>
+    <button data-tab="items" onclick="openSection('items')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">🔍 ITEM VIEW / ORDER</button>
+    <button data-tab="manage" onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 MANAGE STATUS ORDER</button>
+    <button data-tab="petty" onclick="openSection('petty')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-amber-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">💵 PETTY CASH</button>
+    <button data-tab="admin" onclick="openSection('admin')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">🛡️ ADMIN</button>
+    <button data-tab="check" onclick="openSection('check')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">🔎 ITEM CHECK</button>
+    <button data-tab="delivery" onclick="openSection('delivery')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#128c4b,#065f46)">🛵 DELIVERY MANAGEMENT</button>
+    <button data-tab="customer" onclick="openSection('customer')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#334155,#0f172a)">👁️ CUSTOMER PREVIEW</button>
   </div>
 </div>
 
@@ -504,7 +514,7 @@
   </div>
 </div>
 
-<script src="app.js?v=146"></script>
+<script src="app.js?v=20261223z49"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
