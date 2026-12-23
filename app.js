@@ -2184,6 +2184,11 @@ function renderCash(){
   [1,2].forEach(n=>{ const rec=shiftStartRec(n); const btn=document.getElementById('startShift'+n+'Btn'); const st=document.getElementById('startShift'+n+'Status');
     if(btn){ btn.disabled=!!rec; btn.textContent=rec?'✅ SHIFT '+n+' STARTED':'▶ START SHIFT '+n; btn.style.opacity=rec?'0.65':'1'; }
     if(st) st.textContent=rec?('Shift '+n+': '+rec.name+' • '+new Date(rec.t).toLocaleString()+' • Change AED '+fmt(rec.counterChange)+' • Given AED '+fmt(rec.givenCash)):('Shift '+n+' not started'); });
+  const startedShiftCount=[1,2].filter(n=>shiftStartRec(n)).length;
+  const closeCounterCard=document.getElementById('closeCounterCard');
+  if(closeCounterCard) closeCounterCard.classList.toggle('hidden',!(startedShiftCount>dayShifts().length));
+  const closedShiftsHeading=document.getElementById('closedShiftsHeading');
+  if(closedShiftsHeading) closedShiftsHeading.classList.toggle('hidden',!(CASH.counterCloses||[]).length);
   set('ccPayments',fmt(ccCalc.payments)); set('ccGiven',fmt(ccCalc.given)); set('ccPaymentsLabel',paymentsLabel(dayShifts().length+1).toUpperCase());
   const ccChangeEl=document.getElementById('ccChange');
   if(ccChangeEl&&ccChangeEl.readOnly&&document.activeElement!==ccChangeEl) ccChangeEl.value=fmt(counterChangeDefault());
@@ -2653,6 +2658,7 @@ function toggleCcChangeEdit(){
   renderCash();
 }
 async function closeCounter(){
+  if(!([1,2].filter(n=>shiftStartRec(n)).length>dayShifts().length)){ showToast('Start shift first'); return; }
   const cash=Number(document.getElementById('ccCash').value||0), cardMag=Number(document.getElementById('ccCardMag').value||0), cardNet=Number(document.getElementById('ccCardNet').value||0), card=cardMag+cardNet, sys=Number(document.getElementById('ccSystem').value||0);
   const changeEl=document.getElementById('ccChange');
   if(!changeEl||changeEl.value.trim()===''||Number(changeEl.value)<0){ showToast('Enter counter change'); return; }

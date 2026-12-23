@@ -478,7 +478,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <div id="startShift1Status" class="text-[11px] text-slate-400 mt-2">Shift 1 not started</div>
         <div id="startShift2Status" class="text-[11px] text-slate-400 mt-1">Shift 2 not started</div>
       </div>
-      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+      <div id="closeCounterCard" class="bg-slate-800 border border-slate-700 rounded-2xl p-3 hidden">
         <div class="font-black text-sm mb-2">CLOSE COUNTER (SHIFT)</div>
         <label class="text-[11px] text-slate-400 font-bold">COUNTER CHANGE (KEPT IN COUNTER)</label>
         <div class="flex gap-2 mt-1">
@@ -499,7 +499,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <div id="ccStatus" class="mt-3 text-center font-black rounded-xl py-3 bg-slate-700">Enter amounts</div>
         <button onclick="closeCounter()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">CLOSE COUNTER</button>
       </div>
-      <div class="font-black text-sm mt-4 mb-2">CLOSED SHIFTS - VIEW / EDIT</div><div id="counterHistory" class="mt-3 space-y-2"></div>
+      <div id="closedShiftsHeading" class="font-black text-sm mt-4 mb-2 hidden">CLOSED SHIFTS - VIEW / EDIT</div><div id="counterHistory" class="mt-3 space-y-2"></div>
     </div>
 
     <div id="cashTab-close" class="mt-3 hidden">
@@ -687,7 +687,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z114"></script>
+<script src="app.js?v=20261223z117"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
