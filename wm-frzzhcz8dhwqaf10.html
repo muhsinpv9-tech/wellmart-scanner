@@ -21,6 +21,7 @@
 #homeScreen button[data-tab="manage"],#homeScreen button[data-tab="check"],#homeScreen button[data-tab="customer"]{background:#e0f2fe!important;color:#155e86!important;border-color:#7dd3fc}
 #homeScreen button[data-tab="petty"]{background:#fef3c7!important;color:#b45309!important;border-color:#fcd34d}
 #homeScreen button[data-tab="admin"]{background:#fee2e2!important;color:#b91c1c!important;border-color:#fca5a5}
+#homeScreen button[data-tab="profile"]{background:#ede9fe!important;color:#6d28d9!important;border-color:#c4b5fd}
 button{border-radius:999px}
 </style></head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
@@ -30,8 +31,8 @@ button{border-radius:999px}
   <div class="font-black text-4xl tracking-wide">WELLMART</div>
   <div class="text-emerald-300 text-sm mb-4">Supermarket</div>
   <div id="homeLogin" class="w-full max-w-sm bg-slate-800 border border-slate-700 rounded-3xl p-4 mb-4">
-    <div class="font-black text-sm mb-2">STAFF LOGIN</div>
-    <input id="homeEmail" type="email" autocapitalize="off" autocomplete="username" placeholder="Staff email" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2">
+    <div class="font-black text-sm mb-2">LOGIN</div>
+    <input id="homeEmail" type="email" autocapitalize="off" autocomplete="username" placeholder="Email" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2">
     <input id="homePass" type="password" autocapitalize="off" autocomplete="current-password" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
     <div id="homeLoginErr" class="hidden text-red-400 text-xs font-bold mt-2"></div>
     <button onclick="homeLogin()" class="w-full mt-3 bg-emerald-600 text-white py-3 rounded-2xl font-black tracking-widest">LOGIN</button>
@@ -44,8 +45,33 @@ button{border-radius:999px}
     <button data-tab="admin" onclick="openSection('admin')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">🛡️ ADMIN</button>
     <button data-tab="check" onclick="openSection('check')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">🔎 ITEM CHECK</button>
     <button data-tab="delivery" onclick="openSection('delivery')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#128c4b,#065f46)">🛵 DELIVERY MANAGEMENT</button>
+    <button data-tab="profile" onclick="openSection('profile')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">👤 STAFF PROFILE <span id="profileBadge"></span></button>
     <button data-tab="customer" onclick="openSection('customer')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#334155,#0f172a)">👁️ CUSTOMER PREVIEW</button>
   </div>
+</div>
+
+<!-- STAFF PROFILE -->
+<div id="profileScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
+  <div class="px-4 py-3 flex items-center gap-3" style="background:#ede9fe">
+    <button onclick="backHome()" class="px-3 h-9 rounded-full bg-white font-bold text-xs whitespace-nowrap shrink-0 text-violet-700 border border-violet-300">🏠 HOME</button>
+    <div class="font-black tracking-wide text-sm whitespace-nowrap text-violet-800">STAFF PROFILE</div>
+  </div>
+  <div class="flex-1 overflow-y-auto px-4 py-4"><div class="max-w-3xl mx-auto space-y-3">
+    <div class="bg-amber-100 border border-amber-300 text-amber-900 rounded-2xl p-3 text-xs font-bold">⚠️ Do not enter real Passport, Emirates ID or UID numbers until Firebase security lock is completed. Those fields are optional.</div>
+    <div id="profileStatus" class="bg-slate-800 border border-slate-700 rounded-2xl p-3 text-sm font-bold">Loading profile…</div>
+    <div id="profileAdminQueue"></div>
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+      <div class="flex items-center gap-2"><div class="font-black flex-1">MY APPROVED PROFILE</div><button id="profileEditBtn" onclick="toggleProfileEdit()" class="px-4 py-2 rounded-full bg-sky-100 text-sky-800 border border-sky-300 font-black text-xs">✏️ EDIT</button></div>
+      <div id="profileApproved" class="mt-2 text-sm text-slate-300">Loading…</div>
+    </div>
+    <div id="profileEditForm" class="hidden bg-slate-800 border border-violet-400/50 rounded-2xl p-3 space-y-1.5">
+      <div class="font-black text-center tracking-wide">CREATE / EDIT PROFILE</div>
+      <div class="text-[11px] text-slate-400 text-center">Changes will stay as a request until admin approves. Approved profile will not change before approval.</div>
+      <div id="profileFields"></div>
+      <button id="profileSubmitBtn" onclick="submitProfileRequest()" class="w-full py-3 rounded-full font-black bg-emerald-100 text-emerald-800 border border-emerald-300">SEND FOR ADMIN APPROVAL</button>
+      <button onclick="toggleProfileEdit(false)" class="w-full py-2.5 rounded-full font-black bg-slate-700">CANCEL</button>
+    </div>
+  </div></div>
 </div>
 
 <!-- ITEM CHECK -->
@@ -118,6 +144,8 @@ button{border-radius:999px}
           <button onclick="adminEditPetty()" class="px-4 rounded-xl font-black text-slate-900 text-sm" style="background:linear-gradient(145deg,#fbbf24,#d97706)">SAVE</button>
         </div>
       </div>
+      <div class="font-black tracking-wide">📝 PROFILE REQUESTS</div>
+      <div id="adminProfileQueue" class="space-y-2"></div>
       <div class="font-black tracking-wide">👥 STAFF MANAGEMENT</div>
       <div class="flex gap-2">
         <div class="relative flex-1 min-w-0">
@@ -502,7 +530,7 @@ button{border-radius:999px}
   </div>
 </div>
 
-<script src="app.js?v=20261223z55"></script>
+<script src="app.js?v=20261223z56"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

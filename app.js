@@ -913,12 +913,19 @@ function exportPDF(){
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
-const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'Muhsin',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true}};
-let HOME_EMAIL='';
-const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview'};
+const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'Muhsin',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true}};
+let HOME_EMAIL=''; let CURRENT_UID='';
+function mappedForEmail(email,access){
+  if(AUTH_EMAIL_MAP[email]) return AUTH_EMAIL_MAP[email];
+  const local=(email||'').split('@')[0]||'Staff';
+  const name=(access&&access.name)||local.replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  const role=(access&&access.role)||'staff';
+  return {role:role,staff:name,itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:role==='admin',customerPreview:true,staffProfile:true};
+}
+const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile'};
 function permAllowed(key,mapped){ const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
 function applyHomePermissions(){
-  const mapped=AUTH_EMAIL_MAP[HOME_EMAIL];
+  const mapped=mappedForEmail(HOME_EMAIL);
   document.querySelectorAll('[data-tab]').forEach(b=>{
     const key=TAB_PERM[b.getAttribute('data-tab')];
     b.style.display=(HOME_EMAIL&&permAllowed(key,mapped))?'':'none';
@@ -930,14 +937,17 @@ function applyHomePermissions(){
   if(nm&&mapped) nm.textContent=(mapped.role==='admin'?'ADMIN':'STAFF')+' • '+mapped.staff.toUpperCase();
 }
 async function staffEmailLogin(email,password){
-  const mapped=AUTH_EMAIL_MAP[email];
-  if(!mapped) throw new Error('not-allowed');
+  if(!/@wellmartdip\.com$/.test(email)) throw new Error('not-allowed');
+  let mapped=mappedForEmail(email);
   if(!DB) initFirebase();
   if(!AUTH) throw new Error('auth unavailable');
   const cred=await AUTH.signInWithEmailAndPassword(email,password);
   let mustChange=false;
+  CURRENT_UID=cred.user.uid;
   try{ const ad=await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).get();
+    if(!ad.exists && !AUTH_EMAIL_MAP[email]) throw new Error('inactive');
     if(ad.exists && ad.data().active===false) throw new Error('inactive');
+    if(ad.exists) mapped=mappedForEmail(email,ad.data());
     if(ad.exists && ad.data().role) mapped.role=ad.data().role;
     CURRENT_PERMISSIONS=(ad.exists&&ad.data().permissions)||{};
     mustChange = ad.exists ? ad.data().mustChangePassword===true : mapped.role!=='admin';
@@ -962,14 +972,15 @@ async function homeLogin(){
   }
 }
 async function homeLogout(){
-  HOME_EMAIL=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={};
+  HOME_EMAIL=''; CURRENT_UID=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={};
   try{ if(AUTH) await AUTH.signOut(); }catch(e){}
   applyHomePermissions(); showScreen('homeScreen');
 }
 function proceedSection(target){
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z55'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z55'; return; }
-  if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z56'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z56'; return; }
+  if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
+  else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
   else if(target==='items'){ showScreen(null); applyExportVisibility(); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
   else if(target==='petty'){ showScreen('pettyScreen'); loadCash(); }
@@ -979,15 +990,18 @@ function proceedSection(target){
 window.__wellmartNativeAuth=async function(token,email,section){
   try{
     email=(email||'').trim().toLowerCase();
-    const mapped=AUTH_EMAIL_MAP[email]; if(!mapped||!token) return;
+    let mapped=mappedForEmail(email); if(!/@wellmartdip\.com$/.test(email)||!token) return;
     const key=(typeof firebaseConfig!=='undefined'&&firebaseConfig.apiKey)||'';
     const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
     const data=await res.json();
     const u=data&&data.users&&data.users[0];
     if(!u||(u.email||'').toLowerCase()!==email) return;
     if(!DB) initFirebase();
+    CURRENT_UID=u.localId;
     try{ const ad=await DB.collection('pettycash').doc('staff-access-'+u.localId).get();
+      if(!ad.exists&&!AUTH_EMAIL_MAP[email]) return;
       if(ad.exists&&ad.data().active===false) return;
+      if(ad.exists) mapped=mappedForEmail(email,ad.data());
       if(ad.exists&&ad.data().role) mapped.role=ad.data().role;
       CURRENT_PERMISSIONS=(ad.exists&&ad.data().permissions)||{};
     }catch(e){}
@@ -1002,10 +1016,12 @@ window.__wellmartNativeAuth=async function(token,email,section){
 document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); applyExportVisibility();
   try{ if(!DB) initFirebase(); if(AUTH) AUTH.onAuthStateChanged(async u=>{
     if(HOME_EMAIL||!u) return;
-    const email=(u.email||'').toLowerCase(), mapped=AUTH_EMAIL_MAP[email]; if(!mapped) return;
+    const email=(u.email||'').toLowerCase(); let mapped=mappedForEmail(email); if(!/@wellmartdip\.com$/.test(email)) return; CURRENT_UID=u.uid;
     let mustChange=false;
     try{ const ad=await DB.collection('pettycash').doc('staff-access-'+u.uid).get();
+      if(!ad.exists&&!AUTH_EMAIL_MAP[email]){ await AUTH.signOut(); return; }
       if(ad.exists&&ad.data().active===false){ await AUTH.signOut(); return; }
+      if(ad.exists) mapped=mappedForEmail(email,ad.data());
       if(ad.exists&&ad.data().role) mapped.role=ad.data().role;
       CURRENT_PERMISSIONS=(ad.exists&&ad.data().permissions)||{};
       mustChange=ad.exists?ad.data().mustChangePassword===true:mapped.role!=='admin';
@@ -1033,7 +1049,7 @@ const STAFF_PASS_HASHES = {
 };
 function showScreen(id){
   if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
-  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen'].forEach(x=>{
+  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
     if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
@@ -1049,7 +1065,7 @@ function resetOrderFilters(){
 function backHome(){ resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
 function openSection(name){
   if(!HOME_EMAIL){ showToast('Login first'); const e=document.getElementById('homeEmail'); if(e)e.focus(); return; }
-  if(!permAllowed(TAB_PERM[name],AUTH_EMAIL_MAP[HOME_EMAIL])){ showToast('Access is not allowed for this account.'); return; }
+  if(!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
   proceedSection(name);
 }
 function enterManage(){
@@ -1154,6 +1170,144 @@ function editStaffPass(name){
   if(ex) ex.passHash=h; else STAFF_CONFIG.push({name:name,passHash:h});
   await saveStaffConfig();
   showToast('✅ Password updated for '+name); });
+}
+
+
+/* ===== STAFF PROFILE: staff request -> admin approval -> database ===== */
+const PROFILE_FIELDS=[
+ ['fullName','Full Name (as per Passport)','text','1. Personal Details'],['dob','Date of Birth / Age','date'],['nationality','Nationality','select:India,Pakistan,Bangladesh,Nepal,Sri Lanka,Philippines,Indonesia,Egypt,Ethiopia,Kenya,Uganda,Nigeria,Ghana,Myanmar,China,Vietnam,Thailand,Afghanistan,Sudan,Yemen,Jordan,Syria,Lebanon,Morocco,United Arab Emirates,Other'],['marital','Marital Status','select:Single,Married'],['languages','Languages Known','text'],
+ ['uaeMobile','UAE Mobile','tel','2. Contact Details'],['whatsapp','WhatsApp Number','tel'],['email','Email ID','email'],['homeCode','Home Country Code','text'],['homeMobile','Home Country Mobile Number','tel'],['homeAddress','Home Country Address','text'],['emergencyUae','Emergency Contact UAE','text'],['emergencyHome','Emergency Contact Home','text'],
+ ['passport','Passport Number (optional)','text','3. Documents & Visa'],['passportExpiry','Passport Expiry Date','date'],['emiratesId','Emirates ID Number (optional)','text'],['eidExpiry','Emirates ID Expiry Date','date'],['visaStatus','Current Visa Status','select:Visit,Cancelled,Own,Family,Golden Visa'],['visaExpiry','Visa Expiry Date','date'],['uid','Unified Number / UID (optional)','text'],['joining','Notice Period / Joining Date','text'],
+ ['position','Position Applied For','text','4. Job & Experience Details'],['education','Highest Educational Qualification','text'],['experience','Previous Work Experience','text'],['skills','Skills','text'],['reference','Reference','text']];
+let MY_PROFILE_REQUEST=null, MY_APPROVED_PROFILE=null, PROFILE_BUSY=false;
+function profileRequestId(){ return 'staff-profile-request-'+(CURRENT_UID||HOME_EMAIL.replace(/[^a-z0-9]/gi,'-')); }
+function approvedStaffRecord(){
+  return (STAFF_CONFIG||[]).find(x=>x.email&&x.email.toLowerCase()===HOME_EMAIL)
+      || (STAFF_CONFIG||[]).find(x=>x.profile&&x.profile.email&&x.profile.email.toLowerCase()===HOME_EMAIL)
+      || (STAFF_CONFIG||[]).find(x=>x.name&&x.name.toLowerCase()===(CURRENT_STAFF||'').toLowerCase()) || null;
+}
+function profileSummary(p){
+  if(!p||!PROFILE_KEYS.some(k=>p[k])) return '<div class="text-slate-400">No approved profile yet. Tap EDIT to create your profile.</div>';
+  return PROFILE_FIELDS.filter(f=>p[f[0]]).map(f=>`<div class="flex gap-2 py-1 border-b border-slate-700/60"><div class="w-40 shrink-0 text-[11px] font-bold text-slate-400">${escHtml(f[1])}</div><div class="min-w-0 break-words">${escHtml(p[f[0]])}</div></div>`).join('');
+}
+function buildProfileFields(values){
+  const el=document.getElementById('profileFields'); if(!el) return;
+  el.innerHTML=PROFILE_FIELDS.map(f=>{
+    const head=f[3]?`<div class="font-black text-emerald-400 text-sm pt-3">${escHtml(f[3])}</div>`:'';
+    const v=escHtml((values&&values[f[0]])||'');
+    let input='';
+    if(f[2].startsWith('select:')){
+      const opts=f[2].slice(7).split(',');
+      input=`<select id="sp_${f[0]}" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option>${opts.map(o=>`<option ${o===((values||{})[f[0]]||'')?'selected':''}>${escHtml(o)}</option>`).join('')}</select>`;
+    }else input=`<input id="sp_${f[0]}" type="${f[2]}" value="${v}" ${f[0]==='uaeMobile'?'inputmode="numeric" maxlength="10" placeholder="050 / 052 / 055 / 058..."':''} class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">`;
+    return head+`<label class="block text-[11px] font-bold text-slate-400 mt-1.5">${escHtml(f[1])}</label>`+input;
+  }).join('');
+}
+async function loadMyProfile(){
+  const st=document.getElementById('profileStatus'), ap=document.getElementById('profileApproved');
+  if(st) st.textContent='Loading profile…';
+  try{
+    if(!DB) initFirebase();
+    await loadStaffConfig();
+    const rec=approvedStaffRecord(); MY_APPROVED_PROFILE=(rec&&rec.profile)||null;
+    const doc=await DB.collection('pettycash').doc(profileRequestId()).get();
+    MY_PROFILE_REQUEST=doc.exists?doc.data():null;
+    if(ap) ap.innerHTML=profileSummary(MY_APPROVED_PROFILE);
+    const btn=document.getElementById('profileEditBtn');
+    if(btn) btn.textContent=MY_APPROVED_PROFILE?'✏️ EDIT':'➕ CREATE PROFILE';
+    if(st){
+      if(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending') st.innerHTML='⏳ <span class="text-amber-400">PENDING ADMIN APPROVAL</span><div class="text-xs text-slate-400 mt-1">Your submitted changes are not saved to the approved profile yet. You can tap EDIT to update the pending request.</div>';
+      else if(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='approved') st.innerHTML='✅ <span class="text-emerald-400">PROFILE APPROVED</span>';
+      else if(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='rejected') st.innerHTML='❌ <span class="text-red-400">REQUEST REJECTED</span><div class="text-xs text-slate-400 mt-1">Tap EDIT, correct the details and send again.</div>';
+      else st.innerHTML=MY_APPROVED_PROFILE?'✅ Approved profile saved.':'👤 No profile yet. Create your profile and send for admin approval.';
+    }
+    updateProfileBadge();
+    if(CURRENT_ROLE==='admin') loadProfileRequests('profileAdminQueue');
+    else { const q=document.getElementById('profileAdminQueue'); if(q)q.innerHTML=''; }
+  }catch(e){ if(st)st.textContent='Could not load profile. Check internet and try again.'; }
+}
+function toggleProfileEdit(force){
+  const form=document.getElementById('profileEditForm'); if(!form)return;
+  const show=force!==undefined?force:form.classList.contains('hidden');
+  if(show){
+    const values=(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending'&&MY_PROFILE_REQUEST.profile)||MY_APPROVED_PROFILE||{email:HOME_EMAIL,fullName:CURRENT_STAFF||''};
+    buildProfileFields(values);
+    const sb=document.getElementById('profileSubmitBtn');
+    if(sb)sb.textContent=(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending')?'UPDATE PENDING REQUEST':'SEND FOR ADMIN APPROVAL';
+    form.classList.remove('hidden'); form.scrollIntoView({behavior:'smooth'});
+  }else form.classList.add('hidden');
+}
+async function submitProfileRequest(){
+  if(PROFILE_BUSY)return;
+  const profile={}; PROFILE_KEYS.forEach(k=>profile[k]=(document.getElementById('sp_'+k)?.value||'').trim());
+  if(!profile.fullName){showToast('Enter Full Name');return;}
+  const uae=profile.uaeMobile.replace(/\s/g,'');
+  if(uae&&!/^05[0258]\d{7}$/.test(uae)){showToast('UAE mobile must start with 050/052/055/058 (10 digits)');return;}
+  profile.uaeMobile=uae; if(!profile.email)profile.email=HOME_EMAIL;
+  PROFILE_BUSY=true; const sb=document.getElementById('profileSubmitBtn'); if(sb){sb.disabled=true;sb.textContent='⏳ SENDING…';}
+  try{
+    if(!DB)initFirebase();
+    const id=profileRequestId();
+    const req={uid:CURRENT_UID||'',email:HOME_EMAIL,name:CURRENT_STAFF||profile.fullName,profile:profile,status:'pending',submittedAt:Date.now(),reviewedAt:0,reviewedBy:''};
+    await DB.collection('pettycash').doc(id).set(req);
+    const idxRef=DB.collection('pettycash').doc('staff-profile-request-index');
+    await DB.runTransaction(async tx=>{ const d=await tx.get(idxRef); const ids=(d.exists&&d.data().ids)||[]; if(!ids.includes(id))ids.push(id); tx.set(idxRef,{ids:ids}); });
+    MY_PROFILE_REQUEST=req; toggleProfileEdit(false); await loadMyProfile();
+    showToast('⏳ Profile sent for admin approval');
+  }catch(e){showToast('Could not send profile request. Try again.');}
+  finally{PROFILE_BUSY=false; if(sb)sb.disabled=false;}
+}
+async function fetchProfileRequests(){
+  if(!DB)initFirebase();
+  const idx=await DB.collection('pettycash').doc('staff-profile-request-index').get();
+  const ids=(idx.exists&&idx.data().ids)||[];
+  const out=[];
+  for(const id of ids){ const d=await DB.collection('pettycash').doc(id).get(); if(d.exists)out.push({id:id,...d.data()}); }
+  return out.sort((x,y)=>(y.submittedAt||0)-(x.submittedAt||0));
+}
+function updateProfileBadge(count){
+  const b=document.getElementById('profileBadge'); if(!b)return;
+  if(count!==undefined){b.textContent=count?('('+count+' pending)') :'';return;}
+  b.textContent=(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending')?'(⏳ pending)':'';
+}
+async function loadProfileRequests(targetId){
+  const el=document.getElementById(targetId); if(!el||CURRENT_ROLE!=='admin')return;
+  el.innerHTML='<div class="text-sm text-slate-400">Loading profile requests…</div>';
+  try{
+    await loadStaffConfig();
+    const reqs=(await fetchProfileRequests()).filter(r=>r.status==='pending');
+    updateProfileBadge(reqs.length);
+    if(!reqs.length){el.innerHTML='<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3 text-sm text-slate-400">No pending profile requests.</div>';return;}
+    el.innerHTML='<div class="font-black tracking-wide mb-2">📝 PROFILE REQUESTS ('+reqs.length+')</div>'+reqs.map(r=>{
+      const old=((STAFF_CONFIG||[]).find(x=>(x.email&&x.email.toLowerCase()===r.email)||(x.name&&x.name.toLowerCase()===(r.name||'').toLowerCase()))||{}).profile||{};
+      const changes=PROFILE_FIELDS.filter(f=>(r.profile?.[f[0]]||'')!==(old[f[0]]||'')).map(f=>`<div class="text-xs py-1 border-b border-slate-700/60"><b class="text-slate-400">${escHtml(f[1])}:</b> ${old[f[0]]?escHtml(old[f[0]])+' → ':''}<b>${escHtml(r.profile?.[f[0]]||'(blank)')}</b></div>`).join('')||'<div class="text-xs text-slate-400">No field changes.</div>';
+      return `<div class="bg-slate-800 border border-amber-500/50 rounded-2xl p-3 mb-2"><div class="font-black">👤 ${escHtml(r.name||r.email)} <span class="text-amber-400 text-xs">⏳ PENDING</span></div><div class="text-[11px] text-slate-400">${escHtml(r.email||'')} • ${r.submittedAt?new Date(r.submittedAt).toLocaleString():''}</div><div class="mt-2">${changes}</div><div class="flex gap-2 mt-3"><button onclick="reviewProfileRequest('${r.id}',true,this)" class="flex-1 py-2.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-xs">✅ APPROVE & SAVE</button><button onclick="reviewProfileRequest('${r.id}',false,this)" class="flex-1 py-2.5 rounded-full bg-red-100 text-red-800 border border-red-300 font-black text-xs">❌ REJECT</button></div></div>`;
+    }).join('');
+  }catch(e){el.innerHTML='<div class="text-sm text-red-400">Could not load profile requests.</div>';}
+}
+async function reviewProfileRequest(id,approve,btn){
+  if(PROFILE_BUSY||CURRENT_ROLE!=='admin')return; PROFILE_BUSY=true;
+  if(btn){btn.disabled=true;btn.textContent='⏳ PLEASE WAIT…';}
+  try{
+    if(!DB)initFirebase();
+    const ref=DB.collection('pettycash').doc(id); const doc=await ref.get();
+    if(!doc.exists||doc.data().status!=='pending'){showToast('Request already reviewed');return;}
+    const r=doc.data();
+    if(approve){
+      await loadStaffConfig();
+      let rec=(STAFF_CONFIG||[]).find(x=>x.email&&x.email.toLowerCase()===r.email)
+           || (STAFF_CONFIG||[]).find(x=>x.profile&&x.profile.email&&x.profile.email.toLowerCase()===r.email)
+           || (STAFF_CONFIG||[]).find(x=>x.name&&x.name.toLowerCase()===(r.name||'').toLowerCase());
+      if(rec){rec.profile=r.profile;rec.email=r.email;rec.profileApprovedAt=Date.now();rec.profileApprovedBy=HOME_EMAIL;}
+      else STAFF_CONFIG.push({name:r.name||r.profile.fullName||r.email,email:r.email,passHash:'',profile:r.profile,profileApprovedAt:Date.now(),profileApprovedBy:HOME_EMAIL});
+      await saveStaffConfig();
+    }
+    await ref.set({status:approve?'approved':'rejected',reviewedAt:Date.now(),reviewedBy:HOME_EMAIL},{merge:true});
+    showToast(approve?'✅ Profile approved and saved':'❌ Profile request rejected');
+    await loadProfileRequests('adminProfileQueue'); await loadProfileRequests('profileAdminQueue');
+    if(!document.getElementById('profileScreen').classList.contains('hidden')) loadMyProfile();
+  }catch(e){showToast('Could not review request. Try again.');}
+  finally{PROFILE_BUSY=false;}
 }
 
 /* First-login forced password change */
