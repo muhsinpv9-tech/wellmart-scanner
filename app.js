@@ -990,9 +990,11 @@ async function homeLogout(){
   try{ if(AUTH) await AUTH.signOut(); }catch(e){}
   applyHomePermissions(); showScreen('homeScreen');
 }
+function hideNativeLoading(){ const el=document.getElementById('nativeLoading'); if(el) el.style.display='none'; document.documentElement.classList.remove('nativeSection'); }
 function proceedSection(target){
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z61'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z61'; return; }
+  hideNativeLoading();
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z62'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z62'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
   else if(target==='items'){ showScreen(null); applyExportVisibility(); focusSearch(); }
@@ -1010,7 +1012,7 @@ window.__wellmartNativeAuth=async function(token,email,section){
     const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
     const data=await res.json();
     const u=data&&data.users&&data.users[0];
-    if(!u||(u.email||'').toLowerCase()!==email) return;
+    if(!u||(u.email||'').toLowerCase()!==email){ hideNativeLoading(); showScreen('homeScreen'); return; }
     if(!DB) initFirebase();
     CURRENT_UID=u.localId;
     try{ const ad=await DB.collection('pettycash').doc('staff-access-'+u.localId).get();
@@ -1024,11 +1026,12 @@ window.__wellmartNativeAuth=async function(token,email,section){
     applyHomePermissions();
     const target=section||'home';
     if(target==='home'){ showScreen('homeScreen'); window.__wmNativeDone=true; return; }
-    if(!permAllowed(TAB_PERM[target],mapped)){ showScreen('homeScreen'); return; }
+    if(!permAllowed(TAB_PERM[target],mapped)){ hideNativeLoading(); showScreen('homeScreen'); return; }
     proceedSection(target); window.__wmNativeDone=true;
   }catch(e){}
 };
 document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); applyExportVisibility();
+  if(NATIVE_SECTION&&NATIVE_SECTION!=='home') setTimeout(()=>{ if(!window.__wmNativeDone&&!HOME_EMAIL){ hideNativeLoading(); showScreen('homeScreen'); } },8000);
   try{ const em=localStorage.getItem('wmRememberEmail'), rm=localStorage.getItem('wmRemember');
     const ei=document.getElementById('homeEmail'), cb=document.getElementById('homeRemember');
     if(em&&ei) ei.value=em; if(cb&&rm!==null) cb.checked=rm==='1'; }catch(e){}
@@ -1081,7 +1084,7 @@ function resetOrderFilters(){
   if(sf){ sf.innerHTML='<option value="">All Staff</option>'; sf.disabled=false; sf.value=''; }
   if(cf){ cf.innerHTML='<option value="">All Categories</option>'; cf.value=''; }
 }
-function backHome(){ resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
+function backHome(){ hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
 function openSection(name){
   if(!HOME_EMAIL){ showToast('Login first'); const e=document.getElementById('homeEmail'); if(e)e.focus(); return; }
   if(!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
