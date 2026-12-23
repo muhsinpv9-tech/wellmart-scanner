@@ -2795,15 +2795,15 @@ function paymentPopup(title,sub,bodyHtml){
   return ov;
 }
 function clearPaymentInputs(){ const a=document.getElementById('expSupplier'),b=document.getElementById('expAmount'); if(a)a.value=''; if(b)b.value=''; updateExpStaffField(); }
-function openLoanPersonPopup(title,amt,fromLabel,note,onSave){
+function openLoanPersonPopup(title,amt,fromLabel,note,onSave,thirdLabel){ thirdLabel=thirdLabel||'Person';
   const ov=paymentPopup(title,title+' • AED '+fmt(amt),`
     <div style="font-weight:900;font-size:12px;color:#cbd5e1;margin-bottom:7px">${fromLabel}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px">
       <button type="button" data-loanto="Tea Counter" style="min-height:44px;border-radius:999px;font-weight:900;font-size:12px">TEA COUNTER</button>
       <button type="button" data-loanto="Mobile Counter" style="min-height:44px;border-radius:999px;font-weight:900;font-size:12px">MOBILE COUNTER</button>
-      <button type="button" data-loanto="Person" style="min-height:44px;border-radius:999px;font-weight:900;font-size:12px">PERSON</button>
+      <button type="button" data-loanto="Person" style="min-height:44px;border-radius:999px;font-weight:900;font-size:12px">${thirdLabel.toUpperCase()}</button>
     </div>
-    <input id="loanPersonName" placeholder="Person name (mandatory)" autocomplete="off" style="display:none;width:100%;box-sizing:border-box;margin-top:10px;background:#334155;border:1px solid #64748b;border-radius:14px;padding:12px;color:#fff;outline:none">
+    <input id="loanPersonName" placeholder="${thirdLabel} name (mandatory)" autocomplete="off" style="display:none;width:100%;box-sizing:border-box;margin-top:10px;background:#334155;border:1px solid #64748b;border-radius:14px;padding:12px;color:#fff;outline:none">
     <div style="font-size:12px;color:#cbd5e1;margin-top:8px">${note}</div>`);
   let to='Tea Counter';
   const paint=()=>{ ov.querySelectorAll('[data-loanto]').forEach(b=>{const sel=b.dataset.loanto===to;b.style.background=sel?'#dcfce7':'#e2e8f0';b.style.color=sel?'#15803d':'#334155';b.style.border=sel?'2px solid #22c55e':'1px solid #94a3b8';});
@@ -2813,7 +2813,7 @@ function openLoanPersonPopup(title,amt,fromLabel,note,onSave){
   document.getElementById('payPopupSave').onclick=async()=>{
     const err=document.getElementById('payPopupErr');
     const name=to==='Person'?document.getElementById('loanPersonName').value.trim():to;
-    if(!name){err.textContent='Enter person name';return;}
+    if(!name){err.textContent='Enter '+thirdLabel.toLowerCase()+' name';return;}
     const msg=await onSave(name);
     if(msg){err.textContent=msg;return;}
     clearPaymentInputs(); ov.style.display='none';
@@ -2831,13 +2831,12 @@ function openGetCashLoanPopup(amt){
 }
 function openGiveLoanPopup(amt){
   openLoanPersonPopup('Give Loan',amt,'LOAN TO',
-    'Cash given out from the counter. It stays in Loan To Get until given back.',
+    'Cash given out from the counter (sale cash in counter included). It stays in Loan To Get until given back.',
     async name=>{
-      if(amt>cashMain()) return 'Not enough counter cash';
       CASH.tempPays=[...(CASH.tempPays||[]),{name,amount:amt,returned:false,t:Date.now(),via:'payments',...activeShiftTag()}];
       showToast('✅ Loan given - '+name);
       return '';
-    });
+    },'Customer');
 }
 // Legacy name kept as alias.
 function openTemporaryPaymentPopup(amt){ openGiveLoanPopup(amt); }
@@ -2865,7 +2864,6 @@ function openRepayCashLoanPopup(amt){
     const e=(CASH.tempLoans||[])[sel];
     if(!e||e.repaid) return 'Select a pending cash loan';
     if(amt>Number(e.amount||0)+0.005) return 'Amount is more than this loan (AED '+fmt(e.amount)+')';
-    if(amt>cashMain()) return 'Not enough counter cash';
     const now=Date.now(), tag=activeShiftTag();
     if(amt>=Number(e.amount||0)-0.005){
       e.repaid=true; e.repaidT=now; e.repaidBy=CURRENT_STAFF||'';
@@ -3023,7 +3021,6 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
       loanName=loanFrom==='Person'?document.getElementById('expLoanPerson').value.trim():loanFrom;
       if(!loanName){err.textContent='Enter person name';return;}
       if(!(loanAmt>0)){err.textContent='Enter cash loan amount';return;}
-      if(amt>cashMain()+loanAmt){err.textContent='Not enough counter cash even after cash loan';return;}
     }
     // PETTY / COUNTER: full payment from counter cash (opening float + counter sales),
     // so it is not blocked by the book balance alone, same as the old COUNTER source.
@@ -3091,7 +3088,6 @@ async function saveTempPay(){
   const amt=Number(document.getElementById('tempPayAmount').value||0);
   if(!name){ showToast('Enter name'); return; }
   if(!(amt>0)){ showToast('Enter amount'); return; }
-  if(amt>cashMain()){ showToast('Not enough counter cash'); return; }
   CASH.tempPays=[...(CASH.tempPays||[]),{name,amount:amt,returned:false,t:Date.now(),...activeShiftTag()}];
   document.getElementById('tempPayName').value=''; document.getElementById('tempPayAmount').value='';
   await saveCash(); showToast('✅ Loan given');
@@ -3113,7 +3109,6 @@ async function saveTempLoan(){
 }
 async function repayTempLoan(idx){
   const e=(CASH.tempLoans||[])[idx]; if(!e||e.repaid) return;
-  if(Number(e.amount)>cashMain()){ showToast('Not enough counter cash'); return; }
   e.repaid=true; e.repaidT=Date.now(); e.repaidBy=CURRENT_STAFF||'';
   const tag=activeShiftTag(); if(tag.shiftStartT){ e.repaidShift=tag.shift; e.repaidShiftStartT=tag.shiftStartT; }
   await saveCash(); showToast('✅ Cash loan repaid');
