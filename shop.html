@@ -4,8 +4,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest-shop.json">
-<link rel="icon" type="image/png" href="icon.svg?v=20261223z39">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z39">
+<link rel="icon" type="image/png" href="icon.svg?v=20261223z40">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z40">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z39';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z40';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -293,10 +293,9 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
   <div class="bg-white rounded-3xl shadow p-6 mt-4 max-w-md mx-auto page-anim">
    <div class="text-center text-6xl">🛒</div>
    <div class="font-black text-2xl text-sky-800 text-center mt-2">Welcome to Well Mart</div>
-   <div class="text-slate-500 font-bold text-center text-sm mt-1">Enter your name and mobile number to start ordering.<br>Your cart and orders are saved for your number.</div>
    <div class="space-y-2 mt-5">
     <input id="loginName" placeholder="Your name *" autocomplete="name" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none">
-    <input id="loginMobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="Mobile number * (e.g. 056 123 4567)" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none" onkeydown="if(event.key==='Enter')loginCustomer()">
+    <input id="loginMobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="Mobile number *" class="w-full border-2 border-sky-100 rounded-xl px-3 py-3 outline-none" onkeydown="if(event.key==='Enter')loginCustomer()">
     <div id="loginErr" class="text-red-600 text-sm font-bold"></div>
     <button class="w-full bg-green-600 text-white font-black text-lg rounded-full py-3.5" onclick="loginCustomer()">✅ START ORDERING</button>
     <div class="text-center text-xs text-slate-500">🚚 Free home delivery • <a class="text-sky-700 font-bold" href="tel:0562393777">📞 056 239 3777</a></div>
@@ -305,7 +304,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z39"></script>
+  <script async src="default-banner.js?v=20261223z40"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -4209,7 +4208,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z39',badge:'icon.svg?v=20261223z39',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z40',badge:'icon.svg?v=20261223z40',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
