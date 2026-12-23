@@ -14,6 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
@@ -345,6 +346,7 @@
       <input id="setupAdminPass" type="password" autocapitalize="off" autocomplete="off" placeholder="Admin password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
       <input id="setupStaffPass" type="password" autocapitalize="off" autocomplete="off" placeholder="Staff password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
     </div>
+    <input id="enterEmail" type="email" autocapitalize="off" autocomplete="username" placeholder="Staff email (optional)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2.5">
     <input id="enterPass" type="password" autocapitalize="off" autocomplete="off" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
     <div id="passwordError" class="hidden text-red-400 text-xs font-bold mt-2">Incorrect password</div>
     <button onclick="submitPassword()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">OPEN</button>
@@ -502,7 +504,7 @@
   </div>
 </div>
 
-<script src="app.js?v=145"></script>
+<script src="app.js?v=146"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

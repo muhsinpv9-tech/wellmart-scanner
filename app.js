@@ -907,6 +907,8 @@ function exportPDF(){
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
+const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:''},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi'},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh'},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq'}};
+let AUTH=null;
 let PASSWORD_TARGET = 'manage';
 const ADMIN_PASS_HASH = '322103b4740bf181d8bb5f69e1846ff16601b15131f2a7d6fac1ef1bc8955b43';
 const SUPERVISOR_PASS_HASH = 'e85311815dbd0888aaf989710b32e05c093b5080c1696cd2c4dc860208fc8d83';
@@ -1056,6 +1058,7 @@ function openPassword(){
   document.getElementById('passwordError').classList.add('hidden');
   const m = document.getElementById('passwordModal');
   m.classList.remove('hidden'); m.classList.add('flex');
+  try{ if(!DB) initFirebase(); const em=document.getElementById('enterEmail'); if(em&&AUTH&&AUTH.currentUser&&AUTH.currentUser.email) em.value=AUTH.currentUser.email; }catch(e){}
   setTimeout(()=>document.getElementById('enterPass').focus(), 100);
 }
 function closePassword(){
@@ -1064,6 +1067,25 @@ function closePassword(){
 }
 async function submitPassword(){
   const err = document.getElementById('passwordError');
+  const email=(document.getElementById('enterEmail')?.value||'').trim().toLowerCase();
+  if(email){
+    const mapped=AUTH_EMAIL_MAP[email];
+    if(!mapped){ err.textContent='This email is not allowed'; err.classList.remove('hidden'); return; }
+    try{
+      if(!DB) initFirebase();
+      if(!AUTH) throw new Error('auth unavailable');
+      const cred=await AUTH.signInWithEmailAndPassword(email,document.getElementById('enterPass').value);
+      try{ const ad=await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).get();
+        if(ad.exists && ad.data().active===false) throw new Error('inactive');
+        if(ad.exists && ad.data().role) mapped.role=ad.data().role;
+      }catch(e){ if(e.message==='inactive') throw e; }
+    }catch(e){ err.textContent='Email login failed. Check email/password.'; err.classList.remove('hidden'); return; }
+    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff;
+    if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
+    document.getElementById('enterPass').value=''; closePassword();
+    if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else enterManage();
+    return;
+  }
   const entered = await hashPass(document.getElementById('enterPass').value.trim().toLowerCase());
   await loadStaffConfig();
   const custom=(STAFF_CONFIG||[]).find(x=>x.passHash===entered);
@@ -1553,7 +1575,7 @@ const firebaseConfig = {
 let DB = null, ORDERS = [], ORDER_FILTER = 'pending', MARKER_FILTER = 'all', ordersUnsub = null;
 function initFirebase(){
   if(DB) return DB;
-  try{ firebase.initializeApp(firebaseConfig); DB = firebase.firestore(); }catch(e){ console.error(e); }
+  try{ firebase.initializeApp(firebaseConfig); DB = firebase.firestore(); if(firebase.auth) AUTH=firebase.auth(); }catch(e){ console.error(e); }
   return DB;
 }
 function escHtml(t){ return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
