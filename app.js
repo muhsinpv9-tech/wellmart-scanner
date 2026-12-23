@@ -1132,9 +1132,9 @@ function proceedSection(target){
   if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z65'; return; }
   if(target==='customer'){ location.href='index.html?preview=1&v=20261223z65'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
-  else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); }
+  else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); startOrders(); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
-  else if(target==='items'){ showScreen(null); applyExportVisibility(); focusSearch(); }
+  else if(target==='items'){ showScreen(null); applyExportVisibility(); startOrders(); renderOrderStatus(); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
   else if(target==='petty'){ showScreen('pettyScreen'); loadCash(); }
   else enterManage();
@@ -1208,7 +1208,7 @@ const STAFF_PASS_HASHES = {
 };
 function showScreen(id){
   if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
-  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen'].forEach(x=>{
+  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
     if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
@@ -1991,11 +1991,11 @@ function startOrders(){
   if(!initFirebase()){ showToast('Could not connect'); return; }
   const tools=document.getElementById('adminTools');
   if(tools) tools.classList.toggle('hidden', !isAdminLike());
-  if(ordersUnsub) ordersUnsub();
+  if(ordersUnsub){ expireNoStock(); renderOrders(); renderOrderStatus(); renderOrderHistory(); return; }
   ordersUnsub = DB.collection('orders').orderBy('createdAt','desc').onSnapshot(snap=>{
     ORDERS = snap.docs.map(d=>({id:d.id, ...d.data()}));
-    renderOrders();
-  }, err=>{ console.error(err); showToast('Could not load orders'); });
+    renderOrders(); renderOrderStatus(); renderOrderHistory();
+  }, err=>{ console.error(err); ordersUnsub=null; showToast('Could not load orders'); });
 }
 function setOrderFilter(f){ ORDER_FILTER=f; MARKER_FILTER='all'; renderOrders(); }
 function setMarkerFilter(m){ MARKER_FILTER=m; renderOrders(); }
@@ -2017,7 +2017,7 @@ function expireNoStock(){
     }
   });
 }
-setInterval(()=>{ const ps=document.getElementById('pettyScreen'); if(ps&&!ps.classList.contains('hidden')) renderCash(); if(ORDERS.length){ expireNoStock(); const m=document.getElementById('manageScreen'); if(m&&!m.classList.contains('hidden')) renderOrders(); } },60000);
+setInterval(()=>{ const ps=document.getElementById('pettyScreen'); if(ps&&!ps.classList.contains('hidden')) renderCash(); if(ORDERS.length){ expireNoStock(); const m=document.getElementById('manageScreen'); if(m&&!m.classList.contains('hidden')) renderOrders(); renderOrderStatus(); renderOrderHistory(); } },60000);
 function markerDot(o){ const m=effectiveMarker(o); return m==='nostock'?'🟡':m==='notreceived'?'🔴':'🟢'; }
 function statusBadge(st){
   const map={pending:'bg-amber-500 text-slate-900',ordered:'bg-violet-500 text-white',received:'bg-emerald-500 text-white'};
@@ -2215,18 +2215,128 @@ function reOrderItem(id){
   showToast('✅ Re-ordered as new');
 }
 function receivedItem(id){
-  DB.collection('orders').doc(id).update({status:'received',marker:'',noStockSince:0,escalated:false,updatedAt:Date.now(),
-    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:'received'})});
+  DB.collection('orders').doc(id).update({status:'received',marker:'',noStockSince:0,escalated:false,receivedAt:Date.now(),updatedAt:Date.now(),
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:loggedOrderer()||CURRENT_ROLE,action:'received'})});
   showToast('✅ Received');
 }
 function notReceivedItem(id){
   DB.collection('orders').doc(id).update({status:'pending',marker:'notreceived',noStockSince:0,escalated:false,supplier:'',updatedAt:Date.now(),
-    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_ROLE,action:'not received'})});
+    history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:loggedOrderer()||CURRENT_ROLE,action:'not received'})});
   showToast('🔴 Marked as not received');
 }
 function deleteOrder(id){
   confirmEdit('Delete this item?',async()=>{ DB.collection('orders').doc(id).delete(); });
 }
+/* ===== ORDER STATUS (Item View, below MY LIST) + ORDER HISTORY (Utility) ===== */
+let ORDER_STATUS_OPEN=false, ORDER_STATUS_TAB='pending';
+let OS_PENDING_SCOPE='my', OS_PLACED_SCOPE='my', ORDER_HISTORY_SCOPE='my';
+const OS_BTN_GREEN='background:#dcfce7;color:#166534;border:1px solid #86efac';
+const OS_BTN_RED='background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5';
+const OS_BTN_NEUTRAL='background:#e2e8f0;color:#334155;border:1px solid #cbd5e1';
+const OS_BTN_BLUE='background:#e0f2fe;color:#075985;border:1px solid #7dd3fc';
+function osIsMine(o){ const me=(loggedOrderer()||'').trim().toLowerCase(); return !!me && (o.staff||'').trim().toLowerCase()===me; }
+function osInScope(o,scope){ return scope==='others' ? !osIsMine(o) : osIsMine(o); }
+function osPendingRows(){ return ORDERS.filter(o=>o.status==='pending'&&['nostock','notreceived'].includes(effectiveMarker(o))); }
+function osPlacedRows(){ return ORDERS.filter(o=>o.status==='ordered'); }
+function osScope(){ return ORDER_STATUS_TAB==='placed' ? OS_PLACED_SCOPE : OS_PENDING_SCOPE; }
+function osToggleStyle(sel){ return sel ? OS_BTN_BLUE+';box-shadow:inset 0 0 0 2px #0284c7' : OS_BTN_NEUTRAL; }
+function toggleOrderStatus(){
+  ORDER_STATUS_OPEN=!ORDER_STATUS_OPEN;
+  const b=document.getElementById('orderStatusBody'); if(b) b.classList.toggle('hidden',!ORDER_STATUS_OPEN);
+  const c=document.getElementById('orderStatusChevron'); if(c) c.textContent=ORDER_STATUS_OPEN?'▲':'▼';
+  if(ORDER_STATUS_OPEN){ startOrders(); renderOrderStatus(); }
+}
+function setOrderStatusTab(tab){ ORDER_STATUS_TAB=tab==='placed'?'placed':'pending'; renderOrderStatus(); }
+function setOrderStatusScope(scope){
+  if(ORDER_STATUS_TAB==='placed') OS_PLACED_SCOPE=scope==='others'?'others':'my';
+  else OS_PENDING_SCOPE=scope==='others'?'others':'my';
+  renderOrderStatus();
+}
+function osRowHtml(o){
+  const pending=ORDER_STATUS_TAB!=='placed';
+  const m=effectiveMarker(o);
+  const label=pending
+    ? (m==='notreceived'
+        ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full" style="'+OS_BTN_RED+'">NOT RECEIVED</span>'
+        : '<span class="text-[10px] font-black px-2 py-0.5 rounded-full" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">NO STOCK</span>')
+    : (o.supplier?'<span class="text-[11px] font-bold text-sky-300">🏢 '+escHtml(o.supplier)+'</span>':'');
+  const buttons=pending
+    ? '<button onclick="addPendingToList(\''+escHtml(o.id)+'\')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="'+OS_BTN_GREEN+'">ADD TO LIST</button>'
+      +'<button onclick="clearPendingItem(\''+escHtml(o.id)+'\')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="'+OS_BTN_RED+'">CLEAR</button>'
+    : '<button onclick="receivedItem(\''+escHtml(o.id)+'\')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="'+OS_BTN_GREEN+'">RECEIVED</button>'
+      +'<button onclick="notReceivedItem(\''+escHtml(o.id)+'\')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="'+OS_BTN_RED+'">NOT RECEIVED</button>';
+  return '<div class="border border-slate-700 rounded-2xl px-3 py-2" style="background:#1e293b">'
+    +'<div class="flex gap-2 items-start"><div class="flex-1 min-w-0">'
+    +'<div class="text-[13px] leading-tight font-bold">'+escHtml((o.name||'').toUpperCase())+'</div>'
+    +'<div class="text-[11px] text-slate-400 mt-0.5">'+escHtml(o.staff||'')+' • '+escHtml(o.section||'')+' • '+escHtml(o.barcode||'')+(o.cf?' • CF '+escHtml(o.cf):'')+'</div>'
+    +(label?'<div class="mt-1">'+label+'</div>':'')
+    +'</div><b class="text-sm shrink-0">× '+(o.qty||1)+'</b></div>'
+    +'<div class="flex gap-2 mt-2">'+buttons+'</div></div>';
+}
+function renderOrderStatus(){
+  const list=document.getElementById('orderStatusList'); if(!list) return;
+  const pendingAll=osPendingRows(), placedAll=osPlacedRows();
+  const cnt=document.getElementById('orderStatusCount');
+  if(cnt) cnt.textContent='('+(pendingAll.length+placedAll.length)+')';
+  const tp=document.getElementById('osTabPending'), tl=document.getElementById('osTabPlaced');
+  if(tp){ tp.textContent='PENDING ITEMS ('+pendingAll.length+')'; tp.setAttribute('style',osToggleStyle(ORDER_STATUS_TAB==='pending')); }
+  if(tl){ tl.textContent='PLACED ITEMS ('+placedAll.length+')'; tl.setAttribute('style',osToggleStyle(ORDER_STATUS_TAB==='placed')); }
+  const scope=osScope();
+  const rows=(ORDER_STATUS_TAB==='placed'?placedAll:pendingAll).filter(o=>osInScope(o,scope));
+  list.innerHTML='<div class="flex gap-2">'
+    +'<button onclick="setOrderStatusScope(\'my\')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="'+osToggleStyle(scope==='my')+'">MY</button>'
+    +'<button onclick="setOrderStatusScope(\'others\')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="'+osToggleStyle(scope==='others')+'">OTHERS</button></div>'
+    +(rows.length?rows.map(osRowHtml).join('')
+      :'<div class="text-center text-slate-400 text-sm py-6">No '+(ORDER_STATUS_TAB==='placed'?'placed':'pending')+' items</div>');
+}
+async function addPendingToList(id){
+  const o=ORDERS.find(x=>x.id===id); if(!o||!DB) return;
+  const qty=Number(o.qty)||1;
+  const bc=String(o.barcode||'').trim(), nm=String(o.name||'').trim().toUpperCase();
+  const ex=LIST.find(x=>(bc&&String(x.barcode||'').trim()===bc)||(nm&&String(x.name||'').trim().toUpperCase()===nm));
+  if(ex){
+    ex.qty=(Number(ex.qty)||0)+qty; ex.touched=Date.now();
+    if(!ex.barcode&&bc) ex.barcode=bc;
+    if(!ex.cf&&o.cf) ex.cf=o.cf;
+    if(!Number(ex.cost)&&Number(o.cost)) ex.cost=Number(o.cost);
+    if(!Number(ex.mrp)&&Number(o.mrp)) ex.mrp=Number(o.mrp);
+  }else{
+    LIST.push({barcode:bc,name:nm,mrp:Number(o.mrp||0),cost:Number(o.cost||0),stock:o.stock||'',cf:o.cf||'',qty:qty,isManual:false,seq:nextSeq(),touched:Date.now()});
+  }
+  setListVisible(true); saveList(); renderList();
+  const card=document.getElementById('myListCard');
+  if(card) card.scrollIntoView({behavior:'smooth',block:'start'});
+  try{ await DB.collection('orders').doc(id).delete(); showToast('Added to MY LIST: '+(o.name||'')); }
+  catch(e){ console.error(e); showToast('Added to MY LIST, but pending item could not be cleared'); }
+}
+function clearPendingItem(id){
+  const o=ORDERS.find(x=>x.id===id); if(!o||!DB) return;
+  confirmEdit('Clear this item? '+(o.name||''),async()=>{
+    try{ await DB.collection('orders').doc(id).delete(); showToast('Cleared: '+(o.name||'')); }
+    catch(e){ console.error(e); showToast('Could not clear. Try again'); }
+  });
+}
+function openOrderHistory(){ startOrders(); showScreen('orderHistoryScreen'); renderOrderHistory(); }
+function setOrderHistoryScope(scope){ ORDER_HISTORY_SCOPE=scope==='others'?'others':'my'; renderOrderHistory(); }
+function renderOrderHistory(){
+  const list=document.getElementById('orderHistoryList'); if(!list) return;
+  const bm=document.getElementById('ohScopeMy'), bo=document.getElementById('ohScopeOthers');
+  if(bm) bm.setAttribute('style',osToggleStyle(ORDER_HISTORY_SCOPE==='my'));
+  if(bo) bo.setAttribute('style',osToggleStyle(ORDER_HISTORY_SCOPE==='others'));
+  const rows=ORDERS.filter(o=>o.status==='received'&&osInScope(o,ORDER_HISTORY_SCOPE))
+    .sort((a,b)=>((b.receivedAt||b.updatedAt||b.createdAt||0)-(a.receivedAt||a.updatedAt||a.createdAt||0)));
+  list.innerHTML=rows.length?rows.map(o=>{
+    const t=o.receivedAt||o.updatedAt||o.createdAt||0;
+    const when=t?new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    return '<div class="border border-slate-700 rounded-2xl px-3 py-2" style="background:#1e293b">'
+      +'<div class="flex gap-2 items-start"><div class="flex-1 min-w-0">'
+      +'<div class="text-[13px] leading-tight font-bold">'+escHtml((o.name||'').toUpperCase())+'</div>'
+      +'<div class="text-[11px] text-slate-400 mt-0.5">'+escHtml(o.staff||'')+' • '+escHtml(o.section||'')+(o.barcode?' • '+escHtml(o.barcode):'')+'</div>'
+      +'<div class="text-[11px] text-emerald-300 mt-0.5">RECEIVED'+(when?' • '+escHtml(when):'')+'</div>'
+      +'</div><b class="text-sm shrink-0">× '+(o.qty||1)+'</b></div></div>';
+  }).join(''):'<div class="text-center text-slate-400 text-sm py-8">No received items</div>';
+}
+
 async function assignSelected(){
   const supplier=(document.getElementById('supplierName').value||'').trim();
   if(!supplier){ showToast('Enter supplier name'); return; }
