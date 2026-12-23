@@ -2243,7 +2243,7 @@ function osToggleStyle(sel){ return sel ? OS_BTN_BLUE+';box-shadow:inset 0 0 0 2
 function toggleOrderStatus(){
   ORDER_STATUS_OPEN=!ORDER_STATUS_OPEN;
   const b=document.getElementById('orderStatusBody'); if(b) b.classList.toggle('hidden',!ORDER_STATUS_OPEN);
-  const c=document.getElementById('orderStatusChevron'); if(c) c.textContent=ORDER_STATUS_OPEN?'▲':'▼';
+  const c=document.getElementById('orderStatusChevron'); if(c) c.textContent=ORDER_STATUS_OPEN?'🙈 HIDE':'👁 SHOW';
   if(ORDER_STATUS_OPEN){ startOrders(); renderOrderStatus(); }
 }
 function setOrderStatusTab(tab){ ORDER_STATUS_TAB=tab==='placed'?'placed':'pending'; renderOrderStatus(); }
@@ -2282,11 +2282,11 @@ function renderOrderStatus(){
   if(tp){ tp.textContent='PENDING ITEMS ('+pendingAll.length+')'; tp.setAttribute('style',osToggleStyle(ORDER_STATUS_TAB==='pending')); }
   if(tl){ tl.textContent='PLACED ITEMS ('+placedAll.length+')'; tl.setAttribute('style',osToggleStyle(ORDER_STATUS_TAB==='placed')); }
   const scope=osScope();
+  const sm=document.getElementById('osScopeMy'), so=document.getElementById('osScopeOthers');
+  if(sm) sm.setAttribute('style',osToggleStyle(scope==='my'));
+  if(so) so.setAttribute('style',osToggleStyle(scope==='others'));
   const rows=(ORDER_STATUS_TAB==='placed'?placedAll:pendingAll).filter(o=>osInScope(o,scope));
-  list.innerHTML='<div class="flex gap-2">'
-    +'<button onclick="setOrderStatusScope(\'my\')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="'+osToggleStyle(scope==='my')+'">MY</button>'
-    +'<button onclick="setOrderStatusScope(\'others\')" class="flex-1 py-2 rounded-full font-black text-[11px]" style="'+osToggleStyle(scope==='others')+'">OTHERS</button></div>'
-    +(rows.length?rows.map(osRowHtml).join('')
+  list.innerHTML=(rows.length?rows.map(osRowHtml).join('')
       :'<div class="text-center text-slate-400 text-sm py-6">No '+(ORDER_STATUS_TAB==='placed'?'placed':'pending')+' items</div>');
 }
 async function addPendingToList(id){

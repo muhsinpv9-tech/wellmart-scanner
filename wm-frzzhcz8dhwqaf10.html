@@ -534,10 +534,14 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 
   <div class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
-    <button onclick="toggleOrderStatus()" class="w-full flex items-center justify-between gap-2 py-3 px-4 rounded-2xl font-black tracking-widest text-[13px] active:scale-[0.98] transition-transform" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">
-      <span>ORDER STATUS <span id="orderStatusCount"></span></span>
-      <span id="orderStatusChevron">▼</span>
-    </button>
+    <div class="flex items-center gap-1.5">
+      <span class="font-black tracking-wide text-[13px] whitespace-nowrap">ORDER STATUS <span id="orderStatusCount"></span></span>
+      <button onclick="startOrders();renderOrderStatus()" title="Reload" class="w-9 h-7 rounded-full font-black text-sm shrink-0" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">↻</button>
+      <span class="flex-1"></span>
+      <button id="osScopeMy" onclick="setOrderStatusScope('my')" class="px-2.5 h-7 rounded-full font-black text-[10px] shrink-0">MY</button>
+      <button id="osScopeOthers" onclick="setOrderStatusScope('others')" class="px-2.5 h-7 rounded-full font-black text-[10px] shrink-0">OTHERS</button>
+      <button onclick="toggleOrderStatus()" class="px-2.5 h-7 rounded-full font-black text-[10px] shrink-0" style="background:#e2e8f0;color:#334155;border:1px solid #cbd5e1"><span id="orderStatusChevron">👁 SHOW</span></button>
+    </div>
     <div id="orderStatusBody" class="hidden mt-3">
       <div class="flex gap-2">
         <button id="osTabPending" onclick="setOrderStatusTab('pending')" class="flex-1 py-2.5 rounded-full font-black text-xs">PENDING ITEMS</button>
@@ -602,7 +606,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z74"></script>
+<script src="app.js?v=20261223z75"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
