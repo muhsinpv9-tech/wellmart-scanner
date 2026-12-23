@@ -336,10 +336,10 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <!-- PETTY CASH -->
 <div id="pettyScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" style="overflow-y:auto;-webkit-overflow-scrolling:touch">
   <div class="px-4 py-3 flex items-center gap-3 max-w-lg w-full mx-auto">
-    <button onclick="backHome()" class="w-10 h-10 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button>
+    <button onclick="backHome()" class="w-11 h-11 shrink-0 rounded-full font-black" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button>
     <div class="flex-1"><div class="font-black tracking-wide text-xl">💵 DAILY SALE AND PAYMENTS</div></div>
-    <button type="button" onclick="loadCash()" title="Refresh" aria-label="Refresh" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="background:#dcfce7;color:#155e86;border:1px solid #86efac">↻</button>
-    <button type="button" onclick="homeLogout()" title="Logout" aria-label="Logout" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">⏻</button>
+    <button type="button" onclick="loadCash()" title="Refresh" aria-label="Refresh" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#155e86;border:1px solid #86efac">↻</button>
+    <button type="button" onclick="homeLogout()" title="Logout" aria-label="Logout" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">⏻</button>
   </div>
     <div id="dayOpenTopWrap" class="px-2 pt-2 max-w-lg w-full mx-auto hidden"><button id="dayOpenBtn" onclick="openDayPopup()" class="w-full h-12 rounded-full font-black text-sm" style="background:#dcfce7;color:#15803d;border:2px solid #22c55e">▶ DAY OPEN</button></div>
     <div class="grid grid-cols-5 gap-1 px-2 pt-3 pb-2 max-w-lg w-full mx-auto shrink-0 sticky top-0 z-30 bg-slate-900 items-stretch" id="cashTabs">
@@ -363,6 +363,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <select id="expStaff" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"><option value="">Select staff member</option></select>
         </div>
         <input id="expAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+        <div id="expEditFields" class="hidden"></div>
         <button id="expSaveBtn" onclick="saveExpense()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">SAVE</button>
       </div>
       <button type="button" id="balanceDetailsBtn" onclick="toggleCashDetails('balance')" class="w-full mt-3 h-11 rounded-full font-black text-[11px]" style="background:#fde68a;color:#92400e;border:1px solid #f59e0b">👁 VIEW OPENING BALANCE (GIVEN TO COUNTER) DETAILS</button>
@@ -482,8 +483,8 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <div id="startShift1Status" class="text-[11px] text-slate-400 mt-2">Shift 1 not started</div>
         <div id="startShift2Status" class="text-[11px] text-slate-400 mt-1">Shift 2 not started</div>
       <div id="closeCounterCard" class="mt-4 hidden">
-        <div class="font-black text-sm mb-2">CLOSE COUNTER (SHIFT)</div>
-        <label class="text-[11px] text-slate-400 font-bold">COUNTER CHANGE (KEPT IN COUNTER)</label>
+        <div id="ccCloseHeading" class="font-black text-sm mb-2 mt-4">CLOSE COUNTER (SHIFT)</div>
+        <label class="text-[11px] text-slate-400 font-bold">COUNTER CHANGE</label>
         <div class="flex gap-2 mt-1">
           <input id="ccChange" type="number" inputmode="decimal" value="300.00" readonly oninput="renderCash()" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none opacity-70">
           <button type="button" onclick="toggleCcChangeEdit()" title="Edit counter change" aria-label="Edit counter change" class="w-12 shrink-0 rounded-xl font-black text-lg" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">✎</button>
@@ -691,7 +692,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261224z131"></script>
+<script src="app.js?v=20261224z132"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
