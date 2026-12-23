@@ -1705,9 +1705,11 @@ function showForceChangePassword(onDone){
 // ===== PETTY CASH =====
 let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[],bankBalance:0,bankMagBalance:0,bankNetBalance:0,openingChange:0,bankPayments:[],bankToMain:0};
 let CASH_TAB='main';
+function expCounterAmt(e){ return e.source==='counter'?(e.counterAmount!=null?Number(e.counterAmount||0):Number(e.amount||0)):0; }
+function expSourceLabel(e){ const c=expCounterAmt(e),a=Number(e.amount||0); if(!(c>0)) return 'PETTY'; if(Math.abs(c-a)<0.005) return 'COUNTER'; return 'COUNTER '+fmt(c)+(a>c?' + PETTY '+fmt(a-c):''); }
 function counterToPetty(){
   const since=CASH.lastCounterCloseT||0;
-  return (CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>since).reduce((a,e)=>a+Number(e.amount||0),0)
+  return (CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>since).reduce((a,e)=>a+expCounterAmt(e),0)
        + (CASH.transfers||[]).filter(e=>e.t>since).reduce((a,e)=>a+Number(e.amount||0),0);
 }
 function tempOut(){ return (CASH.tempPays||[]).filter(e=>!e.returned).reduce((a,e)=>a+Number(e.amount||0),0); }
@@ -1736,7 +1738,7 @@ function pettyReport(){
   let since=CASH.dayStartT||0; const shiftRows=[];
   const split=(from,to)=>({
     toPetty:(CASH.transfers||[]).filter(e=>e.t>from&&(to==null||e.t<=to)).reduce((a,e)=>a+Number(e.amount||0),0),
-    toBill:(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>from&&(to==null||e.t<=to)).reduce((a,e)=>a+Number(e.amount||0),0)});
+    toBill:(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>from&&(to==null||e.t<=to)).reduce((a,e)=>a+expCounterAmt(e),0)});
   shifts.forEach((d,i)=>{ const x=split(since,d.t);
     shiftRows.push({n:i+1,running:false,toPetty:x.toPetty,toBill:x.toBill,closing:Number(d.cash||0),total:x.toPetty+x.toBill+Number(d.cash||0),cardMag:Number(d.cardMag||0),cardNet:Number(d.cardNet||0),card:Number(d.card||0),system:Number(d.system||0),status:d.status||''});
     since=d.t; });
@@ -1769,7 +1771,7 @@ function dailyReportSections(){
   sec('OPENING',[['Petty Cash',CASH.petty],['Counter Change',R.change],['CASH IN HAND',(CASH.petty||0)+R.change,1]]);
   R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?' (RUNNING)':''),[['Counter to Petty',x.toPetty],['Counter to Bill',x.toBill],['Closing Cash',x.closing],['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Card - Magnetic',x.cardMag],['Card - Network',x.cardNet],['Total Card Sale',x.card],['System Sale',x.system],['Difference',x.status||'RUNNING',1,'status']]));
   sec('GRAND TOTAL',[['Petty + Shift Totals',R.grand,1]]);
-  R.groups.forEach(g=>sec(g.name,[...(g.list.length?g.list.map(e=>[e.supplier||'Expense',e.amount,0,e.source==='counter'?'COUNTER':'PETTY']):[['No entries',0]]),[g.name+' TOTAL',g.total,1]]));
+  R.groups.forEach(g=>sec(g.name,[...(g.list.length?g.list.map(e=>[e.supplier||'Expense',e.amount,0,expSourceLabel(e)]):[['No entries',0]]),[g.name+' TOTAL',g.total,1]]));
   sec('EXPENSE SUMMARY',[['EXPENSE TOTAL',R.totalExp,1],['TOTAL CASH - EXPENSES',R.grand-R.totalExp,1]]);
   sec('OTHER INCOME',[...((CASH.incomes||[]).length?(CASH.incomes||[]).map(e=>[e.from||'Income',e.amount]):[['No entries',0]]),['OTHER INCOME TOTAL',R.income,1]]);
   sec('BANK TO MAIN CASH',[...((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>[bankLabel(e.account||'legacy'),e.amount]):[['No entries',0]]),['BANK TO MAIN TOTAL',R.bankToMain,1]]);
@@ -1849,7 +1851,7 @@ function recomputeShifts(){
   const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0)).sort((a,b)=>a.t-b.t);
   let since=CASH.dayStartT||0;
   shifts.forEach(d=>{
-    d.toPetty=(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>since&&e.t<=d.t).reduce((a,e)=>a+Number(e.amount||0),0)
+    d.toPetty=(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>since&&e.t<=d.t).reduce((a,e)=>a+expCounterAmt(e),0)
       +(CASH.transfers||[]).filter(e=>e.t>since&&e.t<=d.t).reduce((a,e)=>a+Number(e.amount||0),0);
     d.total=Number(d.cash||0)+Number(d.card||0)+d.toPetty;
     d.diff=d.total-Number(d.system||0);
@@ -1884,7 +1886,7 @@ function setCashTab(t){
 function renderCash(){
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=v;};
   set('mainCashTotal','AED '+fmt(cashMain())); set('mainCashTotal2','AED '+fmt(cashMain()));
-  set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(CASH.income)); set('colCounter',fmt(CASH.counter)); set('expTotal',fmt((CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0))); set('expPettyTotal',fmt((CASH.expenses||[]).filter(e=>e.source!=='counter').reduce((a,e)=>a+Number(e.amount||0),0))); set('expCounterTotal',fmt((CASH.expenses||[]).filter(e=>e.source==='counter').reduce((a,e)=>a+Number(e.amount||0),0))); set('colPetty2',fmt(CASH.petty)); set('colIncome2',fmt(CASH.income)); set('colCounter2',fmt(CASH.counter));
+  set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(CASH.income)); set('colCounter',fmt(CASH.counter)); set('expTotal',fmt((CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0))); set('expPettyTotal',fmt((CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0)-expCounterAmt(e),0))); set('expCounterTotal',fmt((CASH.expenses||[]).reduce((a,e)=>a+expCounterAmt(e),0))); set('colPetty2',fmt(CASH.petty)); set('colIncome2',fmt(CASH.income)); set('colCounter2',fmt(CASH.counter));
   const exp=(CASH.expenses||[]).map((e,i)=>({...e,idx:i})).reverse();
   const inc=[...(CASH.incomes||[])].reverse();
   const row=(title,sub,amt,color)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="font-black ${color} shrink-0">${amt}</div></div>`;
@@ -1894,7 +1896,7 @@ function renderCash(){
     const editable=true;
     const grp=expenseGroup(e), credit=grp==='CREDIT BILL PAYMENTS', auto=!!expenseAutoGroup(e.supplier);
     const sw=auto?'':`<label class="flex flex-col items-center gap-0.5 shrink-0" title="OFF = Cash Purchase, ON = Credit Bill Payment"><span class="text-[9px] font-black ${credit?'text-sky-300':'text-slate-400'}">${credit?'CREDIT':'CASH'}</span><button type="button" role="switch" aria-checked="${credit}" aria-label="Credit Bill Payment" onclick="toggleExpenseCredit(${e.idx})" style="width:46px;height:27px;border-radius:999px;padding:2px;background:${credit?'#34c759':'#64748b'};border:1px solid ${credit?'#248a3d':'#94a3b8'};display:flex;justify-content:${credit?'flex-end':'flex-start'};align-items:center"><span style="width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)"></span></button></label>`;
-    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${escHtml(e.supplier||'Expense')}</div><div class="text-[11px] text-slate-400">${grp} • ${e.source==='counter'?'COUNTER':'PETTY'}${e.loanName?' • LOAN: '+escHtml(e.loanName)+' '+fmt(e.loanAmount):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div>${sw}<button onclick="editExpense(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`;
+    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${escHtml(e.supplier||'Expense')}</div><div class="text-[11px] text-slate-400">${grp} • ${expSourceLabel(e)}${e.loanName?' • LOAN: '+escHtml(e.loanName)+' '+fmt(e.loanAmount):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div>${sw}<button onclick="editExpense(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`;
   }).join(''):'<div class="text-center text-slate-400 text-sm py-4">No expenses</div>';
   const ih=document.getElementById('incomeHistory');
   if(ih) ih.innerHTML=inc.length?inc.map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.from||'Income')}</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div><button onclick="editIncome(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteIncome(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
@@ -1902,7 +1904,7 @@ function renderCash(){
   if(ch){
     const all=[...(CASH.expenses||[]).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).map(e=>({...e,kind:'inc'})),...(CASH.transfers||[]).map(e=>({...e,kind:'tr'}))].sort((a,b)=>b.t-a.t);
     ch.innerHTML=all.length?all.map(e=>e.kind==='exp'
-      ? row(e.supplier||'Expense',(e.source==='counter'?'COUNTER':'PETTY')+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')
+      ? row(e.supplier||'Expense',(expSourceLabel(e))+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')
       : e.kind==='tr'
       ? row('Counter to Main Cash','COUNTER • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-sky-400')
       : row(e.from||'Income','INCOME • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400')).join('')
@@ -1942,7 +1944,7 @@ function renderCash(){
     h+=head('EXPENSES');
     R.groups.forEach(g=>{
       h+=`<div class="font-black text-[12px] tracking-widest text-slate-300 pt-2">${g.name}</div>`;
-      h+=g.list.length?g.list.map(e=>sub(escHtml(e.supplier||'Expense')+' ('+(e.source==='counter'?'COUNTER':'PETTY')+')',e.amount)).join(''):sub('No entries',0);
+      h+=g.list.length?g.list.map(e=>sub(escHtml(e.supplier||'Expense')+' ('+(expSourceLabel(e))+')',e.amount)).join(''):sub('No entries',0);
       h+=line(g.name+' TOTAL',g.total,true);
     });
     h+=line('EXPENSE TOTAL',R.totalExp,true)
@@ -2083,7 +2085,7 @@ function deleteDay(t){ const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
       CASH.petty=sn.petty; CASH.income=sn.income; CASH.counter=sn.counter; CASH.expenses=sn.expenses; CASH.incomes=sn.incomes; CASH.transfers=sn.transfers; CASH.bankToMain=sn.bankToMain; CASH.bankMainEntries=sn.bankMainEntries; CASH.openingChange=sn.openingChange||0; CASH.dayStartT=sn.dayStartT; CASH.lastCounterCloseT=sn.lastCounterCloseT; CASH.dayOpen=true;
     }
     await saveCash(); showToast('🗑 Day close deleted'); }); }
-function deleteExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return; confirmEdit('Delete this expense?',async()=>{ if(e.source==='counter') CASH.counter=(CASH.counter||0)-Number(e.amount||0); if(e.loanT){ const li=(CASH.tempLoans||[]).findIndex(x=>x.t===e.loanT&&!x.repaid); if(li>=0) CASH.tempLoans.splice(li,1); } CASH.expenses.splice(idx,1); await saveCash(); showToast('🗑 Expense deleted'); }); }
+function deleteExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return; confirmEdit('Delete this expense?',async()=>{ CASH.counter=(CASH.counter||0)-expCounterAmt(e); if(e.loanT){ const li=(CASH.tempLoans||[]).findIndex(x=>x.t===e.loanT&&!x.repaid); if(li>=0) CASH.tempLoans.splice(li,1); } CASH.expenses.splice(idx,1); await saveCash(); showToast('🗑 Expense deleted'); }); }
 async function toggleExpenseCredit(idx){ const e=(CASH.expenses||[])[idx]; if(!e||expenseAutoGroup(e.supplier)) return; e.group=expenseGroup(e)==='CREDIT BILL PAYMENTS'?'CASH PURCHASES':'CREDIT BILL PAYMENTS'; await saveCash(); showToast(e.group==='CREDIT BILL PAYMENTS'?'✅ Credit Bill Payment':'✅ Cash Purchase'); }
 function editIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT OTHER INCOME',[{key:'from',label:'Received from',value:e.from||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH.income=(CASH.income||0)+(v.amount-Number(e.amount||0)); e.from=v.from.trim()||e.from; e.amount=v.amount; await saveCash(); showToast('✅ Income updated'); }); }
 function deleteIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this income?',async()=>{ CASH.income=(CASH.income||0)-Number(e.amount||0); CASH.incomes=CASH.incomes.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Income deleted'); }); }
@@ -2153,6 +2155,8 @@ function saveExpense(){
       <button type="button" data-src="counter" style="height:48px;border-radius:999px;font-weight:900;background:#e2e8f0;color:#334155;border:1px solid #94a3b8">COUNTER</button>
       <button type="button" data-src="loan" style="height:48px;border-radius:999px;font-weight:900;background:#fef3c7;color:#92400e;border:1px solid #f59e0b">LOAN</button>
     </div>
+    <input id="expCounterAmount" type="number" inputmode="decimal" readonly placeholder="🔒 Counter amount = bill AED ${fmt(amt)}  ✎" title="Press to edit counter amount" style="width:100%;box-sizing:border-box;margin-top:10px;background:#0f172a;border:1px dashed #64748b;border-radius:14px;padding:12px;color:#e2e8f0;outline:none;opacity:.85;cursor:pointer">
+    <div id="expCounterHint" style="display:none;font-size:12px;color:#cbd5e1;margin-top:6px">Blank = bill amount. Less than bill: balance from Petty. More than bill: balance stays in Main Cash.</div>
     <div id="expLoanBox" style="display:none;margin-top:14px">
       <div style="font-weight:900;font-size:12px;color:#cbd5e1;margin-bottom:7px">LOAN FROM</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px">
@@ -2177,6 +2181,7 @@ function saveExpense(){
     document.getElementById('expLoanPerson').style.display=loanFrom==='Person'?'block':'none';
   };
   ov.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{source=b.dataset.src;paint();});
+  document.getElementById('expCounterAmount').onclick=()=>{ source='counter'; paint(); const ci=document.getElementById('expCounterAmount'); if(!ci.readOnly) return; ci.readOnly=false; ci.style.cursor='text'; ci.placeholder='Counter amount (blank = bill AED '+fmt(amt)+')'; ci.style.background='#334155'; ci.style.border='1px solid #60a5fa'; ci.style.opacity='1'; document.getElementById('expCounterHint').style.display='block'; ci.focus(); };
   ov.querySelectorAll('[data-loan]').forEach(b=>b.onclick=()=>{loanFrom=b.dataset.loan;paint(); if(loanFrom==='Person') document.getElementById('expLoanPerson').focus();});
   document.getElementById('expSourceCancel').onclick=()=>{ov.style.display='none';};
   ov.onclick=e=>{if(e.target===ov) ov.style.display='none';};
@@ -2184,21 +2189,27 @@ function saveExpense(){
   document.getElementById('expSourceSave').onclick=async()=>{
     if(EXP_SAVE_BUSY) return;
     const err=document.getElementById('expSourceErr'); err.textContent='';
-    let loanName='', loanAmt=0, loanT=0;
+    let loanName='', loanAmt=0, loanT=0, counterAmt=0;
     if(source==='loan'){
       loanAmt=Number(document.getElementById('expLoanAmount').value||0);
       loanName=loanFrom==='Person'?document.getElementById('expLoanPerson').value.trim():loanFrom;
       if(!loanName){err.textContent='Enter person name';return;}
       if(!(loanAmt>0)){err.textContent='Enter loan amount';return;}
       if(amt>cashMain()+loanAmt){err.textContent='Not enough main cash even after loan';return;}
+    }else if(source==='counter'){
+      const raw=document.getElementById('expCounterAmount').value.trim();
+      counterAmt=raw===''?amt:Number(raw);
+      if(!(counterAmt>0)){err.textContent='Enter counter amount, or leave blank for bill amount';return;}
+      if(amt-counterAmt>cashMain()){err.textContent='Not enough main cash for the balance';return;}
     }else if(source==='petty'&&amt>cashMain()){err.textContent='Not enough main cash';return;}
     EXP_SAVE_BUSY=true;
     const saveBtn=document.getElementById('expSourceSave'); saveBtn.disabled=true; saveBtn.textContent='SAVING…';
     try{
       const now=Date.now();
       if(source==='loan'){ loanT=now; CASH.tempLoans=[...(CASH.tempLoans||[]),{name:loanName,amount:loanAmt,repaid:false,t:loanT}]; }
-      if(source==='counter') CASH.counter=(CASH.counter||0)+amt;
+      if(source==='counter') CASH.counter=(CASH.counter||0)+counterAmt;
       const entry={supplier,amount:amt,source:source==='counter'?'counter':'petty',group:expenseAutoGroup(supplier)||'CASH PURCHASES',t:now+1};
+      if(source==='counter') entry.counterAmount=counterAmt;
       if(source==='loan'){entry.loanName=loanName;entry.loanAmount=loanAmt;entry.loanT=loanT;}
       CASH.expenses=[...(CASH.expenses||[]),entry];
       const allSup=[...SUPPLIERS,...(CASH.customSuppliers||[])];
@@ -2214,9 +2225,12 @@ function editExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return;
   openEdit('EDIT EXPENSE',[
     {key:'supplier',label:'Supplier name',value:e.supplier||''},
     {key:'source',label:'Cash Source',value:e.source||'petty',type:'select',options:['petty','counter']},
-    {key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{
-    if(e.source==='counter') CASH.counter=(CASH.counter||0)-Number(e.amount||0);
-    if(v.source==='counter') CASH.counter=(CASH.counter||0)+v.amount;
+    {key:'amount',label:'Amount',value:e.amount,type:'number'},
+    {key:'counterAmount',label:'Counter Amount (blank/0 = bill amount)',value:e.source==='counter'?expCounterAmt(e):'',type:'number'}],async v=>{
+    CASH.counter=(CASH.counter||0)-expCounterAmt(e);
+    const ca=v.source==='counter'?(v.counterAmount>0?v.counterAmount:v.amount):0;
+    if(v.source==='counter') CASH.counter=(CASH.counter||0)+ca;
+    if(v.source==='counter') e.counterAmount=ca; else delete e.counterAmount;
     e.supplier=v.supplier.trim()||e.supplier; e.source=v.source;
     e.group=expenseAutoGroup(e.supplier)||(expenseGroup(e)==='CREDIT BILL PAYMENTS'?'CREDIT BILL PAYMENTS':'CASH PURCHASES');
     e.amount=v.amount;
