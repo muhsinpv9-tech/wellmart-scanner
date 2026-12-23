@@ -2064,7 +2064,7 @@ function businessDayT(){ return (CASH.dayOpen&&CASH.dayStartT)?Number(CASH.daySt
 function fmtDayDate(t){ return new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}); }
 function fmtDayTime(t){ return new Date(t).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}); }
 function businessDayLine(){ const t=businessDayT(); return '📅 BUSINESS DAY: '+fmtDayDate(t)+(CASH.dayOpen&&CASH.dayStartT?' • Opened '+fmtDayTime(t):'')+' • Now '+fmtDayTime(Date.now()); }
-function updateCashDateTime(){ const el=document.getElementById('cashDateTime'); if(el) el.textContent='📅 '+fmtDayDate(Date.now())+'  •  🕙 '+fmtDayTime(Date.now()); const b=document.getElementById('businessDayLine'); if(b) b.textContent=businessDayLine(); }
+function updateCashDateTime(){ const el=document.getElementById('cashDateTime'); if(el) el.textContent='📅 '+fmtDayDate(Date.now())+'  •  🕙 '+fmtDayTime(Date.now()); const b=document.getElementById('businessDayLine'); if(b) b.textContent=businessDayLine(); const db=document.getElementById('dayOpenBtn'); if(db){ db.textContent=CASH.dayOpen?('✅ DAY OPENED • '+fmtDayDate(businessDayT())+' • '+fmtDayTime(businessDayT())):'▶ DAY OPEN • '+fmtDayDate(Date.now()); db.style.background=CASH.dayOpen?'#e0f2fe':'#dcfce7'; db.style.color=CASH.dayOpen?'#155e86':'#15803d'; db.style.border=CASH.dayOpen?'1px solid #7cc4ee':'2px solid #22c55e'; } }
 setInterval(updateCashDateTime,1000);
 function pettyReport(){
   const shifts=dayShifts();
@@ -2683,7 +2683,7 @@ function openEdit(title,fields,cb,saveLabel){
   document.getElementById('editModalSave').textContent=saveLabel||'SAVE';
   document.getElementById('editModalFields').innerHTML=fields.map((f,i)=>f.type==='select'
     ? `<div><div class="text-[11px] tracking-widest text-slate-400 mb-1">${escHtml(f.label)}</div><select id="ef_${i}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">${f.options.map(o=>`<option value="${escHtml(o)}" ${o===f.value?'selected':''}>${o?escHtml(o.toUpperCase()):'SELECT'}</option>`).join('')}</select></div>`
-    : `<div><div class="text-[11px] tracking-widest text-slate-400 mb-1">${escHtml(f.label)}</div><input id="ef_${i}" ${f.readonly?'readonly':''} type="${f.type==='number'?'number':'text'}" ${f.type==='number'?'inputmode="decimal"':''} value="${escHtml(String(f.value??''))}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"></div>`).join('')
+    : `<div><div class="text-[11px] tracking-widest text-slate-400 mb-1">${escHtml(f.label)}</div><input id="ef_${i}" ${f.readonly?'readonly':''} type="${f.type==='number'?'number':(f.type==='datetime-local'?'datetime-local':'text')}" ${f.type==='number'?'inputmode="decimal"':''} value="${escHtml(String(f.value??''))}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"></div>`).join('')
     || '<div class="text-sm text-slate-300">Are you sure?</div>';
   const m=document.getElementById('editModal'); m.classList.remove('hidden'); m.classList.add('flex');
 }
@@ -2752,6 +2752,26 @@ function editBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e
 function deleteBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this bank payment?',async()=>{ CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+Number(e.amount||0); CASH.bankPayments=CASH.bankPayments.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Bank payment deleted'); }); }
 function editBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT BANK TO SHOP (CASH)',[{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ const diff=v.amount-Number(e.amount||0); CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)-diff; CASH.bankToMain=(CASH.bankToMain||0)+diff; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
 function deleteBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this entry?',async()=>{ CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+Number(e.amount||0); CASH.bankToMain=(CASH.bankToMain||0)-Number(e.amount||0); CASH.bankMainEntries=CASH.bankMainEntries.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }); }
+
+function localDateTimeValue(t){ const d=new Date(t),z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes()); }
+function openDayPopup(){
+  if(CASH.dayOpen){ showToast('Day already open - '+fmtDayDate(businessDayT())); return; }
+  openEdit('DAY OPEN',[
+    {key:'when',label:'Date & Time',value:localDateTimeValue(Date.now()),type:'datetime-local'},
+    {key:'opening',label:'Opening Balance (Cash Given to Counter)',value:CASH.petty||'',type:'number'},
+    {key:'change',label:'Counter Change',value:300,type:'number'}],async v=>{
+    const t=new Date(v.when).getTime();
+    if(!t){ showToast('Select date and time'); return; }
+    if(t>Date.now()+60000){ showToast('Date/time cannot be in future'); return; }
+    if(!(Number(v.opening)>=0)||String(v.opening)===''){ showToast('Enter opening balance'); return; }
+    if(!(Number(v.change)>=0)){ showToast('Enter counter change'); return; }
+    await loadCash();
+    if(CASH.dayOpen){ showToast('Day already open'); return; }
+    CASH.petty=Number(v.opening); CASH.openingChange=Number(v.change);
+    CASH.dayOpen=true; CASH.dayStartT=t; CASH.lastCounterCloseT=t;
+    await saveCash(); showToast('✅ Day open - '+fmtDayDate(t)+' '+fmtDayTime(t));
+  },'DAY OPEN');
+}
 async function addPettyCash(){ // ADD TO COUNTER: previous day total cash given to counter, opens the day
   if(CASH.dayOpen){ showToast('Day already open'); return; }
   const amt=Number(document.getElementById('pettyAddAmt').value||0);

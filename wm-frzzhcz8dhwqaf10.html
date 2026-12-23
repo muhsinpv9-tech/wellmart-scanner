@@ -339,6 +339,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     <button onclick="backHome()" class="w-10 h-10 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button>
     <div><div class="font-black tracking-wide text-xl">💵 DAILY SALE AND PAYMENTS</div><div id="cashDateTime" class="text-[12px] font-bold text-amber-300"></div></div>
   </div>
+    <div class="px-2 pt-2 max-w-lg w-full mx-auto"><button id="dayOpenBtn" onclick="openDayPopup()" class="w-full h-12 rounded-full font-black text-sm" style="background:#dcfce7;color:#15803d;border:2px solid #22c55e">▶ DAY OPEN</button></div>
     <div class="grid grid-cols-5 gap-1 px-2 pt-3 pb-2 max-w-lg w-full mx-auto shrink-0 sticky top-0 z-30 bg-slate-900 items-stretch" id="cashTabs">
       <button data-t="main" onclick="setCashTab('main')" class="h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center bg-amber-500 text-slate-900">PAYMENTS</button>
       <button data-t="income" onclick="setCashTab('income')" class="h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center bg-slate-700">OTHER</button>
