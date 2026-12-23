@@ -4,8 +4,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest-shop.json">
-<link rel="icon" type="image/png" href="icon.svg?v=20261223z44">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z44">
+<link rel="icon" type="image/png" href="icon.svg?v=20261223z46">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z46">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z44';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z46';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -311,7 +311,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z44"></script>
+  <script async src="default-banner.js?v=20261223z46"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -1019,15 +1019,57 @@ function staffAuthGate(){
   document.body.appendChild(ov);}
  ov.style.display='flex';
 }
+
+function showForceChangePassword(onDone){
+ let ov=document.getElementById('forceChangeOverlay');
+ if(!ov){ov=document.createElement('div');ov.id='forceChangeOverlay';
+  ov.style.cssText='position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML='<div style="background:#fff;border-radius:24px;padding:22px;width:100%;max-width:380px">'
+  +'<div style="font-weight:900;font-size:20px;color:#0c4a6e">Change Password</div>'
+  +'<div style="font-size:13px;color:#64748b;margin:6px 0 14px">First login: set your own new password to continue.</div>'
+  +'<input id="forceNewPass" type="password" autocomplete="new-password" placeholder="New password (min 6 characters)" style="width:100%;box-sizing:border-box;border:2px solid #e0f2fe;border-radius:14px;padding:12px;margin-bottom:10px">'
+  +'<input id="forceConfirmPass" type="password" autocomplete="new-password" placeholder="Confirm new password" style="width:100%;box-sizing:border-box;border:2px solid #e0f2fe;border-radius:14px;padding:12px">'
+  +'<div id="forceChangeErr" style="color:#dc2626;font-weight:700;font-size:13px;min-height:18px;margin:8px 0"></div>'
+  +'<button id="forceChangeBtn" style="width:100%;background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:900;border-radius:999px;padding:13px">CHANGE PASSWORD</button></div>';
+  document.body.appendChild(ov);}
+ ov.style.display='flex';
+ const btn=document.getElementById('forceChangeBtn'),err=document.getElementById('forceChangeErr');
+ btn.disabled=false;err.textContent='';
+ btn.onclick=async()=>{
+  const np=document.getElementById('forceNewPass').value,cp=document.getElementById('forceConfirmPass').value;
+  if(np.length<6){err.textContent='Password must be at least 6 characters';return;}
+  if(np!==cp){err.textContent='Passwords do not match';return;}
+  btn.disabled=true;err.textContent='';
+  try{const user=AUTH.currentUser;if(!user)throw new Error('no user');
+   await user.updatePassword(np);
+   await DB.collection('pettycash').doc('staff-access-'+user.uid).set({mustChangePassword:false},{merge:true});
+   ov.style.display='none';
+   document.getElementById('forceNewPass').value='';document.getElementById('forceConfirmPass').value='';
+   if(onDone)onDone();
+  }catch(e){btn.disabled=false;err.textContent='Could not change password. Try again.';}
+ };
+ setTimeout(()=>document.getElementById('forceNewPass').focus(),100);
+}
+async function staffMustChange(user){
+ const info=STAFF_AUTH_MAP[(user.email||'').toLowerCase()]; if(!info)return false;
+ try{const ad=await DB.collection('pettycash').doc('staff-access-'+user.uid).get();
+  if(ad.exists&&ad.data().active===false)return 'inactive';
+  let mc=ad.exists?ad.data().mustChangePassword===true:info.role!=='admin';
+  if(info.role==='admin'&&mc){mc=false;
+   try{await DB.collection('pettycash').doc('staff-access-'+user.uid).set({mustChangePassword:false},{merge:true});}catch(e){}}
+  return mc;
+ }catch(e){return false;}
+}
 async function staffAuthLogin(){
  const email=(document.getElementById('staffAuthEmail').value||'').trim().toLowerCase();
  const err=document.getElementById('staffAuthErr');
  if(!STAFF_AUTH_MAP[email]){err.textContent='This email is not allowed';return;}
  try{ const cred=await AUTH.signInWithEmailAndPassword(email,document.getElementById('staffAuthPass').value);
-  try{const ad=await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).get();
-   if(ad.exists&&ad.data().active===false){await AUTH.signOut();err.textContent='Access disabled. Contact manager.';return;}}catch(e){}
+  const mc=await staffMustChange(cred.user);
+  if(mc==='inactive'){await AUTH.signOut();err.textContent='Access disabled. Contact manager.';return;}
   STAFF_AUTH_USER={email:email,role:STAFF_AUTH_MAP[email].role,name:STAFF_AUTH_MAP[email].name};
-  document.getElementById('staffAuthOverlay').style.display='none'; toast('Welcome '+STAFF_AUTH_USER.name+'!');
+  const enter=()=>{document.getElementById('staffAuthOverlay').style.display='none'; toast('Welcome '+STAFF_AUTH_USER.name+'!');};
+  if(mc) showForceChangePassword(enter); else enter();
  }catch(e){err.textContent='Login failed. Check email/password.';}
 }
 function staffOldUnlock(){
@@ -1036,8 +1078,11 @@ function staffOldUnlock(){
  if(pa.value.trim()==='1234'){sessionStorage.setItem('wm_old_unlock','1');document.getElementById('staffAuthOverlay').style.display='none';}
  else err.textContent='Wrong code';
 }
-try{ if(AUTH) AUTH.onAuthStateChanged(u=>{
+try{ if(AUTH) AUTH.onAuthStateChanged(async u=>{
  if(u&&STAFF_AUTH_MAP[(u.email||'').toLowerCase()]){STAFF_AUTH_USER={email:u.email.toLowerCase(),role:STAFF_AUTH_MAP[u.email.toLowerCase()].role,name:STAFF_AUTH_MAP[u.email.toLowerCase()].name};
+  if(ADMIN){const mc=await staffMustChange(u);
+   if(mc==='inactive'){await AUTH.signOut();staffAuthGate();return;}
+   if(mc){staffAuthGate();showForceChangePassword(()=>{const ov=document.getElementById('staffAuthOverlay');if(ov)ov.style.display='none';});return;}}
   const ov=document.getElementById('staffAuthOverlay'); if(ov)ov.style.display='none';}
  else if(ADMIN) staffAuthGate();
 });}catch(e){}
@@ -4366,7 +4411,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z44',badge:'icon.svg?v=20261223z44',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z46',badge:'icon.svg?v=20261223z46',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }

@@ -1065,6 +1065,39 @@ function closePassword(){
   const m = document.getElementById('passwordModal');
   m.classList.add('hidden'); m.classList.remove('flex');
 }
+
+/* First-login forced password change */
+function showForceChangePassword(onDone){
+  let ov=document.getElementById('forceChangeOverlay');
+  if(!ov){ov=document.createElement('div');ov.id='forceChangeOverlay';
+    ov.style.cssText='position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML='<div style="background:#fff;border-radius:24px;padding:22px;width:100%;max-width:380px">'
+    +'<div style="font-weight:900;font-size:20px;color:#0c4a6e">Change Password</div>'
+    +'<div style="font-size:13px;color:#64748b;margin:6px 0 14px">First login: set your own new password to continue.</div>'
+    +'<input id="forceNewPass" type="password" autocomplete="new-password" placeholder="New password (min 6 characters)" style="width:100%;box-sizing:border-box;border:2px solid #e0f2fe;border-radius:14px;padding:12px;margin-bottom:10px">'
+    +'<input id="forceConfirmPass" type="password" autocomplete="new-password" placeholder="Confirm new password" style="width:100%;box-sizing:border-box;border:2px solid #e0f2fe;border-radius:14px;padding:12px">'
+    +'<div id="forceChangeErr" style="color:#dc2626;font-weight:700;font-size:13px;min-height:18px;margin:8px 0"></div>'
+    +'<button id="forceChangeBtn" style="width:100%;background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:900;border-radius:999px;padding:13px">CHANGE PASSWORD</button></div>';
+    document.body.appendChild(ov);}
+  ov.style.display='flex';
+  const btn=document.getElementById('forceChangeBtn'),err=document.getElementById('forceChangeErr');
+  btn.disabled=false; err.textContent='';
+  btn.onclick=async()=>{
+    const np=document.getElementById('forceNewPass').value, cp=document.getElementById('forceConfirmPass').value;
+    if(np.length<6){err.textContent='Password must be at least 6 characters';return;}
+    if(np!==cp){err.textContent='Passwords do not match';return;}
+    btn.disabled=true; err.textContent='';
+    try{
+      const user=AUTH.currentUser; if(!user) throw new Error('no user');
+      await user.updatePassword(np);
+      await DB.collection('pettycash').doc('staff-access-'+user.uid).set({mustChangePassword:false},{merge:true});
+      ov.style.display='none';
+      document.getElementById('forceNewPass').value='';document.getElementById('forceConfirmPass').value='';
+      if(onDone)onDone();
+    }catch(e){btn.disabled=false;err.textContent='Could not change password. Try again.';}
+  };
+  setTimeout(()=>document.getElementById('forceNewPass').focus(),100);
+}
 async function submitPassword(){
   const err = document.getElementById('passwordError');
   const email=(document.getElementById('enterEmail')?.value||'').trim().toLowerCase();
@@ -1075,15 +1108,20 @@ async function submitPassword(){
       if(!DB) initFirebase();
       if(!AUTH) throw new Error('auth unavailable');
       const cred=await AUTH.signInWithEmailAndPassword(email,document.getElementById('enterPass').value);
+      var mustChange=false;
       try{ const ad=await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).get();
         if(ad.exists && ad.data().active===false) throw new Error('inactive');
         if(ad.exists && ad.data().role) mapped.role=ad.data().role;
+        mustChange = ad.exists ? ad.data().mustChangePassword===true : mapped.role!=='admin';
+        if(mapped.role==='admin' && mustChange){ mustChange=false;
+          try{ await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).set({mustChangePassword:false},{merge:true}); }catch(e2){} }
       }catch(e){ if(e.message==='inactive') throw e; }
     }catch(e){ err.textContent='Email login failed. Check email/password.'; err.classList.remove('hidden'); return; }
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff;
     if(PASSWORD_TARGET==='admin' && CURRENT_ROLE!=='admin'){ CURRENT_ROLE=null; CURRENT_STAFF=''; err.textContent='Contact manager'; err.classList.remove('hidden'); return; }
     document.getElementById('enterPass').value=''; closePassword();
-    if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else enterManage();
+    const proceed=()=>{ if(PASSWORD_TARGET==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); } else enterManage(); };
+    if(mustChange) showForceChangePassword(proceed); else proceed();
     return;
   }
   const entered = await hashPass(document.getElementById('enterPass').value.trim().toLowerCase());
