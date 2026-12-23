@@ -328,9 +328,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 
 <!-- PETTY CASH -->
 <div id="pettyScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" style="overflow-y:auto;-webkit-overflow-scrolling:touch">
-  <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#f59e0b,#b45309)">
-    <button onclick="backHome()" class="w-9 h-9 rounded-full bg-black/25 font-bold">←</button>
-    <div class="font-black tracking-wide">PETTY CASH</div>
+  <div class="px-4 py-3 flex items-center gap-3 max-w-lg w-full mx-auto">
+    <button onclick="backHome()" class="w-10 h-10 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button>
+    <div class="font-black tracking-wide text-xl">💵 PETTY CASH</div>
   </div>
     <div class="grid grid-cols-4 gap-1 px-3 pt-3 pb-2 max-w-lg w-full mx-auto shrink-0 sticky top-0 z-30 bg-slate-900" id="cashTabs">
       <button data-t="main" onclick="setCashTab('main')" class="py-2.5 rounded-full font-black text-[10px] bg-amber-500 text-slate-900">EXPENSE &amp; PURCHASE</button>
@@ -367,21 +367,21 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <label class="flex-1 flex items-center justify-center gap-2 bg-slate-700 rounded-xl py-3 font-black text-sm"><input type="radio" name="expSource" value="petty" onchange="expSourcePicked()" class="w-5 h-5"> PETTY</label>
           <label class="flex-1 flex items-center justify-center gap-2 bg-slate-700 rounded-xl py-3 font-black text-sm"><input type="radio" name="expSource" value="counter" onchange="expSourcePicked()" class="w-5 h-5"> COUNTER</label>
         </div>
-        <button onclick="saveExpense()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">SAVE</button>
+        <button onclick="saveExpense()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">SAVE</button>
       </div>
       <div id="expenseHistory" class="mt-3 space-y-2"></div>
     </div>
 
     <div id="cashTab-income" class="mt-3 hidden">
       <div class="grid grid-cols-4 gap-2" id="otherButtons">
-        <button data-o="income" onclick="setOtherPanel('income')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#10b981,#047857)">OTHER INCOME</button><button data-o="counter" onclick="setOtherPanel('counter')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">ADD FROM COUNTER</button><button data-o="temploan" onclick="setOtherPanel('temploan')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#14b8a6,#0f766e)">TEMP LOAN</button><button data-o="temppay" onclick="setOtherPanel('temppay')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#f59e0b,#b45309)">TEMP PAY</button><button data-o="bankpay" onclick="setOtherPanel('bankpay')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">BANK PAYMENTS</button><button data-o="bankmain" onclick="setOtherPanel('bankmain')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#6366f1,#4338ca)">BANK TO MAIN CASH</button><button data-o="bankbal" onclick="setOtherPanel('bankbal')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#475569,#1e293b)">BANK BALANCE</button><button data-o="maincash" onclick="setOtherPanel('maincash')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:linear-gradient(145deg,#f59e0b,#b45309)">MAIN CASH</button>
+        <button data-o="income" onclick="setOtherPanel('income')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">OTHER INCOME</button><button data-o="counter" onclick="setOtherPanel('counter')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD FROM COUNTER</button><button data-o="temploan" onclick="setOtherPanel('temploan')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">TEMP LOAN</button><button data-o="temppay" onclick="setOtherPanel('temppay')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">TEMP PAY</button><button data-o="bankpay" onclick="setOtherPanel('bankpay')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">BANK PAYMENTS</button><button data-o="bankmain" onclick="setOtherPanel('bankmain')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">BANK TO MAIN CASH</button><button data-o="bankbal" onclick="setOtherPanel('bankbal')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1">BANK BALANCE</button><button data-o="maincash" onclick="setOtherPanel('maincash')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">MAIN CASH</button>
       </div>
       <div id="otherPanel-income" class="mt-3">
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
           <div class="font-black text-sm mb-2">OTHER INCOME</div>
           <input id="incFrom" placeholder="Particulars (e.g. Popcorn machine rent)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
           <input id="incAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
-          <button onclick="saveIncome()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#10b981,#047857)">SAVE</button>
+          <button onclick="saveIncome()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">SAVE</button>
         </div>
         <div id="incomeHistory" class="mt-3 space-y-2"></div>
       </div>
@@ -390,7 +390,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <div class="font-black text-sm mb-2">ADD FROM COUNTER TO MAIN CASH</div>
           <div class="flex gap-2">
             <input id="counterAddAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-            <button onclick="addFromCounter()" class="px-5 rounded-xl font-black text-white" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">ADD</button>
+            <button onclick="addFromCounter()" class="px-5 rounded-xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD</button>
           </div>
         </div>
         <div id="transferHistory" class="mt-3 space-y-2"></div>
@@ -400,7 +400,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <div class="font-black text-sm mb-2">TEMPORARY CASH LOAN (TAKEN)</div>
           <input id="tempLoanName" placeholder="Taken from" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
           <input id="tempLoanAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
-          <button onclick="saveTempLoan()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#10b981,#047857)">TAKE TEMP CASH</button>
+          <button onclick="saveTempLoan()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">TAKE TEMP CASH</button>
         </div>
         <div id="tempLoanHistory" class="mt-3 space-y-2"></div>
       </div>
@@ -409,7 +409,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <div class="font-black text-sm mb-2">TEMPORARY CASH PAY (GIVEN)</div>
           <input id="tempPayName" placeholder="Given to" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
           <input id="tempPayAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
-          <button onclick="saveTempPay()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#f59e0b,#b45309)">GIVE TEMP CASH</button>
+          <button onclick="saveTempPay()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">GIVE TEMP CASH</button>
         </div>
         <div id="tempPayHistory" class="mt-3 space-y-2"></div>
       </div>
@@ -418,7 +418,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <div class="font-black text-sm mb-2">BANK PAYMENTS (CHEQUE)</div>
           <input id="bankPayName" placeholder="Paid to" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
           <input id="bankPayAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
-          <button onclick="saveBankPayment()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">SAVE BANK PAYMENT</button>
+          <button onclick="saveBankPayment()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">SAVE BANK PAYMENT</button>
         </div>
         <div id="bankPayHistory" class="mt-3 space-y-2"></div>
       </div>
@@ -427,7 +427,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <div class="font-black text-sm mb-2">BANK TO MAIN CASH</div>
           <div class="flex gap-2">
             <input id="bankMainAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-            <button onclick="bankToMain()" class="px-5 rounded-xl font-black text-white" style="background:linear-gradient(145deg,#6366f1,#4338ca)">ADD</button>
+            <button onclick="bankToMain()" class="px-5 rounded-xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD</button>
           </div>
         </div>
         <div id="bankMainHistory" class="mt-3 space-y-2"></div>
@@ -452,7 +452,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <div class="font-black text-sm mb-2">ADD PETTY CASH</div>
         <div class="flex gap-2">
           <input id="pettyAddAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-          <button id="pettyAddBtn" onclick="addPettyCash()" class="px-5 rounded-xl font-black text-slate-900" style="background:linear-gradient(145deg,#fbbf24,#d97706)">ADD</button>
+          <button id="pettyAddBtn" onclick="addPettyCash()" class="px-5 rounded-xl font-black text-slate-900" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">ADD</button>
         </div>
       </div>
       
@@ -477,7 +477,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <label class="text-[11px] text-slate-400 font-bold block mt-3">SYSTEM SALE</label>
         <input id="ccSystem" type="number" inputmode="decimal" placeholder="System sale" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <div id="ccStatus" class="mt-3 text-center font-black rounded-xl py-3 bg-slate-700">Enter amounts</div>
-        <button onclick="closeCounter()" class="w-full mt-3 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">CLOSE COUNTER</button>
+        <button onclick="closeCounter()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">CLOSE COUNTER</button>
       </div>
       <div class="font-black text-sm mt-4 mb-2">CLOSED SHIFTS - VIEW / EDIT</div><div id="counterHistory" class="mt-3 space-y-2"></div>
     </div>
@@ -486,7 +486,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4">
         <div class="font-black text-sm mb-3">TODAY SUMMARY</div>
         <div id="closeSummary" class="space-y-1.5 text-sm"></div>
-        <button onclick="closeDay()" class="w-full mt-4 py-3 rounded-2xl font-black text-white" style="background:linear-gradient(145deg,#7c3aed,#5b21b6)">CLOSE DAY</button>
+        <button onclick="closeDay()" class="w-full mt-4 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">CLOSE DAY</button>
       </div>
       <div class="font-black text-sm mt-4 mb-2">COUNTER CLOSE DETAILS - VIEW / EDIT</div><div id="closeShiftHistory" class="mt-3 space-y-2"></div>
       <div class="font-black text-sm mt-4 mb-2">DAY CLOSE DETAILS - VIEW / EDIT</div><div id="dayHistory" class="mt-3 space-y-2"></div>
@@ -583,9 +583,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       </div>
     </div>
     <div class="flex gap-2 mt-3">
-      <button id="exportShareBtn" onclick="openExportShare()" class="hidden flex-1 basis-0 min-w-0 h-[44px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[12px] tracking-wide leading-tight text-center shadow-lg shadow-violet-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">⬆ EXPORT<br>SHARE</button>
-      <button onclick="saveMyListCloud(true)" class="flex-1 basis-0 min-w-0 h-[44px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[12px] tracking-wide leading-tight text-center shadow-lg shadow-emerald-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">💾<br>SAVE</button>
-      <button onclick="openPlaceOrder()" class="flex-1 basis-0 min-w-0 h-[44px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[12px] tracking-wide leading-tight text-center shadow-lg shadow-amber-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE<br>ORDER</button>
+      <button id="exportShareBtn" onclick="openExportShare()" class="hidden flex-1 basis-0 min-w-0 h-[44px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[12px] tracking-wide leading-tight text-center shadow-lg shadow-violet-600/30 active:scale-[0.97] transition-transform" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">⬆ EXPORT<br>SHARE</button>
+      <button onclick="saveMyListCloud(true)" class="flex-1 basis-0 min-w-0 h-[44px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[12px] tracking-wide leading-tight text-center shadow-lg shadow-emerald-600/30 active:scale-[0.97] transition-transform" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">💾<br>SAVE</button>
+      <button onclick="openPlaceOrder()" class="flex-1 basis-0 min-w-0 h-[44px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[12px] tracking-wide leading-tight text-center shadow-lg shadow-amber-600/30 active:scale-[0.97] transition-transform" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">🛒 PLACE<br>ORDER</button>
     </div>
     </div>
   </div>
@@ -663,7 +663,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z98"></script>
+<script src="app.js?v=20261223z99"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
@@ -673,12 +673,12 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <button onclick="closeExport()" class="w-9 h-9 rounded-full bg-slate-700 text-white">✕</button>
     </div>
     <div class="flex gap-2 mb-3">
-      <button onclick="openExport('export');document.getElementById('exportTitle').textContent='EXPORT / SHARE'" class="flex-1 py-2.5 rounded-2xl font-black text-[13px] text-white" style="background:linear-gradient(145deg,#10b981,#047857)">⬆ EXPORT</button>
-      <button onclick="openExport('share');document.getElementById('exportTitle').textContent='EXPORT / SHARE'" class="flex-1 py-2.5 rounded-2xl font-black text-[13px] text-white" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">↗ SHARE</button>
+      <button onclick="openExport('export');document.getElementById('exportTitle').textContent='EXPORT / SHARE'" class="flex-1 py-2.5 rounded-2xl font-black text-[13px] text-white" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">⬆ EXPORT</button>
+      <button onclick="openExport('share');document.getElementById('exportTitle').textContent='EXPORT / SHARE'" class="flex-1 py-2.5 rounded-2xl font-black text-[13px] text-white" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">↗ SHARE</button>
     </div>
     <button onclick="closeExport();doExportAction('excel')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#22c55e,#15803d)">📊 EXCEL</button>
-    <button onclick="closeExport();doExportAction('pdf')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">📄 PDF</button>
-    <button onclick="closeExport();doExportAction('text')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-slate-900/40 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#475569,#1e293b)">📝 TEXT</button>
+    <button onclick="closeExport();doExportAction('pdf')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">📄 PDF</button>
+    <button onclick="closeExport();doExportAction('text')" class="w-full mb-2.5 text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-slate-900/40 active:scale-[0.98] transition-transform" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1">📝 TEXT</button>
     <button id="exportCopyBtn" onclick="closeExport();copyListText()" class="hidden w-full text-white py-3.5 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#38bdf8,#0284c7)">📋 COPY</button>
   </div>
 </div>
@@ -688,7 +688,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     <h3 class="text-white font-black text-lg tracking-widest mb-1">🛒 PLACE ORDER</h3>
     <p class="text-slate-400 text-xs mb-4">Supplier name is optional.</p>
     <input id="poSupplier" placeholder="Supplier name (optional) — e.g. Bismi Wholesale" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-    <button onclick="confirmPlaceOrder()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE ORDER</button>
+    <button onclick="confirmPlaceOrder()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">🛒 PLACE ORDER</button>
     <button onclick="closePlaceOrder()" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Cancel</button>
   </div>
 </div>

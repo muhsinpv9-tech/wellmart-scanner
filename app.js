@@ -1743,7 +1743,7 @@ async function saveCash(){
 function setCashTab(t){
   CASH_TAB=t; clearExpSource();
   document.querySelectorAll('#cashTabs button').forEach(b=>{
-    b.className='py-2.5 rounded-full font-black text-[10px] '+(b.dataset.t===t?'bg-amber-500 text-slate-900':'bg-slate-700');
+    b.className='py-2.5 rounded-full font-black text-[10px]'; b.style.cssText=b.dataset.t===t?'background:#fde68a;color:#92400e;border:2px solid #d97706':'background:#fef3c7;color:#b45309;border:1px solid #fcd34d';
   });
   ['main','income','counter','close'].forEach(x=>{
     document.getElementById('cashTab-'+x).classList.toggle('hidden',x!==t);
