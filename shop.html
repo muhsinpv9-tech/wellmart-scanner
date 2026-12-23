@@ -4,8 +4,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest-shop.json">
-<link rel="icon" type="image/png" href="icon.svg?v=20261223z35">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z35">
+<link rel="icon" type="image/png" href="icon.svg?v=20261223z36">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z36">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z35';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z36';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -302,7 +302,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
   </div>
  </section>
  <section id="tab-offers">
-  <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:#111"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
+  <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" aria-label="WellMart Supermarket" style="display:block;width:100%;height:auto;aspect-ratio:720/268;object-fit:contain;background:#111"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
   <script async src="default-banner.js?v=20261223z32"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
@@ -352,8 +352,8 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  <section id="tab-cart" class="hidden">
   <div id="trackCard" class="hidden bg-white rounded-2xl shadow p-4 mb-3"></div>
   <div class="grid grid-cols-2 gap-2 mb-3">
-   <button type="button" class="crm-cart-btn bg-white" onclick="openCrmForm('request')">📦 ITEM REQUEST</button>
-   <button type="button" class="crm-cart-btn bg-white" onclick="openCrmForm('feedback')">💬 SUGGESTION / FEEDBACK</button>
+   <button type="button" class="crm-cart-btn" style="background:#e0f2fe" onclick="openCrmForm('request')">📦 ITEM REQUEST</button>
+   <button type="button" class="crm-cart-btn" style="background:#dcfce7;color:#15803d;border-color:#86efac" onclick="openCrmForm('feedback')">💬 SUGGESTION / FEEDBACK</button>
   </div>
   <div id="cartList" class="space-y-2"></div>
   <div id="cartEmpty" class="text-center py-10 text-slate-500 font-bold">🧺 Your cart is empty<br><span class="text-sm">Add items from SHOP</span></div>
@@ -1411,6 +1411,8 @@ window.addEventListener('scroll',function(){
   const enabled=all.filter(function(b){return b.enabled!==false;})
    .sort(function(a,b){const oa=(a.order==null?1e9:Number(a.order)),ob=(b.order==null?1e9:Number(b.order));return (oa-ob)||String(a.id).localeCompare(String(b.id));});
   if(!enabled.length){render([]);return;}
+  var def=enabled.filter(function(b){return b.id==='default-banner';})[0];
+  if(def)render([{banner:def,src:''}]);
   Promise.all(enabled.map(function(b){
    return fetchMedia(b).then(function(src){return {banner:b,src:src};}).catch(function(e){console.error('banner media',b.id,e);return b.id==='default-banner'?{banner:b,src:''}:null;});
   })).then(function(list){if(myGen===gen)render(list.filter(Boolean));});
@@ -1478,7 +1480,7 @@ function setTab(t){
  const sec=document.getElementById('tab-'+t);
  sec.classList.remove('page-anim','page-slide');void sec.offsetWidth;
  sec.classList.add(t==='item'?'page-slide':'page-anim');
- if(t==='deals')renderDeals(); if(t==='cart')renderCart(); if(t==='orders'){loadOrders();NEW_ORDER_COUNT=0;updateOrdersBadge();} if(t==='manage'){loadMaster();renderManage();renderItems();}
+ if(t==='offers'&&window.resetShopBanner)resetShopBanner(); if(t==='deals')renderDeals(); if(t==='cart')renderCart(); if(t==='orders'){loadOrders();NEW_ORDER_COUNT=0;updateOrdersBadge();} if(t==='manage'){loadMaster();renderManage();renderItems();}
  if(t==='history'){if(ADMIN)loadOrders();renderHistory();}
  if(t==='delivered'){loadOrders();loadCrm();setCrmTab(CRM_TAB||'complaints');}
  if(t==='viewoffers')renderViewOffers();
@@ -4186,7 +4188,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z35',badge:'icon.svg?v=20261223z35',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z36',badge:'icon.svg?v=20261223z36',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
