@@ -36,6 +36,11 @@ html.nativeSection #homeScreen{display:none!important}
 html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85;background:#0f172a;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#e2e8f0;font-weight:900;letter-spacing:.12em}
 #nativeLoading .spin{width:44px;height:44px;border-radius:50%;border:5px solid rgba(255,255,255,.18);border-top-color:#34d399;animation:wmspin .8s linear infinite}
 @keyframes wmspin{to{transform:rotate(360deg)}}
+.gseg{display:flex;border:1px solid #938f99;border-radius:999px;overflow:hidden}
+.gseg button{flex:1;padding:7px 14px;font-size:12px;font-weight:700;color:#cbd5e1;background:transparent;border-radius:0!important;white-space:nowrap}
+.gseg button+button{border-left:1px solid #938f99}
+.gseg button.sel{background:#2e4b34;color:#c8e6c9}
+.gseg button.sel::before{content:'\2713 '}
 </style></head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
 <div id="nativeLoading"><div class="spin"></div><div>LOADING…</div></div>
@@ -432,9 +437,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   <div class="bg-slate-800 rounded-3xl p-4 border border-slate-700">
     <div class="flex items-center justify-between mb-3">
       <div class="text-xs tracking-widest text-slate-400 font-bold">SEARCH</div>
-      <div class="flex bg-slate-700 rounded-full p-1 text-xs font-bold">
-        <button id="mode-view-btn" onclick="setMode('view')" class="px-3 py-1.5 rounded-full">👁 View Only</button>
-        <button id="mode-add-btn" onclick="setMode('add')" class="px-3 py-1.5 rounded-full">➕ Add to List</button>
+      <div class="gseg">
+        <button id="mode-view-btn" onclick="setMode('view')">View Only</button>
+        <button id="mode-add-btn" onclick="setMode('add')">Add to List</button>
       </div>
     </div>
     <div class="flex gap-2">
@@ -473,9 +478,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <button onclick="clearList()" class="text-[12px] font-bold text-red-400 border border-red-500/50 rounded-full px-3 py-1.5 whitespace-nowrap">Clear List</button>
         <button id="undoBtn" onclick="undoList()" class="text-[12px] font-bold text-emerald-400 border border-emerald-500/50 rounded-full px-3 py-1.5 whitespace-nowrap">↩ Undo</button>
       </div>
-      <div class="flex bg-slate-700 rounded-full p-1 text-xs font-bold shrink-0">
-        <button id="listview-compact-btn" onclick="setListView('compact')" class="px-3 py-1.5 rounded-full">Compact</button>
-        <button id="listview-detailed-btn" onclick="setListView('detailed')" class="px-3 py-1.5 rounded-full">Detailed</button>
+      <div class="gseg shrink-0">
+        <button id="listview-compact-btn" onclick="setListView('compact')">Compact</button>
+        <button id="listview-detailed-btn" onclick="setListView('detailed')">Detailed</button>
       </div>
     </div>
     <div id="listItems" class="divide-y divide-slate-700 mt-2"></div>
@@ -559,7 +564,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z68"></script>
+<script src="app.js?v=20261223z69"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

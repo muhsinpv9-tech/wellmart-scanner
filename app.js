@@ -54,8 +54,8 @@ function setListView(view){
   LIST_VIEW = view === 'detailed' ? 'detailed' : 'compact';
   localStorage.setItem('wellmart_list_view', LIST_VIEW);
   const cb=document.getElementById('listview-compact-btn'), db=document.getElementById('listview-detailed-btn');
-  if(cb) cb.className = 'px-3 py-1.5 rounded-full ' + (LIST_VIEW==='compact' ? 'bg-emerald-600 text-white' : 'text-slate-300');
-  if(db) db.className = 'px-3 py-1.5 rounded-full ' + (LIST_VIEW==='detailed' ? 'bg-emerald-600 text-white' : 'text-slate-300');
+  if(cb) cb.className = LIST_VIEW==='compact' ? 'sel' : '';
+  if(db) db.className = LIST_VIEW==='detailed' ? 'sel' : '';
   renderList();
 }
 
@@ -76,8 +76,8 @@ function setMode(mode){
   MODE = mode === 'view' ? 'view' : 'add';
   localStorage.setItem('wellmart_mode', MODE);
   const vb=document.getElementById('mode-view-btn'), ab=document.getElementById('mode-add-btn');
-  if(vb) vb.className = 'px-3 py-1.5 rounded-full ' + (MODE==='view' ? 'bg-amber-500 text-slate-900' : 'text-slate-300');
-  if(ab) ab.className = 'px-3 py-1.5 rounded-full ' + (MODE==='add' ? 'bg-emerald-600 text-white' : 'text-slate-300');
+  if(vb) vb.className = MODE==='view' ? 'sel' : '';
+  if(ab) ab.className = MODE==='add' ? 'sel' : '';
   const h=document.getElementById('match-heading');
   if(h) h.textContent = MODE==='view' ? 'Matching Items - Tap to View' : 'Matching Items - Tap to Add';
   focusSearch();
