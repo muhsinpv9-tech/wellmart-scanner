@@ -1224,8 +1224,7 @@ function showScreen(id){
 }
 function resetOrderFilters(){
   ORDER_FILTER='pending'; MARKER_FILTER='all'; STOCK_SEL={};
-  const sf=document.getElementById('staffFilter');
-  if(sf){ sf.innerHTML='<option value="">All Staff</option>'; sf.disabled=false; sf.value=''; }
+  OM_SORT='newest'; OM_STAFF_FILTER=''; OM_ORDERNO_FILTER='';
 }
 function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); return; } hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
 function backUtility(){ VIEW_ONLY=false; applyViewOnly(); if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
@@ -2050,16 +2049,46 @@ function badgePill(o){
   return '';
 }
 function markerDot(o){ const b=badgeOf(o); return b==='nostock'?'🟡':b==='notreceived'?'🔴':'🟢'; }
-let OM_FILTER_OPEN=false, OM_SORT='newest';
-function toggleOmFilter(){ OM_FILTER_OPEN=!OM_FILTER_OPEN; const el=document.getElementById('omFilterPanel'); if(el) el.classList.toggle('hidden',!OM_FILTER_OPEN); renderOrders(); }
-function setOmSort(v){ OM_SORT=v; renderOrders(); }
-function clearOmFilter(){
-  OM_SORT='newest';
-  const sf=document.getElementById('staffFilter'); if(sf) sf.value='';
-  const on=document.getElementById('orderNoFilter'); if(on) on.value='';
-  const so=document.getElementById('sortFilter'); if(so) so.value='newest';
-  renderOrders();
+let OM_SORT='newest', OM_STAFF_FILTER='', OM_ORDERNO_FILTER='', OM_FS_GROUP='sort';
+function omFsGroups(){ const g=[['sort','Sort By']]; if(isAdminLike()) g.push(['staff','Staff']); g.push(['orderNo','Order Number']); return g; }
+function omFsOptions(key){
+  if(key==='sort') return [['Newest first','newest'],['Oldest first','oldest'],['Order number ↑','orderAsc'],['Order number ↓','orderDesc'],['Staff A–Z','staff'],['Item name A–Z','name']];
+  if(key==='staff') return [['All Staff','']].concat([...new Set(ORDERS.map(o=>o.staff).filter(Boolean))].sort().map(n=>[n,n]));
+  if(key==='orderNo'){
+    const seen=new Map();
+    ORDERS.forEach(o=>{ if(CURRENT_ROLE==='staff'&&(o.staff||'').toLowerCase()!==(CURRENT_STAFF||'').toLowerCase()) return; const no=Number(o.orderNo||0); if(no>0&&!seen.has(no)) seen.set(no,orderLabelOf(o)||String(no).padStart(5,'0')); });
+    return [['All','']].concat([...seen.entries()].sort((a,b)=>b[0]-a[0]).map(([no,label])=>[label,String(no).padStart(5,'0')]));
+  }
+  return [];
 }
+function omFsValue(key){ return key==='sort'?OM_SORT:key==='staff'?OM_STAFF_FILTER:OM_ORDERNO_FILTER; }
+function omFsActive(key){ return key==='sort'?OM_SORT!=='newest':!!omFsValue(key); }
+function omFsResultCount(){
+  let rows=ORDERS.slice();
+  if(ORDER_FILTER==='pending'){ rows=rows.filter(o=>o.status==='pending'); if(MARKER_FILTER==='new') rows=rows.filter(o=>!badgeOf(o)); else if(MARKER_FILTER==='reorder') rows=rows.filter(o=>!!badgeOf(o)); }
+  else rows=MARKER_FILTER==='notreceived'?rows.filter(o=>o.status==='pending'&&badgeOf(o)==='notreceived'):rows.filter(o=>o.status==='ordered');
+  if(CURRENT_ROLE==='staff') rows=rows.filter(o=>(o.staff||'').toLowerCase()===(CURRENT_STAFF||'').toLowerCase());
+  if(isAdminLike()&&OM_STAFF_FILTER) rows=rows.filter(o=>o.staff===OM_STAFF_FILTER);
+  if(OM_ORDERNO_FILTER) rows=rows.filter(o=>String(o.orderNo||'').padStart(5,'0')===OM_ORDERNO_FILTER);
+  return rows.length;
+}
+function renderOmFs(){
+  const groups=omFsGroups();
+  if(!groups.some(g=>g[0]===OM_FS_GROUP)) OM_FS_GROUP='sort';
+  const g=groups.find(x=>x[0]===OM_FS_GROUP);
+  const cur=omFsValue(OM_FS_GROUP);
+  const rail=groups.map(x=>`<button type="button" class="omfs-rail-btn${x[0]===OM_FS_GROUP?' sel':''}" onclick="setOmFsGroup('${x[0]}')"><span>${x[1]}</span>${omFsActive(x[0])?'<span class="omfs-dot"></span>':''}</button>`).join('');
+  const opts=omFsOptions(OM_FS_GROUP).map(x=>`<button type="button" class="omfs-chip${cur===x[1]?' sel':''}" data-v="${escHtml(x[1])}" onclick="setOmFsValue('${OM_FS_GROUP}',this.dataset.v)">${escHtml(x[0])}</button>`).join('');
+  const body=document.getElementById('omFsBody'); if(body) body.innerHTML=`<div class="omfs-rail">${rail}</div><div class="omfs-pane"><div class="omfs-pane-title">${g[1]}</div><div class="omfs-opts">${opts}</div></div>`;
+  const foot=document.getElementById('omFsFoot'); if(foot) foot.innerHTML=`<button type="button" class="omfs-clear" onclick="clearOmFilter()">Clear All</button><button type="button" class="omfs-show" onclick="closeOmFs()">Show ${omFsResultCount()} results</button>`;
+}
+function openOmFs(){ renderOmFs(); const m=document.getElementById('omFsModal'); if(m){ m.classList.remove('hidden'); m.classList.add('flex'); } }
+function closeOmFs(){ const m=document.getElementById('omFsModal'); if(m){ m.classList.add('hidden'); m.classList.remove('flex'); } renderOrders(); }
+function setOmFsGroup(g){ OM_FS_GROUP=g; renderOmFs(); }
+function setOmFsValue(k,v){ if(k==='sort') OM_SORT=v; else if(k==='staff') OM_STAFF_FILTER=v; else OM_ORDERNO_FILTER=v; renderOrders(); renderOmFs(); }
+function toggleOmFilter(){ openOmFs(); }
+function setOmSort(v){ OM_SORT=v; renderOrders(); }
+function clearOmFilter(){ OM_SORT='newest'; OM_STAFF_FILTER=''; OM_ORDERNO_FILTER=''; renderOrders(); renderOmFs(); }
 function omSortRows(rows){
   const no=o=>Number(o.orderNo||0), t=o=>Number(o.createdAt||0);
   const by={newest:(a,b)=>t(b)-t(a),oldest:(a,b)=>t(a)-t(b),
@@ -2084,7 +2113,7 @@ function renderOrders(){
     const subs=ORDER_FILTER==='pending'
       ? [['all','ALL'],['new','🟢 NEW'],['reorder','↻ RE ORDER']]
       : [['all','ALL'],['notreceived','🔴 NOT RECVD']];
-    const fActive=OM_FILTER_OPEN||OM_SORT!=='newest'||(document.getElementById('orderNoFilter')?.value||'').trim()||(isAdminLike()&&(document.getElementById('staffFilter')?.value||''));
+    const fActive=OM_SORT!=='newest'||OM_ORDERNO_FILTER||(isAdminLike()&&OM_STAFF_FILTER);
     mf.innerHTML=subs.map(([m,label])=>`<button data-m="${m}" onclick="setMarkerFilter('${m}')" class="flex-1 py-1 px-1 rounded-full font-bold text-[10px] whitespace-nowrap" style="${MARKER_FILTER===m?'background:#1e2a31;color:#a9c3cf;border:1px solid #4a6a78;box-shadow:inset 0 0 0 2px #5d8296':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">${label}</button>`).join('')
       +`<button onclick="toggleOmFilter()" class="flex-none px-3 py-1 rounded-full font-black text-[10px] whitespace-nowrap" style="${fActive?'background:#1e2a31;color:#a9c3cf;border:1px solid #4a6a78;box-shadow:inset 0 0 0 2px #5d8296':'background:#1a2027;color:#8b96a1;border:1px solid #2c353e'}">⚙ FILTER</button>`;
   }
@@ -2102,12 +2131,7 @@ function renderOrders(){
   const sum=document.getElementById('manageSummary');
   if(sum) sum.innerHTML=[['new','🟢 NEW'],['placed','PLACED'],['nostock','🟡 NO STOCK'],['notreceived','🔴 NOT RECVD']].map(([k,label])=>
     `<div class="bg-slate-800 border border-slate-700 rounded-xl py-1.5 px-0.5"><div class="font-black text-base leading-tight">${counts[k]}</div><div class="text-[8px] tracking-wide text-slate-400 whitespace-nowrap">${label}</div></div>`).join('');
-  const staffF=isAdminLike()?(document.getElementById('staffFilter')?.value||''):'';
-  const sf=document.getElementById('staffFilter');
-  if(sf){
-    if(CURRENT_ROLE==='staff'){ sf.innerHTML=`<option>${escHtml(CURRENT_STAFF)}</option>`; sf.disabled=true; sf.classList.add('opacity-70'); }
-    else { sf.disabled=false; sf.classList.remove('opacity-70'); const cur=sf.value; sf.innerHTML='<option value="">All Staff</option>'+[...new Set(ORDERS.map(o=>o.staff).filter(Boolean))].sort().map(n=>`<option ${n===cur?'selected':''}>${escHtml(n)}</option>`).join(''); }
-  }
+  const staffF=isAdminLike()?OM_STAFF_FILTER:'';
   const myName=(CURRENT_STAFF||'').toLowerCase();
   let rows;
   if(ORDER_FILTER==='pending'){
@@ -2121,8 +2145,7 @@ function renderOrders(){
   }
   if(CURRENT_ROLE==='staff') rows=rows.filter(o=>(o.staff||'').toLowerCase()===myName);
   if(staffF) rows=rows.filter(o=>o.staff===staffF);
-  const orderNoF=(document.getElementById('orderNoFilter')?.value||'').trim().toLowerCase();
-  if(orderNoF) rows=rows.filter(o=>orderLabelOf(o).toLowerCase().includes(orderNoF)||String(o.orderNo||'').padStart(5,'0').includes(orderNoF));
+  if(OM_ORDERNO_FILTER) rows=rows.filter(o=>String(o.orderNo||'').padStart(5,'0')===OM_ORDERNO_FILTER);
   rows=omSortRows(rows);
   VISIBLE_PENDING=rows.filter(o=>o.status==='pending'&&effectiveMarker(o)==='new').map(o=>o.id);
   updateAssignBtn();

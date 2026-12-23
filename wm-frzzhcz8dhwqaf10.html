@@ -48,6 +48,23 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 .gseg button.sel::before{content:'\2713 '}
 .gseg.scope-seg button.sel::before{content:''}
 .gseg.scope-seg button{padding:5px 0;font-size:15px;line-height:1}
+.omfs-sheet{display:flex;flex-direction:column;width:100%;height:92dvh;max-height:92dvh;background:#141a21;border-radius:24px 24px 0 0;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.4);box-sizing:border-box;color:#dde3e8}
+.omfs-sheet *{box-sizing:border-box}
+@media(min-width:640px){.omfs-sheet{max-width:560px;height:min(92dvh,700px);border-radius:24px}}
+#omFsBody{flex:1 1 auto;min-height:0;display:flex;border-top:1px solid #2c353e}
+.omfs-rail{flex:0 0 118px;display:flex;flex-direction:column;background:#10151b;overflow-y:auto}
+.omfs-rail-btn{position:relative;text-align:left;padding:16px 12px;font-size:13px;font-weight:800;color:#8b96a1;background:transparent;border-radius:0!important;border-left:3px solid transparent}
+.omfs-rail-btn.sel{background:#1a2027;color:#dde3e8;border-left-color:#5d8296}
+.omfs-dot{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:8px;height:8px;border-radius:50%;background:#81c784}
+.omfs-pane{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;padding:14px}
+.omfs-pane-title{font-weight:900;font-size:15px;margin-bottom:10px}
+.omfs-opts{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
+.omfs-chip{text-align:left;padding:11px 14px;border-radius:999px!important;font-size:13px;font-weight:700;background:#1a2027;color:#c3ccd4;border:1px solid #2c353e}
+.omfs-chip.sel{background:#1e2e24;color:#a9c7b2;border-color:#5d8a6a;box-shadow:inset 0 0 0 1px #5d8a6a}
+.omfs-chip.sel::before{content:'\2713 '}
+#omFsFoot{flex:0 0 auto;display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #2c353e;background:#141a21}
+.omfs-clear{flex:1;min-height:50px;border-radius:16px!important;font-weight:900;background:#2e2124;color:#d0a8a8;border:1px solid #6a454c}
+.omfs-show{flex:1.7;min-height:50px;border-radius:16px!important;font-weight:900;background:#1e2e24;color:#a9c7b2;border:1px solid #5d8a6a}
 </style></head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
 <div id="nativeLoading"><div class="spin"></div><div>LOADING…</div></div>
@@ -177,20 +194,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <button data-m="nostock" onclick="setMarkerFilter('nostock')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">↻ RE ORDER</button>
         <button data-m="notreceived" onclick="setMarkerFilter('notreceived')" class="flex-1 py-1.5 px-1 rounded-full bg-slate-700 font-bold text-[10px] whitespace-nowrap">🔴 NOT RECVD</button>
       </div>
-      <div id="omFilterPanel" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-2">
-        <div class="text-[10px] font-black tracking-wide text-slate-400">FILTER / SORT</div>
-        <select id="staffFilter" onchange="renderOrders()" class="w-full min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">All Staff</option></select>
-        <input id="orderNoFilter" oninput="renderOrders()" placeholder="Order number (e.g. 00001)" class="w-full min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-        <select id="sortFilter" onchange="setOmSort(this.value)" class="w-full min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-          <option value="newest">Sort: Newest first</option>
-          <option value="oldest">Sort: Oldest first</option>
-          <option value="orderAsc">Sort: Order number ↑</option>
-          <option value="orderDesc">Sort: Order number ↓</option>
-          <option value="staff">Sort: Staff A–Z</option>
-          <option value="name">Sort: Item name A–Z</option>
-        </select>
-        <button onclick="clearOmFilter()" class="w-full py-2 rounded-full font-black text-[11px]" style="background:#2e2124;color:#d0a8a8;border:1px solid #6a454c">CLEAR FILTER</button>
-      </div>
+      <div id="omFsModal" class="hidden fixed inset-0 z-[95] bg-black/60 items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeOmFs()"><div class="omfs-sheet"><div class="flex items-center gap-2 px-4 pt-4 pb-2" style="flex:0 0 auto"><div class="font-black text-xl flex-1">Filters</div><button type="button" class="w-9 h-9 rounded-full font-black" style="background:#1a2027;color:#dde3e8;border:1px solid #2c353e" onclick="closeOmFs()">✕</button></div><div id="omFsBody"></div><div id="omFsFoot"></div></div></div>
       <div id="ordersList" class="space-y-2 pb-6"></div>
     </div>
   </div>
@@ -618,7 +622,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z88"></script>
+<script src="app.js?v=20261223z89"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
