@@ -526,11 +526,11 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <b id="totalCostInc" class="text-white text-[12px]">0.00</b>
       </div>
     </div>
+    <div class="flex gap-2 mt-3">
+      <button id="exportShareBtn" onclick="openExportShare()" class="hidden flex-1 basis-0 min-w-0 h-[44px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[12px] tracking-wide leading-tight text-center shadow-lg shadow-violet-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">⬆ EXPORT<br>SHARE</button>
+      <button onclick="saveMyListCloud(true)" class="flex-1 basis-0 min-w-0 h-[44px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[12px] tracking-wide leading-tight text-center shadow-lg shadow-emerald-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">💾<br>SAVE</button>
+      <button onclick="openPlaceOrder()" class="flex-1 basis-0 min-w-0 h-[44px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[12px] tracking-wide leading-tight text-center shadow-lg shadow-amber-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE<br>ORDER</button>
     </div>
-    <div class="flex gap-2 mt-4">
-      <button id="exportShareBtn" onclick="openExportShare()" class="hidden flex-1 basis-0 min-w-0 h-[54px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[13px] tracking-wider leading-tight text-center shadow-lg shadow-violet-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">⬆ EXPORT<br>SHARE</button>
-      <button onclick="saveMyListCloud(true)" class="flex-1 basis-0 min-w-0 h-[54px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[13px] tracking-wider leading-tight text-center shadow-lg shadow-emerald-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">💾<br>SAVE</button>
-      <button onclick="openPlaceOrder()" class="flex-1 basis-0 min-w-0 h-[54px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[13px] tracking-wider leading-tight text-center shadow-lg shadow-amber-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE<br>ORDER</button>
     </div>
   </div>
 
@@ -607,7 +607,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z83"></script>
+<script src="app.js?v=20261223z84"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
