@@ -1716,12 +1716,36 @@ function cashMain(){ return (CASH.petty||0)+(CASH.income||0)+(CASH.counter||0)+(
 
 const EXP_GROUPS=['CASH PURCHASES','CREDIT BILL PAYMENTS','SHOP EXPENSES','MESS EXPENSES','SALARY ADVANCES'];
 function expenseGroup(e){
-  if(e.group&&EXP_GROUPS.includes(e.group)) return e.group;
   const n=String(e.supplier||'').toUpperCase();
   if(n.includes('MESS')) return 'MESS EXPENSES';
   if(n.includes('ADVANCE SALARY')||n.includes('SALARY ADVANCE')) return 'SALARY ADVANCES';
   if(n.includes('SHOP EXP')) return 'SHOP EXPENSES';
+  if(e.group&&EXP_GROUPS.includes(e.group)) return e.group;
   return 'CASH PURCHASES';
+}
+function expenseAutoGroup(supplier){
+  const g=expenseGroup({supplier});
+  return ['SHOP EXPENSES','MESS EXPENSES','SALARY ADVANCES'].includes(g)?g:'';
+}
+let EXP_PAYMENT_GROUP='CASH PURCHASES';
+function setExpPaymentGroup(g){
+  EXP_PAYMENT_GROUP=g==='CREDIT BILL PAYMENTS'?'CREDIT BILL PAYMENTS':'CASH PURCHASES';
+  document.querySelectorAll('[data-exp-payment]').forEach(b=>{
+    const sel=b.dataset.expPayment===EXP_PAYMENT_GROUP;
+    b.setAttribute('aria-pressed',sel?'true':'false');
+    b.style.cssText=sel?'background:#dbeafe;color:#1d4ed8;border:2px solid #60a5fa':'background:transparent;color:#cbd5e1;border:1px solid transparent';
+    b.textContent=(sel?'✓ ':'')+(b.dataset.expPayment==='CREDIT BILL PAYMENTS'?'CREDIT BILL PAYMENT':'CASH PURCHASE');
+  });
+}
+function setExpSource(source){
+  const val=source==='counter'?'counter':'petty';
+  document.querySelectorAll('input[name="expSource"]').forEach(r=>r.checked=r.value===val);
+  document.querySelectorAll('[data-exp-source]').forEach(b=>{
+    const sel=b.dataset.expSource===val;
+    b.setAttribute('aria-pressed',sel?'true':'false');
+    b.style.cssText=sel?'background:#dbeafe;color:#1d4ed8;border:2px solid #60a5fa':'background:transparent;color:#cbd5e1;border:1px solid transparent';
+    b.textContent=(sel?'✓ ':'')+b.dataset.expSource.toUpperCase();
+  });
 }
 function bankKey(a){ return a==='magnetic'?'bankMagBalance':a==='network'?'bankNetBalance':'bankBalance'; }
 function bankLabel(a){ return a==='magnetic'?'MAGNETIC ACCOUNT':a==='network'?'NETWORK ACCOUNT':'OLD BANK BALANCE'; }
@@ -1859,9 +1883,9 @@ async function saveCash(){
   renderCash();
 }
 function setCashTab(t){
-  CASH_TAB=t; clearExpSource();
+  CASH_TAB=t; setExpPaymentGroup('CASH PURCHASES'); clearExpSource();
   document.querySelectorAll('#cashTabs button').forEach(b=>{
-    b.className='py-2.5 rounded-full font-black text-[10px]'; b.style.cssText=b.dataset.t===t?'background:#fde68a;color:#92400e;border:2px solid #d97706':'background:#fef3c7;color:#b45309;border:1px solid #fcd34d';
+    b.className='h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center'; b.style.cssText=b.dataset.t===t?'background:#fde68a;color:#92400e;border:2px solid #d97706':'background:#fef3c7;color:#b45309;border:1px solid #fcd34d';
   });
   ['main','income','counter','close'].forEach(x=>{
     document.getElementById('cashTab-'+x).classList.toggle('hidden',x!==t);
@@ -2122,37 +2146,37 @@ function pickSupplier(name){
 }
 let EXP_SOURCE_TIMER=null;
 function clearExpSource(){
-  document.querySelectorAll('input[name="expSource"]').forEach(r=>r.checked=false);
+  setExpSource('petty');
   if(EXP_SOURCE_TIMER){ clearTimeout(EXP_SOURCE_TIMER); EXP_SOURCE_TIMER=null; }
 }
-function expSourcePicked(){
+function expSourcePicked(source){
+  setExpSource(source);
   if(EXP_SOURCE_TIMER) clearTimeout(EXP_SOURCE_TIMER);
   EXP_SOURCE_TIMER=setTimeout(clearExpSource,10000);
 }
 async function saveExpense(){
-  const source=document.querySelector('input[name="expSource"]:checked')?.value;
+  const source=document.querySelector('input[name="expSource"]:checked')?.value||'petty';
   const supplier=document.getElementById('expSupplier').value.trim();
   const amt=Number(document.getElementById('expAmount').value||0);
-  if(!source){ showToast('Select PETTY or COUNTER'); return; }
   if(!supplier){ showToast('Enter supplier name'); return; }
   if(!(amt>0)){ showToast('Enter amount'); return; }
   if(source==='petty'&&amt>cashMain()){ showToast('Not enough main cash'); return; }
   if(source==='counter') CASH.counter=(CASH.counter||0)+amt;
-  CASH.expenses=[...(CASH.expenses||[]),{supplier,amount:amt,source,group:document.getElementById('expGroup')?.value||expenseGroup({supplier}),t:Date.now()}];
+  CASH.expenses=[...(CASH.expenses||[]),{supplier,amount:amt,source,group:expenseAutoGroup(supplier)||EXP_PAYMENT_GROUP,t:Date.now()}];
   const allSup=[...SUPPLIERS,...(CASH.customSuppliers||[])];
   if(supplier&&!allSup.some(n=>n.toLowerCase()===supplier.toLowerCase()))
     CASH.customSuppliers=[...(CASH.customSuppliers||[]),supplier.toUpperCase()];
-  document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; clearExpSource();
+  document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; setExpPaymentGroup('CASH PURCHASES'); clearExpSource();
   await saveCash(); showToast('✅ Expense saved');
 }
 function editExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return;
   openEdit('EDIT EXPENSE',[
     {key:'supplier',label:'Supplier name',value:e.supplier||''},
-    {key:'source',label:'Cash Source',value:e.source||'petty',type:'select',options:['petty','counter']},{key:'group',label:'Expense Group',value:expenseGroup(e),type:'select',options:EXP_GROUPS},
+    {key:'source',label:'Cash Source',value:e.source||'petty',type:'select',options:['petty','counter']},{key:'group',label:'Payment Type',value:expenseGroup(e)==='CREDIT BILL PAYMENTS'?'CREDIT BILL PAYMENTS':'CASH PURCHASES',type:'select',options:['CASH PURCHASES','CREDIT BILL PAYMENTS']},
     {key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{
     if(e.source==='counter') CASH.counter=(CASH.counter||0)-Number(e.amount||0);
     if(v.source==='counter') CASH.counter=(CASH.counter||0)+v.amount;
-    e.supplier=v.supplier.trim()||e.supplier; e.source=v.source; e.group=v.group; e.amount=v.amount;
+    e.supplier=v.supplier.trim()||e.supplier; e.source=v.source; e.group=expenseAutoGroup(e.supplier)||v.group; e.amount=v.amount;
     await saveCash(); showToast('✅ Expense updated'); }); }
 async function saveTempPay(){
   const name=document.getElementById('tempPayName').value.trim();

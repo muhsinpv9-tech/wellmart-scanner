@@ -332,11 +332,11 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     <button onclick="backHome()" class="w-10 h-10 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button>
     <div class="font-black tracking-wide text-xl">💵 PETTY CASH</div>
   </div>
-    <div class="grid grid-cols-4 gap-1 px-3 pt-3 pb-2 max-w-lg w-full mx-auto shrink-0 sticky top-0 z-30 bg-slate-900" id="cashTabs">
-      <button data-t="main" onclick="setCashTab('main')" class="py-2.5 rounded-full font-black text-[10px] bg-amber-500 text-slate-900">EXPENSE &amp; PURCHASE</button>
-      <button data-t="income" onclick="setCashTab('income')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">OTHER</button>
-      <button data-t="counter" onclick="setCashTab('counter')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE COUNTER</button>
-      <button data-t="close" onclick="setCashTab('close')" class="py-2.5 rounded-full font-black text-[10px] bg-slate-700">CLOSE DAY</button>
+    <div class="grid grid-cols-4 gap-1.5 px-3 pt-3 pb-2 max-w-lg w-full mx-auto shrink-0 sticky top-0 z-30 bg-slate-900 items-stretch" id="cashTabs">
+      <button data-t="main" onclick="setCashTab('main')" class="h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center bg-amber-500 text-slate-900">EXPENSE &amp; PURCHASE</button>
+      <button data-t="income" onclick="setCashTab('income')" class="h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center bg-slate-700">OTHER</button>
+      <button data-t="counter" onclick="setCashTab('counter')" class="h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center bg-slate-700">CLOSE COUNTER</button>
+      <button data-t="close" onclick="setCashTab('close')" class="h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center bg-slate-700">CLOSE DAY</button>
     </div>
   <div class="px-3 py-3 pb-24 max-w-lg w-full mx-auto">
 
@@ -361,12 +361,16 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <input id="expSupplier" style="scroll-margin-top:64px" placeholder="Supplier name" autocomplete="off" oninput="supplierInput()" onfocus="supplierFocus()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
           <div id="supplierDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-44 overflow-y-auto"></div>
         </div>
-        <select id="expGroup" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2 font-black text-sm"><option>CASH PURCHASES</option><option>CREDIT BILL PAYMENTS</option><option>SHOP EXPENSES</option><option>MESS EXPENSES</option><option>SALARY ADVANCES</option></select>
+        <div class="grid grid-cols-2 gap-1 mt-3 p-1 rounded-full border border-slate-500" role="group" aria-label="Payment type">
+          <button type="button" data-exp-payment="CASH PURCHASES" aria-pressed="true" onclick="setExpPaymentGroup('CASH PURCHASES')" class="h-11 px-1 rounded-full font-black text-[11px] leading-tight" style="background:#dbeafe;color:#1d4ed8;border:2px solid #60a5fa">✓ CASH PURCHASE</button>
+          <button type="button" data-exp-payment="CREDIT BILL PAYMENTS" aria-pressed="false" onclick="setExpPaymentGroup('CREDIT BILL PAYMENTS')" class="h-11 px-1 rounded-full font-black text-[11px] leading-tight" style="background:transparent;color:#cbd5e1;border:1px solid transparent">CREDIT BILL PAYMENT</button>
+        </div>
         <input id="expAmount" type="number" inputmode="decimal" placeholder="Amount" oninput="clearExpSource()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
         <div class="font-black text-sm mt-4 mb-2">CASH SOURCE</div>
-        <div class="flex gap-2">
-          <label class="flex-1 flex items-center justify-center gap-2 bg-slate-700 rounded-xl py-3 font-black text-sm"><input type="radio" name="expSource" value="petty" onchange="expSourcePicked()" class="w-5 h-5"> PETTY</label>
-          <label class="flex-1 flex items-center justify-center gap-2 bg-slate-700 rounded-xl py-3 font-black text-sm"><input type="radio" name="expSource" value="counter" onchange="expSourcePicked()" class="w-5 h-5"> COUNTER</label>
+        <div class="grid grid-cols-2 gap-1 p-1 rounded-full border border-slate-500" role="group" aria-label="Cash source">
+          <input type="radio" name="expSource" value="petty" checked class="hidden"><input type="radio" name="expSource" value="counter" class="hidden">
+          <button type="button" data-exp-source="petty" aria-pressed="true" onclick="expSourcePicked('petty')" class="h-11 rounded-full font-black text-sm" style="background:#dbeafe;color:#1d4ed8;border:2px solid #60a5fa">✓ PETTY</button>
+          <button type="button" data-exp-source="counter" aria-pressed="false" onclick="expSourcePicked('counter')" class="h-11 rounded-full font-black text-sm" style="background:transparent;color:#cbd5e1;border:1px solid transparent">COUNTER</button>
         </div>
         <button onclick="saveExpense()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">SAVE</button>
       </div>
@@ -673,7 +677,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z104"></script>
+<script src="app.js?v=20261223z105"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
