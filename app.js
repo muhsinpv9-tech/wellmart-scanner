@@ -14,16 +14,73 @@ const MASTER_URL = 'item-master.json?v=146';
 
 let PRODUCTS = [];
 let LIST = JSON.parse(localStorage.getItem('wellmart_list') || '[]');
+let MYLIST_USER='';
+function myListKey(){ return 'wellmart_list_'+(MYLIST_USER||'guest'); }
+function myListDirtyKey(){ return 'wellmart_list_dirty_'+(MYLIST_USER||'guest'); }
+let LIST_VISIBLE = true;
+function setListVisible(show){
+  LIST_VISIBLE = !!show;
+  localStorage.setItem('wellmart_list_visible_'+(MYLIST_USER||'guest'), LIST_VISIBLE?'1':'0');
+  const b=document.getElementById('listBody'); if(b) b.classList.toggle('hidden',!LIST_VISIBLE);
+  const t=document.getElementById('listToggleBtn'); if(t) t.textContent = LIST_VISIBLE?'🙈 HIDE':'👁 SHOW';
+}
+function toggleListVisible(){ setListVisible(!LIST_VISIBLE); }
+async function initMyList(){
+  const email=(typeof HOME_EMAIL!=='undefined'?HOME_EMAIL:'')||'';
+  const local=(email.split('@')[0]||'').toLowerCase().replace(/[^a-z0-9_-]/g,'-');
+  if(!local) return;
+  MYLIST_USER=local;
+  LIST = JSON.parse(localStorage.getItem(myListKey()) || '[]');
+  lastListState = JSON.stringify(LIST); UNDO_STACK=[];
+  LIST_VISIBLE = localStorage.getItem('wellmart_list_visible_'+MYLIST_USER)!=='0';
+  setListVisible(LIST_VISIBLE);
+  updateMyListButtons(); renderList(); updateUndoBtn();
+  if(localStorage.getItem(myListDirtyKey())==='1') return;
+  try{
+    if(typeof DB==='undefined'||!DB) return;
+    const doc=await DB.collection('pettycash').doc('my-list-'+MYLIST_USER).get();
+    if(!doc.exists) return;
+    const json=(doc.data()||{}).itemsJson||'';
+    if(!json) return;
+    const arr=JSON.parse(json);
+    if(localStorage.getItem(myListDirtyKey())==='1') return;
+    LIST=arr; lastListState=JSON.stringify(LIST);
+    localStorage.setItem(myListKey(), lastListState);
+    renderList();
+  }catch(e){}
+}
+function updateMyListButtons(){
+  const b=document.getElementById('exportShareBtn');
+  if(b) b.classList.toggle('hidden', !(typeof CURRENT_ROLE!=='undefined'&&CURRENT_ROLE==='admin'));
+}
+async function saveMyListCloud(notify){
+  if(!MYLIST_USER){ if(notify) showToast('Login first'); return; }
+  try{
+    await DB.collection('pettycash').doc('my-list-'+MYLIST_USER).set({
+      email: HOME_EMAIL, itemsJson: JSON.stringify(LIST), updatedAt: Date.now()
+    },{merge:true});
+    localStorage.removeItem(myListDirtyKey());
+    if(notify) showToast('MY LIST saved ✓');
+  }catch(e){ if(notify) showToast('Save failed. Check internet'); }
+}
+function openExportShare(){
+  if(!LIST.length){ showToast('List is empty'); return; }
+  openExport('export');
+  const t=document.getElementById('exportTitle'); if(t) t.textContent='EXPORT / SHARE';
+}
 let UNDO_STACK = [];
 let lastListState = JSON.stringify(LIST);
 function saveList(){
+  const prevLen = (()=>{try{return JSON.parse(lastListState).length}catch(e){return 0}})();
   const cur = JSON.stringify(LIST);
   if(cur !== lastListState){
     UNDO_STACK.push(lastListState);
     if(UNDO_STACK.length > 50) UNDO_STACK.shift();
     lastListState = cur;
   }
-  localStorage.setItem('wellmart_list', cur);
+  localStorage.setItem(myListKey(), cur);
+  localStorage.setItem(myListDirtyKey(),'1');
+  if(LIST.length>prevLen) setListVisible(true);
   updateUndoBtn();
 }
 function updateUndoBtn(){
@@ -39,7 +96,8 @@ function undoList(){
   const prev = UNDO_STACK.pop();
   LIST = JSON.parse(prev);
   lastListState = prev;
-  localStorage.setItem('wellmart_list', prev);
+  localStorage.setItem(myListKey(), prev);
+  localStorage.setItem(myListDirtyKey(),'1');
   renderList();
   updateUndoBtn();
 }
@@ -1033,7 +1091,7 @@ async function staffEmailLogin(email,password,remember=true){
     if(mapped.role==='admin' && mustChange){ mustChange=false;
       try{ await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).set({mustChangePassword:false},{merge:true}); }catch(e2){} }
   }catch(e){ if(e.message==='inactive') throw e; }
-  CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email;
+  CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
   return {mapped,mustChange};
 }
 function toggleHomePass(btn){ const i=document.getElementById('homePass'); if(!i) return; const show=i.type==='password'; i.type=show?'text':'password'; btn.textContent=show?'🙈':'👁️'; }
@@ -1101,7 +1159,7 @@ window.__wellmartNativeAuth=async function(token,email,section){
       if(ad.exists&&ad.data().role) mapped.role=ad.data().role;
       CURRENT_PERMISSIONS=(ad.exists&&ad.data().permissions)||{};
     }catch(e){}
-    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email;
+    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
     applyHomePermissions();
     const target=section||'home';
     if(target==='home'){ showScreen('homeScreen'); window.__wmNativeDone=true; return; }
@@ -1127,7 +1185,7 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
       mustChange=ad.exists?ad.data().mustChangePassword===true:mapped.role!=='admin';
       if(mapped.role==='admin') mustChange=false;
     }catch(e){}
-    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email;
+    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
     const done=()=>{applyHomePermissions();applyExportVisibility();
       if(NATIVE_SECTION&&NATIVE_SECTION!=='home'&&permAllowed(TAB_PERM[NATIVE_SECTION],mapped)){window.__wmNativeDone=true;proceedSection(NATIVE_SECTION);}};
     if(mustChange) showForceChangePassword(done); else done();
@@ -2141,7 +2199,7 @@ async function writeOrder(name,section,escalateIdx){
     });
     await batch.commit();
     showToast('✅ Order placed! '+LIST.length+' items');
-    LIST=[]; saveList(); renderList();
+    LIST=[]; saveList(); renderList(); saveMyListCloud(false);
   }catch(e){ console.error(e); showToast('Could not save. Try again'); }
 }
 function orderQty(id,delta){
