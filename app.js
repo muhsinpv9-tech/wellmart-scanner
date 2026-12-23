@@ -22,7 +22,7 @@ function setListVisible(show){
   LIST_VISIBLE = !!show;
   localStorage.setItem('wellmart_list_visible_'+(MYLIST_USER||'guest'), LIST_VISIBLE?'1':'0');
   const b=document.getElementById('listBody'); if(b) b.classList.toggle('hidden',!LIST_VISIBLE);
-  const t=document.getElementById('listToggleBtn'); if(t) t.textContent = LIST_VISIBLE?'🙈 HIDE':'👁 SHOW';
+  const t=document.getElementById('listToggleBtn'); if(t) t.textContent = LIST_VISIBLE?'🙈 MY LIST':'👁 MY LIST';
 }
 function toggleListVisible(){ setListVisible(!LIST_VISIBLE); }
 async function initMyList(){
@@ -2288,12 +2288,12 @@ function renderOrderStatus(){
   const cnt=document.getElementById('orderStatusCount');
   if(cnt) cnt.textContent='('+(pendingAll.length+placedAll.length)+')';
   const tp=document.getElementById('osTabPending'), tl=document.getElementById('osTabPlaced');
-  if(tp){ tp.textContent='PENDING ITEMS ('+pendingAll.length+')'; tp.setAttribute('style',osToggleStyle(ORDER_STATUS_TAB==='pending')); }
-  if(tl){ tl.textContent='PLACED ITEMS ('+placedAll.length+')'; tl.setAttribute('style',osToggleStyle(ORDER_STATUS_TAB==='placed')); }
+  if(tp){ tp.textContent='PENDING ITEMS ('+pendingAll.length+')'; tp.setAttribute('style','background:#fef3c7;color:#92400e;border:1px solid #fcd34d'+(ORDER_STATUS_TAB==='pending'?';box-shadow:inset 0 0 0 2px #d97706':'')); }
+  if(tl){ tl.textContent='PLACED ITEMS ('+placedAll.length+')'; tl.setAttribute('style','background:#dcfce7;color:#166534;border:1px solid #86efac'+(ORDER_STATUS_TAB==='placed'?';box-shadow:inset 0 0 0 2px #16a34a':'')); }
   const scope=osScope();
   const sm=document.getElementById('osScopeMy'), so=document.getElementById('osScopeOthers');
-  if(sm) sm.setAttribute('style',osToggleStyle(scope==='my'));
-  if(so) so.setAttribute('style',osToggleStyle(scope==='others'));
+  if(sm) sm.classList.toggle('sel',scope==='my');
+  if(so) so.classList.toggle('sel',scope==='others');
   const rows=(ORDER_STATUS_TAB==='placed'?placedAll:pendingAll).filter(o=>osInScope(o,scope));
   list.innerHTML=(rows.length?rows.map(osRowHtml).join('')
       :'<div class="text-center text-slate-400 text-sm py-6">No '+(ORDER_STATUS_TAB==='placed'?'placed':'pending')+' items</div>');
@@ -2330,8 +2330,8 @@ function setOrderHistoryScope(scope){ ORDER_HISTORY_SCOPE=scope==='others'?'othe
 function renderOrderHistory(){
   const list=document.getElementById('orderHistoryList'); if(!list) return;
   const bm=document.getElementById('ohScopeMy'), bo=document.getElementById('ohScopeOthers');
-  if(bm) bm.setAttribute('style',osToggleStyle(ORDER_HISTORY_SCOPE==='my'));
-  if(bo) bo.setAttribute('style',osToggleStyle(ORDER_HISTORY_SCOPE==='others'));
+  if(bm) bm.classList.toggle('sel',ORDER_HISTORY_SCOPE==='my');
+  if(bo) bo.classList.toggle('sel',ORDER_HISTORY_SCOPE==='others');
   const rows=ORDERS.filter(o=>o.status==='received'&&osInScope(o,ORDER_HISTORY_SCOPE))
     .sort((a,b)=>((b.receivedAt||b.updatedAt||b.createdAt||0)-(a.receivedAt||a.updatedAt||a.createdAt||0)));
   list.innerHTML=rows.length?rows.map(o=>{
