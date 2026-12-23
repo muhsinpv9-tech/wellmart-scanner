@@ -1882,6 +1882,15 @@ async function saveCash(){
   await DB.collection('pettycash').doc('cash-ledger').set(CASH);
   renderCash();
 }
+function toggleCashDetails(which){
+  const box=document.getElementById(which==='balance'?'balanceDetails':'expenseDetails');
+  const btn=document.getElementById(which==='balance'?'balanceDetailsBtn':'expenseDetailsBtn');
+  if(!box||!btn) return;
+  const show=box.classList.contains('hidden');
+  box.classList.toggle('hidden',!show);
+  const count=(CASH.expenses||[]).length;
+  btn.textContent=(show?'🙈 HIDE ':'👁 VIEW ')+(which==='balance'?'MAIN CASH / BALANCE DETAILS':'PURCHASE / EXPENSE DETAILS ('+count+')');
+}
 function setCashTab(t){
   CASH_TAB=t; setExpPaymentGroup('CASH PURCHASES'); clearExpSource();
   document.querySelectorAll('#cashTabs button').forEach(b=>{
@@ -1899,6 +1908,7 @@ function renderCash(){
   const exp=(CASH.expenses||[]).map((e,i)=>({...e,idx:i})).reverse();
   const inc=[...(CASH.incomes||[])].reverse();
   const row=(title,sub,amt,color)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="font-black ${color} shrink-0">${amt}</div></div>`;
+  const edb=document.getElementById('expenseDetailsBtn'); if(edb) edb.textContent=(document.getElementById('expenseDetails')?.classList.contains('hidden')?'👁 VIEW ':'🙈 HIDE ')+'PURCHASE / EXPENSE DETAILS ('+exp.length+')';
   const eh=document.getElementById('expenseHistory');
   if(eh) eh.innerHTML=exp.length?exp.map(e=>{
     const editable=true;
