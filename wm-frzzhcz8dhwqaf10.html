@@ -29,6 +29,7 @@ button{border-radius:999px}
 .loginField{background:transparent!important;border:0;border-bottom:1px solid rgba(255,255,255,.75);border-radius:0;padding:10px 2px;color:#fff;outline:none;width:100%}
 .loginField::placeholder{color:rgba(255,255,255,.85)}
 html.nativeEmbed #homeLogin,html.nativeEmbed #homeTitle{display:none!important}
+html.nativeEmbed .wmItemHeader{display:none!important}
 html.nativeSection #homeScreen{display:none!important}
 #nativeLoading{display:none}
 html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85;background:#0f172a;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#e2e8f0;font-weight:900;letter-spacing:.12em}
@@ -399,7 +400,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<div class="bg-emerald-700 text-white sticky top-0 z-40">
+<div class="wmItemHeader bg-emerald-700 text-white sticky top-0 z-40">
   <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
     <div class="flex items-center gap-3">
       <button onclick="backHome()" title="Home" class="w-12 h-12 bg-slate-900 rounded-2xl flex items-center justify-center text-2xl shrink-0 active:scale-95 transition-transform">🏠</button>
@@ -548,7 +549,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z62"></script>
+<script src="app.js?v=20261223z63"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

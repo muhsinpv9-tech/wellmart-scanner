@@ -993,8 +993,8 @@ async function homeLogout(){
 function hideNativeLoading(){ const el=document.getElementById('nativeLoading'); if(el) el.style.display='none'; document.documentElement.classList.remove('nativeSection'); }
 function proceedSection(target){
   hideNativeLoading();
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z62'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z62'; return; }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z63'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z63'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
   else if(target==='items'){ showScreen(null); applyExportVisibility(); focusSearch(); }
@@ -1084,7 +1084,7 @@ function resetOrderFilters(){
   if(sf){ sf.innerHTML='<option value="">All Staff</option>'; sf.disabled=false; sf.value=''; }
   if(cf){ cf.innerHTML='<option value="">All Categories</option>'; cf.value=''; }
 }
-function backHome(){ hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
+function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); return; } hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
 function openSection(name){
   if(!HOME_EMAIL){ showToast('Login first'); const e=document.getElementById('homeEmail'); if(e)e.focus(); return; }
   if(!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
