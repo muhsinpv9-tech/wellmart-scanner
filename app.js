@@ -1243,24 +1243,22 @@ async function hashPass(text){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wellmart:' + text));
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
-const DEFAULT_STAFF=['Ashiq','Sruthi','Vyshakh','Muhsin','Simon','Muhammed','Sidheek','Ribu'];
+const DEFAULT_STAFF=['Muhsin','Sruthi','Vyshakh','Ashiq'];
+const CURRENT_STAFF_EMAILS={'muhsin':'muhsin@wellmartdip.com','sruthi':'sruthi@wellmartdip.com','vyshakh':'vyshakh@wellmartdip.com','ashiq':'ashiq@wellmartdip.com'};
+function isCurrentStaffRecord(x){const n=(x&&x.name||'').trim().toLowerCase();const e=((x&&x.email)||(x&&x.profile&&x.profile.email)||'').trim().toLowerCase();return DEFAULT_STAFF.some(d=>d.toLowerCase()===n)||Object.values(CURRENT_STAFF_EMAILS).includes(e);}
 let STAFF_CONFIG=null;
 async function loadStaffConfig(){
   try{
     if(!DB) initFirebase();
     const doc=await DB.collection('pettycash').doc('staff-config').get();
-    STAFF_CONFIG=(doc.exists&&doc.data().staff)?doc.data().staff:[];
+    STAFF_CONFIG=(doc.exists&&doc.data().staff)?doc.data().staff.filter(isCurrentStaffRecord):[];
   }catch(e){ STAFF_CONFIG=[]; }
   return STAFF_CONFIG;
 }
 async function saveStaffConfig(){
   await DB.collection('pettycash').doc('staff-config').set({staff:STAFF_CONFIG});
 }
-function allStaffNames(){
-  const names=[...DEFAULT_STAFF];
-  (STAFF_CONFIG||[]).forEach(x=>{ if(!names.some(n=>n.toLowerCase()===x.name.toLowerCase())) names.push(x.name); });
-  return names;
-}
+function allStaffNames(){ return [...DEFAULT_STAFF]; }
 async function renderStaffList(){
   const el=document.getElementById('staffList'); if(!el) return;
   await loadStaffConfig();
@@ -1269,8 +1267,7 @@ async function renderStaffList(){
   el.innerHTML=allStaffNames().filter(n=>n.toLowerCase().includes(q)).map(n=>`
     <div class="flex items-center gap-2 bg-slate-700/60 rounded-xl px-3 py-2">
       <div class="flex-1 font-bold text-sm">${escHtml(n)}</div>
-      <button onclick="viewStaff('${escHtml(n)}')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">PROFILE</button>
-      <button onclick="editStaffPass('${escHtml(n)}')" class="px-2.5 py-1.5 rounded-lg bg-amber-600 text-slate-900 font-black text-[11px]">EDIT PASSWORD</button>
+      <button onclick="viewStaff('${escHtml(n)}')" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">PROFILE</button>
     </div>`).join('');
 }
 async function staffSearchInput(){
@@ -1303,38 +1300,27 @@ async function viewStaff(name){
   await loadStaffConfig();
   const ex=(STAFF_CONFIG||[]).find(x=>x.name.toLowerCase()===name.toLowerCase());
   document.getElementById('newStaffName').value=name;
-  document.getElementById('newStaffPass').value='';
   PROFILE_KEYS.forEach(k=>{ const el=document.getElementById('pf_'+k); if(el) el.value=(ex&&ex.profile&&ex.profile[k])||''; });
   document.getElementById('addStaffForm').classList.remove('hidden');
   document.getElementById('addStaffForm').scrollIntoView({behavior:'smooth'});
 }
 async function addStaff(){
   const name=(document.getElementById('newStaffName').value||'').trim();
-  const pass=(document.getElementById('newStaffPass').value||'').trim();
-  if(!name){ showToast('Enter username'); return; }
+  const pass='';
+  if(!DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase())){ showToast('Only current users: Muhsin, Sruthi, Vyshakh, Ashiq'); return; }
   const uae=(document.getElementById('pf_uaeMobile').value||'').replace(/\s/g,'');
   if(uae && !/^05[0258]\d{7}$/.test(uae)){ showToast('UAE mobile must start with 050/052/055/058 (10 digits)'); return; }
   await loadStaffConfig();
   const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
   const isDefault=DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase());
-  if(!ex&&!isDefault&&!pass){ showToast('Enter password'); return; }
-  if(ex){ ex.profile=collectProfile(); if(pass) ex.passHash=await hashPass(pass.toLowerCase()); }
-  else STAFF_CONFIG.push({name:name,passHash:pass?await hashPass(pass.toLowerCase()):'',profile:collectProfile()});
+  if(ex){ ex.profile=collectProfile(); ex.email=CURRENT_STAFF_EMAILS[name.toLowerCase()]||ex.email||''; }
+  else STAFF_CONFIG.push({name:name,email:CURRENT_STAFF_EMAILS[name.toLowerCase()]||'',passHash:'',profile:collectProfile()});
   await saveStaffConfig();
-  document.getElementById('newStaffName').value=''; document.getElementById('newStaffPass').value='';
+  document.getElementById('newStaffName').value='';
   document.getElementById('addStaffForm').classList.add('hidden');
   renderStaffList(); showToast('✅ Staff saved: '+name);
 }
-function editStaffPass(name){
-  openEdit('NEW PASSWORD - '+name,[{key:'pass',label:'New password',value:''}],async v=>{
-  const pass=v.pass; if(!pass) return;
-  await loadStaffConfig();
-  const h=await hashPass(pass.trim().toLowerCase());
-  const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
-  if(ex) ex.passHash=h; else STAFF_CONFIG.push({name:name,passHash:h});
-  await saveStaffConfig();
-  showToast('✅ Password updated for '+name); });
-}
+function editStaffPass(name){ showToast('Password is managed by login account'); }
 
 
 /* ===== STAFF PROFILE: staff request -> admin approval -> database ===== */
@@ -1578,10 +1564,10 @@ function renderCash(){
   const eh=document.getElementById('expenseHistory');
   if(eh) eh.innerHTML=exp.length?exp.map(e=>{
     const editable=true;
-    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.supplier||'Expense')}</div><div class="text-[11px] text-slate-400">${e.source==='counter'?'COUNTER':'PETTY'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div><button onclick="editExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`;
+    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.supplier||'Expense')}</div><div class="text-[11px] text-slate-400">${e.source==='counter'?'COUNTER':'PETTY'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div><button onclick="editExpense(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`;
   }).join(''):'<div class="text-center text-slate-400 text-sm py-4">No expenses</div>';
   const ih=document.getElementById('incomeHistory');
-  if(ih) ih.innerHTML=inc.length?inc.map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.from||'Income')}</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div><button onclick="editIncome(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteIncome(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
+  if(ih) ih.innerHTML=inc.length?inc.map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.from||'Income')}</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div><button onclick="editIncome(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteIncome(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
   const ch=document.getElementById('cashHistory');
   if(ch){
     const all=[...(CASH.expenses||[]).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).map(e=>({...e,kind:'inc'})),...(CASH.transfers||[]).map(e=>({...e,kind:'tr'}))].sort((a,b)=>b.t-a.t);
@@ -1593,16 +1579,16 @@ function renderCash(){
       :'<div class="text-center text-slate-400 text-sm py-4">No entries</div>';
   }
   const trh=document.getElementById('transferHistory');
-  if(trh) trh.innerHTML=(CASH.transfers||[]).length?[...CASH.transfers].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Counter to Main Cash</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editTransfer(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteTransfer(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
+  if(trh) trh.innerHTML=(CASH.transfers||[]).length?[...CASH.transfers].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Counter to Main Cash</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editTransfer(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTransfer(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   const tph=document.getElementById('tempPayHistory');
-  if(tph) tph.innerHTML=(CASH.tempPays||[]).length?(CASH.tempPays||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.returned?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp pay')}</div><div class="text-[11px] text-slate-400">${e.returned?'RETURNED':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-amber-400">-${fmt(e.amount)}</div>${e.returned?'':`<button onclick="returnTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 font-black text-[11px]">RETURNED</button>`}<button onclick="editTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary payments</div>';
+  if(tph) tph.innerHTML=(CASH.tempPays||[]).length?(CASH.tempPays||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.returned?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp pay')}</div><div class="text-[11px] text-slate-400">${e.returned?'RETURNED':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-amber-400">-${fmt(e.amount)}</div>${e.returned?'':`<button onclick="returnTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 font-black text-[11px]">RETURNED</button>`}<button onclick="editTempPay(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary payments</div>';
   const tlh=document.getElementById('tempLoanHistory');
-  if(tlh) tlh.innerHTML=(CASH.tempLoans||[]).length?(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.repaid?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp loan')}</div><div class="text-[11px] text-slate-400">${e.repaid?'REPAID':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div>${e.repaid?'':`<button onclick="repayTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-600 font-black text-[11px]">REPAID</button>`}<button onclick="editTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary loans</div>';
+  if(tlh) tlh.innerHTML=(CASH.tempLoans||[]).length?(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.repaid?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp loan')}</div><div class="text-[11px] text-slate-400">${e.repaid?'REPAID':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div>${e.repaid?'':`<button onclick="repayTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-600 font-black text-[11px]">REPAID</button>`}<button onclick="editTempLoan(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary loans</div>';
   set('otherBankBalance','AED '+fmt(CASH.bankBalance));
   const bph=document.getElementById('bankPayHistory');
-  if(bph) bph.innerHTML=(CASH.bankPayments||[]).length?[...CASH.bankPayments].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Bank payment')}</div><div class="text-[11px] text-slate-400">CHEQUE • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-violet-400">-${fmt(e.amount)}</div><button onclick="editBankPay(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteBankPay(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No bank payments</div>';
+  if(bph) bph.innerHTML=(CASH.bankPayments||[]).length?[...CASH.bankPayments].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Bank payment')}</div><div class="text-[11px] text-slate-400">CHEQUE • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-violet-400">-${fmt(e.amount)}</div><button onclick="editBankPay(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankPay(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No bank payments</div>';
   const bmh=document.getElementById('bankMainHistory');
-  if(bmh) bmh.innerHTML=(CASH.bankMainEntries||[]).length?[...CASH.bankMainEntries].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Bank to Main Cash</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-sky-600 font-black text-[11px]">EDIT</button><button onclick="deleteBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
+  if(bmh) bmh.innerHTML=(CASH.bankMainEntries||[]).length?[...CASH.bankMainEntries].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Bank to Main Cash</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editBankMain(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   const oh=document.getElementById('otherHistory');
   if(oh){
     const all=[...(CASH.incomes||[]).map(e=>({t:e.t,title:e.from||'Other Income',sub:'OTHER INCOME',amt:'+'+fmt(e.amount),c:'text-emerald-400'})),

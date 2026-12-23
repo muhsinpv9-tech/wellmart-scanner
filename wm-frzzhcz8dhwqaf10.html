@@ -203,18 +203,15 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 
 <!-- ADMIN -->
 <div id="adminScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
-  <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">
-    <button onclick="backHome()" class="w-10 h-10 text-lg rounded-full bg-black/25 font-bold text-xs whitespace-nowrap shrink-0">←</button>
-    <div class="font-black tracking-wide text-sm whitespace-nowrap">ADMIN</div>
-  </div>
+  <div class="px-4 pt-4 pb-1"><div class="font-black tracking-wide text-xl">🛡️ ADMIN</div></div>
   <div class="flex-1 overflow-y-auto p-4">
     <div class="max-w-3xl mx-auto space-y-3">
-      <div class="bg-slate-800 border border-amber-500/50 rounded-2xl p-3">
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
         <div class="font-black tracking-wide text-sm">💵 PETTY CASH (ADMIN EDIT)</div>
         <div class="text-[11px] text-slate-400 mt-1">Current petty cash: <b id="adminPettyCurrent" class="text-amber-400">0.00</b></div>
         <div class="flex gap-2 mt-2">
           <input id="adminPettyAmt" type="number" inputmode="decimal" placeholder="Correct petty cash amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
-          <button onclick="adminEditPetty()" class="px-4 rounded-xl font-black text-slate-900 text-sm" style="background:linear-gradient(145deg,#fbbf24,#d97706)">SAVE</button>
+          <button onclick="adminEditPetty()" class="px-4 rounded-full font-black text-sm" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">SAVE</button>
         </div>
       </div>
       <div class="font-black tracking-wide">📝 PROFILE REQUESTS</div>
@@ -225,13 +222,11 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <input id="staffSearch" oninput="staffSearchInput()" onfocus="staffSearchInput()" placeholder="Search staff..." autocomplete="off" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-3 outline-none text-sm">
           <div id="staffDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-44 overflow-y-auto"></div>
         </div>
-        <button onclick="toggleAddStaff()" class="w-12 shrink-0 rounded-xl font-black text-xl bg-emerald-600">+</button>
-        <button onclick="openFindStaff()" class="px-3 shrink-0 rounded-xl font-black text-xs bg-sky-600">🔍 FIND</button>
+        <button onclick="openFindStaff()" class="px-3 shrink-0 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">🔍 FIND</button>
       </div>
       <div id="addStaffForm" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-1.5">
 <div class="font-black text-center tracking-wide">EMPLOYEE PROFILE FORM</div>
 <label class="block text-[11px] font-bold text-slate-400">Username</label><input id="newStaffName" placeholder="Username" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-<label class="block text-[11px] font-bold text-slate-400">Password</label><input id="newStaffPass" placeholder="Password" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <div class="font-black text-emerald-400 text-sm pt-2">1. Personal Details</div>
 <label class="block text-[11px] font-bold text-slate-400">Full Name (as per Passport)</label><input id="pf_fullName" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Date of Birth / Age</label><input id="pf_dob" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
@@ -261,7 +256,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <label class="block text-[11px] font-bold text-slate-400">Previous Work Experience (Company, Role & Duration)</label><input id="pf_experience" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Skills (POS System, Billing, Excel, Customer Service, etc.)</label><input id="pf_skills" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Reference (Name & Contact Number)</label><input id="pf_reference" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-<button onclick="addStaff()" class="w-full py-3 rounded-xl font-black bg-emerald-600">SAVE STAFF</button>
+<button onclick="addStaff()" class="w-full py-3 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">SAVE PROFILE</button>
       </div>
       <div id="staffList" class="space-y-1.5 pb-6"></div>
     </div>
@@ -623,7 +618,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z92"></script>
+<script src="app.js?v=20261223z93"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
