@@ -2561,8 +2561,13 @@ async function adminEditPetty(){ // ADMIN ADD TO COUNTER (opening cash given to 
   const raw=document.getElementById('adminPettyAmt').value;
   await loadCash();
   const amt=Number(raw);
-  if(!(amt>0)||raw===''){ showToast('Enter amount'); return; }
+  if(raw.trim()===''||!(amt>=0)){ showToast('Enter amount'); return; }
   if(CASH.dayOpen&&dayShifts().length){ showToast('Shift 1 closed - use ADD COUNTER SHIFT 2'); return; }
+  if(amt===0){ // entering 0 clears the opening balance to zero
+    CASH.petty=0; CASH.dayOpen=false;
+    document.getElementById('adminPettyAmt').value='';
+    await saveCash(); showToast('✅ Opening Balance set to AED 0.00'); return;
+  }
   const opening=!CASH.dayOpen;
   CASH.petty=(CASH.petty||0)+amt;
   if(opening){ CASH.openingChange=300; CASH.dayStartT=Date.now(); CASH.lastCounterCloseT=CASH.dayStartT; }
