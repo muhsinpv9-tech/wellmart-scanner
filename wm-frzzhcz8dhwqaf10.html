@@ -243,10 +243,10 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <div class="flex items-center gap-1"><input id="cuUsername" placeholder="e.g. rahim" autocomplete="off" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><span class="text-xs font-bold text-slate-400">@wellmartdip.com</span></div>
 <label class="block text-[11px] font-bold text-slate-400">Name</label><input id="cuName" placeholder="Staff name" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Temporary Password (staff must change at first login)</label><input id="cuPassword" type="text" placeholder="Temporary password" autocomplete="off" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-<label class="block text-[11px] font-bold text-slate-400">Designation (select one or more — rights come from designation)</label>
-<div class="grid grid-cols-2 gap-1.5"><label class="flex items-center gap-2 bg-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold"><input type="checkbox" id="cuDesig0" class="w-4 h-4">Admin</label><label class="flex items-center gap-2 bg-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold"><input type="checkbox" id="cuDesig1" class="w-4 h-4">Manager</label><label class="flex items-center gap-2 bg-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold"><input type="checkbox" id="cuDesig2" class="w-4 h-4">Cashier</label><label class="flex items-center gap-2 bg-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold"><input type="checkbox" id="cuDesig3" class="w-4 h-4">Salesman</label><label class="flex items-center gap-2 bg-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold"><input type="checkbox" id="cuDesig4" class="w-4 h-4">Delivery Boy</label><label class="flex items-center gap-2 bg-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold"><input type="checkbox" id="cuDesig5" class="w-4 h-4">Store Keeper</label></div>
+<label class="block text-[11px] font-bold text-slate-400">Designation (rights come from designation)</label>
+<select id="cuDesignation" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold"><option value="">Select designation</option><option>Admin</option><option>Manager</option><option>Cashier</option><option>Salesman</option><option>Delivery Boy</option><option>Store Keeper</option><option>Butcher</option><option>Fisher</option><option>Vegetable Section</option><option>Cosmetic Section</option><option>Accountant</option><option>Staff</option></select>
 <button onclick="createStaffUser()" class="w-full py-3 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">➕ CREATE USER + PROFILE</button>
-<div class="text-[11px] text-slate-400 text-center">User account and staff profile are connected. Example: Cashier + Delivery Boy gets rights of both.</div>
+<div class="text-[11px] text-slate-400 text-center">User account and staff profile are connected. Rights come from the designation selected.</div>
 <div class="border-t border-slate-700 my-2"></div>
 <div class="font-black text-center tracking-wide">EMPLOYEE PROFILE FORM</div>
 <label class="block text-[11px] font-bold text-slate-400">Username</label><input id="newStaffName" placeholder="Username" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
@@ -274,7 +274,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <label class="block text-[11px] font-bold text-slate-400">Unified Number (UID)</label><input id="pf_uid" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Notice Period / Joining Date</label><input id="pf_joining" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <div class="font-black text-emerald-400 text-sm pt-2">4. Job & Experience Details</div>
-<label class="block text-[11px] font-bold text-slate-400">Designation (e.g. Cashier + Delivery Boy)</label><input id="pf_position" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Designation</label><select id="pf_position" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold"><option value="">Select designation</option><option>Admin</option><option>Manager</option><option>Cashier</option><option>Salesman</option><option>Delivery Boy</option><option>Store Keeper</option><option>Butcher</option><option>Fisher</option><option>Vegetable Section</option><option>Cosmetic Section</option><option>Accountant</option><option>Staff</option><option>Accountant + Admin</option><option>Cashier + Delivery Boy</option></select>
 <label class="block text-[11px] font-bold text-slate-400">Highest Educational Qualification</label><input id="pf_education" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Previous Work Experience (Company, Role & Duration)</label><input id="pf_experience" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Skills (POS System, Billing, Excel, Customer Service, etc.)</label><input id="pf_skills" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
@@ -691,7 +691,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z126"></script>
+<script src="app.js?v=20261223z127"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

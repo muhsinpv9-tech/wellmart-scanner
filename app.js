@@ -1065,21 +1065,28 @@ let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
 const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'Muhsin',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:false,utility:false,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true}};
 let HOME_EMAIL=''; let CURRENT_UID='';
-const DESIGNATIONS=['Admin','Manager','Cashier','Salesman','Delivery Boy','Store Keeper'];
+const DESIGNATIONS=['Admin','Manager','Cashier','Salesman','Delivery Boy','Store Keeper','Butcher','Fisher','Vegetable Section','Cosmetic Section','Accountant','Staff'];
 const DESIGNATION_RIGHTS={
  'Admin':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true},
  'Manager':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},
- 'Cashier':{itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},
+ 'Cashier':{itemViewOrder:true,manageStatusOrder:false,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},
  'Salesman':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true},
  'Delivery Boy':{itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},
- 'Store Keeper':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true}};
+ 'Store Keeper':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true},
+ 'Butcher':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true},
+ 'Fisher':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true},
+ 'Vegetable Section':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true},
+ 'Cosmetic Section':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true},
+ 'Accountant':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true},
+ 'Staff':{itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true}};
 function parseDesignations(v){
  const arr=Array.isArray(v)?v:String(v||'').split(/[+,/]/);
  return DESIGNATIONS.filter(d=>arr.some(x=>String(x).trim().toLowerCase()===d.toLowerCase()));
 }
 function designationRights(list){
  const out={itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true};
- parseDesignations(list).forEach(d=>{const r=DESIGNATION_RIGHTS[d];Object.keys(r).forEach(k=>{if(r[k])out[k]=true;});});
+ const ds=parseDesignations(list); ds.forEach(d=>{const r=DESIGNATION_RIGHTS[d];Object.keys(r).forEach(k=>{if(r[k])out[k]=true;});});
+ out.utility=ds.some(d=>d!=='Cashier');
  return out;
 }
 function mappedForEmail(email,access){
@@ -1096,7 +1103,7 @@ function mappedForEmail(email,access){
   return {role:role,staff:name,itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:role==='admin',customerPreview:true,staffProfile:true};
 }
 const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',utility:'utility',viewonly:'itemViewOnly'};
-function permAllowed(key,mapped){ if(HOME_EMAIL==='sruthi@wellmartdip.com'&&(key==='manageStatusOrder'||key==='utility')) return false; if(key==='itemViewOnly') return true; if(key==='utility') return true; const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
+function permAllowed(key,mapped){ if(HOME_EMAIL==='sruthi@wellmartdip.com'&&(key==='manageStatusOrder'||key==='utility')) return false; if(key==='itemViewOnly') return true; if(key==='utility'){ const u=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS.utility; return u!==undefined?u===true:true; } const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
 function applyHomePermissions(){
   const mapped=mappedForEmail(HOME_EMAIL);
   if(typeof applyCashTabPermissions==='function') applyCashTabPermissions();
@@ -1407,11 +1414,11 @@ async function createStaffUser(){
  const username=(document.getElementById('cuUsername')?.value||'').trim().toLowerCase().replace(/@wellmartdip\.com$/,'');
  const name=(document.getElementById('cuName')?.value||'').trim();
  const pass=document.getElementById('cuPassword')?.value||'';
- const desig=DESIGNATIONS.filter((d,i)=>document.getElementById('cuDesig'+i)?.checked);
+ const desig=parseDesignations(document.getElementById('cuDesignation')?.value||'');
  if(!/^[a-z0-9._-]+$/.test(username)){ showToast('Enter username (letters/numbers only)'); return; }
  if(!name){ showToast('Enter name'); return; }
  if(pass.length<6){ showToast('Temporary password must be at least 6 characters'); return; }
- if(!desig.length){ showToast('Select at least one designation'); return; }
+ if(!desig.length){ showToast('Select designation'); return; }
  const email=username+'@wellmartdip.com';
  if(!DB) initFirebase();
  let secondary=null;
@@ -1430,7 +1437,7 @@ async function createStaffUser(){
   else STAFF_CONFIG.push({name:name,email:email,username:username,uid:uid,added:true,designations:desig,profile:profile});
   await saveStaffConfig();
   document.getElementById('cuUsername').value='';document.getElementById('cuName').value='';document.getElementById('cuPassword').value='';
-  DESIGNATIONS.forEach((d,i)=>{const c=document.getElementById('cuDesig'+i);if(c)c.checked=false;});
+  const cd=document.getElementById('cuDesignation'); if(cd)cd.value='';
   renderStaffList();
   showToast('✅ User created: '+email+' ('+desig.join(' + ')+')');
  }catch(e){
@@ -1525,7 +1532,7 @@ const PROFILE_FIELDS=[
  ['fullName','Full Name (as per Passport)','text','1. Personal Details'],['dob','Date of Birth / Age','date'],['nationality','Nationality','select:India,Pakistan,Bangladesh,Nepal,Sri Lanka,Philippines,Indonesia,Egypt,Ethiopia,Kenya,Uganda,Nigeria,Ghana,Myanmar,China,Vietnam,Thailand,Afghanistan,Sudan,Yemen,Jordan,Syria,Lebanon,Morocco,United Arab Emirates,Other'],['marital','Marital Status','select:Single,Married'],['languages','Languages Known','text'],
  ['uaeMobile','UAE Mobile','tel','2. Contact Details'],['whatsapp','WhatsApp Number','tel'],['email','Email ID','email'],['homeCode','Home Country Code','text'],['homeMobile','Home Country Mobile Number','tel'],['homeAddress','Home Country Address','text'],['emergencyUae','Emergency Contact UAE','text'],['emergencyHome','Emergency Contact Home','text'],
  ['passport','Passport Number (optional)','text','3. Documents & Visa'],['passportExpiry','Passport Expiry Date','date'],['emiratesId','Emirates ID Number (optional)','text'],['eidExpiry','Emirates ID Expiry Date','date'],['visaStatus','Current Visa Status','select:Visit,Cancelled,Own,Family,Golden Visa'],['visaExpiry','Visa Expiry Date','date'],['uid','Unified Number / UID (optional)','text'],['joining','Notice Period / Joining Date','text'],
- ['position','Designation (e.g. Delivery Boy)','text','4. Job & Experience Details'],['education','Highest Educational Qualification','text'],['experience','Previous Work Experience','text'],['skills','Skills','text'],['reference','Reference','text']];
+ ['position','Designation','select:Admin,Manager,Cashier,Salesman,Delivery Boy,Store Keeper,Butcher,Fisher,Vegetable Section,Cosmetic Section,Accountant,Staff,Accountant + Admin,Cashier + Delivery Boy','4. Job & Experience Details'],['education','Highest Educational Qualification','text'],['experience','Previous Work Experience','text'],['skills','Skills','text'],['reference','Reference','text']];
 let MY_PROFILE_REQUEST=null, MY_APPROVED_PROFILE=null, PROFILE_BUSY=false;
 function profileRequestId(){ return 'staff-profile-request-'+(CURRENT_UID||HOME_EMAIL.replace(/[^a-z0-9]/gi,'-')); }
 function approvedStaffRecord(){
