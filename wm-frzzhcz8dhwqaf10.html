@@ -164,7 +164,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <div id="adminTools" class="hidden bg-slate-800 rounded-2xl p-3 border border-slate-700 space-y-2">
         <div class="flex gap-2">
           <input id="supplierName" placeholder="Supplier name" class="flex-1 min-w-0 rounded-full px-4 py-2.5 outline-none text-sm" style="background:#1e2a31;color:#dde3e8;border:1px solid #3a4a52">
-          <button onclick="assignSelected()" class="px-4 rounded-full font-black text-sm" style="background:#dcfce7;color:#166534;border:1px solid #86efac">PLACE ORDER</button>
+          <button id="assignBtn" onclick="assignSelected()" class="px-4 rounded-full font-black text-sm" style="background:#dcfce7;color:#166534;border:1px solid #86efac">PLACE ORDER</button>
         </div>
       </div>
       <div class="flex gap-2" id="statusFilters">
@@ -618,7 +618,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z87"></script>
+<script src="app.js?v=20261223z88"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

@@ -2125,6 +2125,7 @@ function renderOrders(){
   if(orderNoF) rows=rows.filter(o=>orderLabelOf(o).toLowerCase().includes(orderNoF)||String(o.orderNo||'').padStart(5,'0').includes(orderNoF));
   rows=omSortRows(rows);
   VISIBLE_PENDING=rows.filter(o=>o.status==='pending'&&effectiveMarker(o)==='new').map(o=>o.id);
+  updateAssignBtn();
   if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">No orders</div>'; return; }
   box.innerHTML=rows.map(o=>{
     const dup = isActiveOrder(o) && ORDERS.some(x=>x.id!==o.id && sameItem(x,o) && isActiveOrder(x));
@@ -2395,9 +2396,29 @@ function renderOrderHistory(){
   }).join(''):'<div class="text-center text-slate-400 text-sm py-8">No received items</div>';
 }
 
+function singleNoStockId(){
+  return VISIBLE_PENDING.length===1&&STOCK_SEL[VISIBLE_PENDING[0]]==='no'
+    ? VISIBLE_PENDING[0] : null;
+}
+function updateAssignBtn(){
+  const b=document.getElementById('assignBtn'); if(!b) return;
+  const upd=!!singleNoStockId();
+  b.textContent=upd?'UPDATE':'PLACE ORDER';
+  b.setAttribute('style',upd
+    ? 'background:#2e2a20;color:#d3be93;border:1px solid #a68b4b'
+    : 'background:#dcfce7;color:#166534;border:1px solid #86efac');
+}
 async function assignSelected(){
   if(CURRENT_ROLE!=='admin'){ showToast('Admin only'); return; }
   const supplier=(document.getElementById('supplierName').value||'').trim();
+  const singleId=singleNoStockId();
+  if(singleId){
+    delete STOCK_SEL[singleId];
+    await DB.collection('orders').doc(singleId).update({status:'pending',marker:'nostock',badge:'nostock',noStockSince:Date.now(),supplier:'',updatedAt:Date.now(),
+      history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:'admin',action:'no stock'+(supplier?' at '+supplier:'')})});
+    showToast('🟡 NO STOCK tag updated');
+    return;
+  }
   if(!supplier){ showToast('Enter supplier name'); return; }
   const ids=VISIBLE_PENDING.filter(id=>ORDERS.some(o=>o.id===id&&o.status==='pending'));
   if(!ids.length){ showToast('No items in TO ORDER'); return; }
