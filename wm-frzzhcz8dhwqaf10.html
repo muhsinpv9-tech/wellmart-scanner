@@ -42,7 +42,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 .gseg-icons button{padding:4px 10px!important;font-size:14px!important;line-height:1}
 .gseg button{flex:1;padding:7px 14px;font-size:12px;font-weight:700;color:#cbd5e1;background:transparent;border-radius:0!important;white-space:nowrap}
 .gseg button+button{border-left:1px solid #938f99}
-.gseg button.sel{background:#2e4b34;color:#c8e6c9}
+.gseg button.sel{background:#2e4b34;color:#c8e6c9;box-shadow:inset 0 0 0 2px #81c784}
+.gseg button.sel:first-child{border-radius:999px 0 0 999px!important}
+.gseg button.sel:last-child{border-radius:0 999px 999px 0!important}
 .gseg button.sel::before{content:'\2713 '}
 </style></head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
@@ -567,7 +569,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z71"></script>
+<script src="app.js?v=20261223z72"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
