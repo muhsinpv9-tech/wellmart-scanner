@@ -1116,7 +1116,7 @@ function saveCustomerProfile(building,flat){
  CUSTOMER=Object.assign({},CUSTOMER,{building:p.building,flat:p.flat});
  try{localStorage.setItem('wellmart_customer',JSON.stringify(CUSTOMER));}catch(e){}
  storeLocalProfile(p);PROFILE_LOADED_KEY=key;
- if(DB)return DB.collection('pettycash').doc('customer-profile-'+key).set(p,{merge:true}).catch(e=>console.error('profile save',e));
+ if(DB){DB.collection('pettycash').doc('customer-index').set({customers:{[key]:p}},{merge:true}).catch(e=>console.error('customer index',e));return DB.collection('pettycash').doc('customer-profile-'+key).set(p,{merge:true}).catch(e=>console.error('profile save',e));}
  return Promise.resolve();
 }
 function loadCustomerProfile(force){

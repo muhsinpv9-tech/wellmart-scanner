@@ -1149,7 +1149,7 @@ function proceedSection(target){
   hideNativeLoading();
   if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z65'; return; }
   if(target==='customer'){ location.href='index.html?preview=1&v=20261223z65'; return; }
-  if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
+  if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); loadAdminCustomers(); }
   else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); startOrders(); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
   else if(target==='items'){ VIEW_ONLY=false; applyViewOnly(); showScreen(null); applyExportVisibility(); startOrders(); renderOrderStatus(); focusSearch(); }
@@ -1297,6 +1297,55 @@ function toggleAddStaff(){
   if(opening){ document.getElementById('newStaffName').value=''; PROFILE_KEYS.forEach(k=>{const el=document.getElementById('pf_'+k); if(el)el.value='';}); }
   f.classList.toggle('hidden');
   if(opening) f.scrollIntoView({behavior:'smooth'});
+}
+
+let ADMIN_OPEN_SECTION='staff', ADMIN_CUSTOMERS=[], ADMIN_SHOW_CUSTOMERS=false;
+function toggleAdminSection(key){
+  ADMIN_OPEN_SECTION=(ADMIN_OPEN_SECTION===key?'':key);
+  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],requests:['adminSecRequests','adminSecRequestsBtn','📝 UPDATE REQUEST'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],petty:['adminSecPetty','adminSecPettyBtn','💵 PETTY CASH']};
+  Object.keys(defs).forEach(k=>{
+    const body=document.getElementById(defs[k][0]),btn=document.getElementById(defs[k][1]);
+    const open=ADMIN_OPEN_SECTION===k;
+    if(body)body.classList.toggle('hidden',!open);
+    if(btn){btn.textContent=(open?'🙈 ':'👁 ')+defs[k][2];btn.style.borderWidth=open?'2px':'1px';}
+  });
+  if(ADMIN_OPEN_SECTION==='customer') loadAdminCustomers();
+  if(ADMIN_OPEN_SECTION==='requests') loadProfileRequests('adminProfileQueue');
+  if(ADMIN_OPEN_SECTION==='petty') loadCash();
+}
+function custMobileKey(m){let d=String(m||'').replace(/\D/g,'');if(d.indexOf('00971')===0)d=d.slice(5);else if(d.indexOf('971')===0&&d.length>=12)d=d.slice(3);if(d.length===10&&d[0]==='0')d=d.slice(1);return d;}
+async function loadAdminCustomers(){
+  const el=document.getElementById('customerList'); if(!el)return;
+  try{
+    if(!DB)initFirebase();
+    const byKey={};
+    try{ const idx=await DB.collection('pettycash').doc('customer-index').get();
+      const cs=(idx.exists&&idx.data().customers)||{};
+      Object.values(cs).forEach(c=>{const k=c.mobileKey||custMobileKey(c.mobile);if(k)byKey[k]={...c,mobileKey:k,orderCount:0};});
+    }catch(e){}
+    const doc=await DB.collection('pettycash').doc('customer-orders').get();
+    const orders=(doc.exists&&doc.data().orders)||{};
+    Object.values(orders).forEach(o=>{
+      const k=o.mobileKey||custMobileKey(o.mobile||o.phone); if(!k)return;
+      const c=byKey[k]||(byKey[k]={mobileKey:k,orderCount:0});
+      c.orderCount=(c.orderCount||0)+1;
+      if((o.time||0)>=(c.lastOrderAt||0)){c.lastOrderAt=o.time||0;if(o.name)c.name=o.name;if(o.mobile||o.phone)c.mobile=o.mobile||o.phone;if(o.building)c.building=o.building;if(o.flat)c.flat=o.flat;}
+    });
+    ADMIN_CUSTOMERS=Object.values(byKey).sort((x,y)=>(y.lastOrderAt||0)-(x.lastOrderAt||0));
+  }catch(e){ ADMIN_CUSTOMERS=[]; }
+  renderAdminCustomers();
+}
+function findAdminCustomers(){ const s=document.getElementById('customerSearch'); if(s)s.value=''; ADMIN_SHOW_CUSTOMERS=true; loadAdminCustomers(); }
+function renderAdminCustomers(){
+  const el=document.getElementById('customerList'); if(!el)return;
+  const q=(document.getElementById('customerSearch')?.value||'').trim().toLowerCase();
+  if(!ADMIN_SHOW_CUSTOMERS&&!q){el.innerHTML='<div class="text-center text-sm text-slate-400 py-3">Customers are added automatically by the app. Tap FIND to see all, or type to search</div>';return;}
+  const list=ADMIN_CUSTOMERS.filter(c=>{
+    const addr=((c.building||'')+' '+(c.flat||'')).toLowerCase();
+    return !q||(c.name||'').toLowerCase().includes(q)||String(c.mobile||'').replace(/\D/g,'').includes(q.replace(/\D/g,''))||addr.includes(q);
+  });
+  el.innerHTML=list.length?list.map(c=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3"><div class="font-black text-sm">👤 ${escHtml(c.name||'Customer')}</div>${c.mobile?`<div class="text-xs text-slate-400">📱 ${escHtml(c.mobile)}</div>`:''}${(c.building||c.flat)?`<div class="text-xs text-slate-400">🏠 ${escHtml(c.building||'')}${c.flat?', Flat '+escHtml(c.flat):''}</div>`:''}<div class="text-[11px] text-slate-400">Orders: ${c.orderCount||0}${c.lastOrderAt?' • Last: '+new Date(c.lastOrderAt).toLocaleString():''}</div></div>`).join('')
+    :'<div class="text-center text-sm text-slate-400 py-3">No customers found</div>';
 }
 const PROFILE_KEYS=["fullName", "dob", "nationality", "marital", "languages", "uaeMobile", "whatsapp", "email", "homeCode","homeMobile","homeAddress", "emergencyUae", "emergencyHome", "passport", "passportExpiry", "emiratesId", "eidExpiry", "visaStatus", "visaExpiry", "uid", "joining", "position", "education", "experience", "skills", "reference"];
 function collectProfile(){ const o={}; PROFILE_KEYS.forEach(k=>o[k]=document.getElementById('pf_'+k)?.value||''); return o; }
@@ -1904,9 +1953,9 @@ async function adminEditPetty(){
   await loadCash();
   const amt=Number(document.getElementById('adminPettyAmt').value);
   if(!(amt>=0)||document.getElementById('adminPettyAmt').value===''){ showToast('Enter amount'); return; }
-  CASH.petty=amt; CASH.dayOpen=amt>0;
+  CASH.petty=(CASH.petty||0)+amt; CASH.dayOpen=CASH.petty>0;
   document.getElementById('adminPettyAmt').value='';
-  await saveCash(); showToast('✅ Petty cash updated');
+  await saveCash(); showToast('✅ Petty cash added. Total AED '+fmt(CASH.petty));
 }
 async function closeCounter(){
   const cash=Number(document.getElementById('ccCash').value||0), cardMag=Number(document.getElementById('ccCardMag').value||0), cardNet=Number(document.getElementById('ccCardNet').value||0), card=cardMag+cardNet, sys=Number(document.getElementById('ccSystem').value||0);
