@@ -1112,7 +1112,7 @@ function applyHomePermissions(){
   if(login) login.classList.toggle('hidden',!!HOME_EMAIL);
   if(user){ user.classList.toggle('hidden',!HOME_EMAIL); user.classList.toggle('flex',!!HOME_EMAIL); }
   const lb=document.getElementById('homeLogoutBtn');
-  if(lb&&mapped) lb.textContent='👤 '+mapped.staff+'  •  LOGOUT';
+  if(lb&&mapped){ lb.textContent='⏻'; lb.title='Logout - '+mapped.staff; }
 }
 async function staffEmailLogin(email,password,remember=true){
   if(!/@wellmartdip\.com$/.test(email)) throw new Error('not-allowed');
@@ -1784,6 +1784,14 @@ function paymentDetailsForCtx(ctx){
     rows.push({label:'Counter (old transfer)',amount:Number(e.amount||0),t:e.t}); });
   return rows.sort((a,b)=>a.t-b.t);
 }
+function tempCreditDetailsForCtx(ctx){
+  const rows=[];
+  (CASH.tempPays||[]).forEach(e=>{ if(inShiftCtx(e,e.t,ctx))
+    rows.push({label:'Give Loan'+(e.name?' - '+e.name:''),amount:Number(e.amount||0),t:e.t}); });
+  (CASH.tempPays||[]).forEach(e=>{ if(e.returned&&e.returnedT&&inShiftCtx(e,e.returnedT,ctx,'return'))
+    rows.push({label:'Give Back Loan'+(e.name?' - '+e.name:''),amount:-Number(e.amount||0),t:e.returnedT}); });
+  return rows.sort((x,y)=>x.t-y.t);
+}
 function legacyCtx(from,to,firstShift){ return {shift:null,startT:null,from,to,firstStarted:!!firstShift}; }
 function windowAddback(from,to,unified,ctx){
   if(unified===false){ // running-shift book convention: payments only
@@ -2059,7 +2067,7 @@ function bankBal(a){ return Number(CASH[bankKey(a)]||0); }
 function bankTotal(){ return bankBal('magnetic')+bankBal('network')+bankBal('legacy'); }
 function shiftName(n){ return 'Shift '+n; }
 function paymentsLabel(n){ return 'Payments ('+shiftName(n)+')'; }
-function cashToCounterLabel(n){ return 'Less: Previous Shift Amount - Cash to Counter ('+shiftName(n)+')'; }
+function cashToCounterLabel(n){ return 'Less: Given Cash for Petty ('+shiftName(n)+')'; }
 
 function businessDayT(){ return (CASH.dayOpen&&CASH.dayStartT)?Number(CASH.dayStartT):Date.now(); }
 function fmtDayDate(t){ return new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}); }
@@ -2384,13 +2392,26 @@ function ensureCloseLayout(rec){
     if(closeBtn) closeBtn.id='ccCloseBtn';
   }
   const title=[...card.children].find(el=>el!==dyn&&/CLOSE COUNTER/.test(el.textContent||'')&&el.children.length===0);
-  // Required row order: change, closing cash, magnetic, network, total card,
-  // payments + details, temp credit, system, cash to counter, temp loan.
-  [dyn,title,labelOf(changeFlex),changeFlex,labelOf(ccCash),ccCash,labelOf(ccMag),ccMag,
-   labelOf(ccNet),ccNet,totalCardRow,paymentsRow,details,tempCreditRow,
-   labelOf(ccSystem),ccSystem,givenRow,tempLoanRow,drawerChangeRow,cashier,byId('ccStatus'),closeBtn]
+  const mkGroup=id=>{ let g=document.getElementById(id);
+    if(!g){ g=document.createElement('div'); g.id=id;
+      g.className='mt-3 bg-slate-700/40 border border-slate-600 rounded-2xl px-3 py-3'; }
+    return g; };
+  const strip=row=>{ if(row){ row.classList.remove('bg-slate-700/60','mt-2','mt-3','px-3','py-3','rounded-xl'); row.classList.add('py-1.5'); } return row; };
+  const cardGroup=mkGroup('ccCardGroup'), payGroup=mkGroup('ccPayGroup'),
+        tcGroup=mkGroup('ccTempCreditGroup'), lessGroup=mkGroup('ccLessGroup');
+  let tcDetails=document.getElementById('ccTempCreditDetails');
+  if(!tcDetails){ tcDetails=document.createElement('div'); tcDetails.id='ccTempCreditDetails'; tcDetails.className='mt-1 space-y-1'; }
+  [labelOf(ccMag),ccMag,labelOf(ccNet),ccNet,strip(totalCardRow)]
+    .forEach(el=>{ if(el) cardGroup.appendChild(el); });
+  [strip(paymentsRow),details].forEach(el=>{ if(el) payGroup.appendChild(el); });
+  [strip(tempCreditRow),tcDetails].forEach(el=>{ if(el) tcGroup.appendChild(el); });
+  [strip(givenRow),strip(tempLoanRow),strip(drawerChangeRow)]
+    .forEach(el=>{ if(el) lessGroup.appendChild(el); });
+  // Single merged card: start shift above, then close counter sections.
+  [dyn,title,labelOf(changeFlex),changeFlex,labelOf(ccCash),ccCash,cardGroup,
+   payGroup,tcGroup,labelOf(ccSystem),ccSystem,lessGroup,cashier,byId('ccStatus'),closeBtn]
     .forEach(el=>{ if(el) card.appendChild(el); });
-  return {card,dyn,details,cashier,givenRow,closeBtn};
+  return {card,dyn,details,tcDetails,cashier,givenRow,closeBtn};
 }
 function renderCash(){
   updateCashDateTime();
@@ -2568,6 +2589,19 @@ function renderCash(){
     }
   } else if(admDiffEl) admDiffEl.remove();
   const actRec=activeShiftRec(), pauRecs=pausedShiftRecs();
+  { // Open shift only: TEMPORARY CLOSE takes the other shift button's place.
+    const row1=document.getElementById('startShift1Btn')?.parentElement;
+    let tcb=document.getElementById('tempCloseShiftBtn');
+    if(actRec&&row1){
+      if(!tcb){ tcb=document.createElement('button'); tcb.id='tempCloseShiftBtn'; tcb.type='button';
+        tcb.className='flex-1 py-3 rounded-full font-black text-xs';
+        tcb.style.cssText='background:#fef3c7;color:#92400e;border:1px solid #f59e0b';
+        tcb.onclick=()=>temporaryCloseShift(); row1.appendChild(tcb); }
+      tcb.style.display=''; tcb.textContent='⏸ TEMPORARY CLOSE SHIFT '+actRec.shift;
+    } else if(tcb) tcb.style.display='none';
+    [1,2].forEach(n=>{ const st=document.getElementById('startShift'+n+'Status');
+      if(st) st.style.display=(actRec&&Number(actRec.shift)!==n)?'none':''; });
+  }
   const openRec=actRec||pauRecs[0]||null;
   [1,2].forEach(n=>{ const rec=shiftStartRec(n); const btn=document.getElementById('startShift'+n+'Btn'); const st=document.getElementById('startShift'+n+'Status');
     const closed=rec&&isShiftClosed(rec);
@@ -2626,13 +2660,17 @@ function renderCash(){
         layout.card.dataset.prefilledFor=String(openRec.t);
       }
     } else {
-      layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3" style="background:#dcfce7;color:#15803d">🟢 SHIFT ${openRec.shift} OPEN • ${escHtml(openRec.name||'')}</div>`
-        +`<button type="button" onclick="temporaryCloseShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">⏸ TEMPORARY CLOSE</button>`;
+      layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3" style="background:#dcfce7;color:#15803d">🟢 SHIFT ${openRec.shift} OPEN • ${escHtml(openRec.name||'')}</div>`;
     }
     if(layout.closeBtn) layout.closeBtn.textContent=openRec.paused?'FULL CLOSE COUNTER (SHIFT '+openRec.shift+')':'CLOSE COUNTER (SHIFT '+openRec.shift+')';
     if(layout.cashier) layout.cashier.textContent='Cashier: '+(openRec.name||'-');
     if(layout.givenRow&&layout.givenRow.querySelector('span'))
       layout.givenRow.querySelector('span').textContent=cashToCounterLabel(ccN).toUpperCase();
+    if(layout.tcDetails){
+      const tdets=tempCreditDetailsForCtx(ctxForRec(openRec,null));
+      layout.tcDetails.innerHTML=tdets.length?tdets.map(d=>`<div class="flex justify-between gap-3 text-[12px] text-slate-400 pl-4"><span>${escHtml(d.label)}</span><span class="shrink-0">AED ${fmt(d.amount)}</span></div>`).join('')
+        :'<div class="text-[12px] text-slate-500 pl-4">No temp credit this shift</div>';
+    }
     if(layout.details){
       const dets=paymentDetailsForCtx(ctxForRec(openRec,null));
       layout.details.innerHTML=dets.length?dets.map(d=>`<div class="flex justify-between gap-3 text-[12px] text-slate-400 pl-4"><span>${escHtml(d.label)}</span><span class="shrink-0">AED ${fmt(d.amount)}</span></div>`).join('')
@@ -2650,7 +2688,11 @@ function renderCash(){
     const counterChange=ccChangeEl&&ccChangeEl.value.trim()!==''?Number(ccChangeEl.value)||0:0;
     const total=cash-counterChange+card+ccCalc.payments+ccCalc.tempCredit-ccCalc.cashToCounter-ccCalc.tempLoan, diff=total-sys;
     const cashierTxt=openRec?' • Cashier: '+(openRec.name||'-'):'';
-    if(!cash&&!card&&!sys){ ccS.textContent='Enter amounts'+cashierTxt; ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-slate-700'; }
+    const filled=(document.getElementById('ccCash')?.value||'').trim()!==''
+      &&(((document.getElementById('ccCardMag')?.value||'').trim()!=='')||((document.getElementById('ccCardNet')?.value||'').trim()!==''))
+      &&(document.getElementById('ccSystem')?.value||'').trim()!=='';
+    ccS.style.display=filled?'':'none';
+    if(!filled){ ccS.textContent=''; }
     else if(Math.abs(diff)<0.005){ ccS.textContent='✅ MATCHED - AED '+fmt(total)+cashierTxt; ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-emerald-600'; }
     else if(diff<0){ ccS.textContent='🔴 SHORT AED '+fmt(-diff)+cashierTxt; ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-red-700'; }
     else { ccS.textContent='🟡 EXCESS AED '+fmt(diff)+cashierTxt; ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-amber-500 text-slate-900'; }

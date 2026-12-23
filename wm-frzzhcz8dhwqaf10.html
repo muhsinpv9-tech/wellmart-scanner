@@ -88,7 +88,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     <div id="homeLoginMsg" class="hidden text-emerald-200 text-xs font-bold mt-3 text-center"></div>
     <button onclick="homeLogin()" class="w-full mt-6 py-3.5 rounded-2xl font-black tracking-widest text-white" style="background:linear-gradient(90deg,#4a1030,#3b4fd8)">LOGIN</button>
   </div>
-  <div id="homeUser" class="hidden w-full max-w-sm mb-4 flex items-center justify-between bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3"><span class="font-black text-sm text-white/80">WELLMART</span><button id="homeLogoutBtn" onclick="homeLogout()" class="px-4 py-2 rounded-full text-xs font-black shadow" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">👤 • LOGOUT</button></div>
+  <div id="homeUser" class="hidden w-full max-w-sm mb-4 flex items-center justify-between bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3"><span class="font-black text-sm text-white/80">WELLMART</span><span class="flex gap-2"><button type="button" onclick="location.reload()" title="Refresh" aria-label="Refresh" class="w-11 h-11 rounded-full font-black text-xl shadow" style="background:#dcfce7;color:#155e86;border:1px solid #86efac">↻</button><button id="homeLogoutBtn" onclick="homeLogout()" title="Logout" aria-label="Logout" class="w-11 h-11 rounded-full font-black text-xl shadow" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">⏻</button></span></div>
   <div class="w-full max-w-sm space-y-3">
     <button data-tab="items" onclick="openSection('items')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="height:52px;background:linear-gradient(145deg,#10b981,#047857)">🔍 ITEM VIEW / ORDER</button>
     <button data-tab="manage" onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="height:52px;background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 ORDER MANAGEMENT</button>
@@ -337,7 +337,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <div id="pettyScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" style="overflow-y:auto;-webkit-overflow-scrolling:touch">
   <div class="px-4 py-3 flex items-center gap-3 max-w-lg w-full mx-auto">
     <button onclick="backHome()" class="w-10 h-10 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button>
-    <div><div class="font-black tracking-wide text-xl">💵 DAILY SALE AND PAYMENTS</div><div id="cashDateTime" class="text-[12px] font-bold text-amber-300"></div></div>
+    <div class="flex-1"><div class="font-black tracking-wide text-xl">💵 DAILY SALE AND PAYMENTS</div></div>
+    <button type="button" onclick="loadCash()" title="Refresh" aria-label="Refresh" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="background:#dcfce7;color:#155e86;border:1px solid #86efac">↻</button>
+    <button type="button" onclick="homeLogout()" title="Logout" aria-label="Logout" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">⏻</button>
   </div>
     <div id="dayOpenTopWrap" class="px-2 pt-2 max-w-lg w-full mx-auto hidden"><button id="dayOpenBtn" onclick="openDayPopup()" class="w-full h-12 rounded-full font-black text-sm" style="background:#dcfce7;color:#15803d;border:2px solid #22c55e">▶ DAY OPEN</button></div>
     <div class="grid grid-cols-5 gap-1 px-2 pt-3 pb-2 max-w-lg w-full mx-auto shrink-0 sticky top-0 z-30 bg-slate-900 items-stretch" id="cashTabs">
@@ -479,8 +481,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         </div>
         <div id="startShift1Status" class="text-[11px] text-slate-400 mt-2">Shift 1 not started</div>
         <div id="startShift2Status" class="text-[11px] text-slate-400 mt-1">Shift 2 not started</div>
-      </div>
-      <div id="closeCounterCard" class="bg-slate-800 border border-slate-700 rounded-2xl p-3 hidden">
+      <div id="closeCounterCard" class="mt-4 hidden">
         <div class="font-black text-sm mb-2">CLOSE COUNTER (SHIFT)</div>
         <label class="text-[11px] text-slate-400 font-bold">COUNTER CHANGE (KEPT IN COUNTER)</label>
         <div class="flex gap-2 mt-1">
@@ -500,6 +501,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <input id="ccSystem" type="number" inputmode="decimal" placeholder="System sale" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <div id="ccStatus" class="mt-3 text-center font-black rounded-xl py-3 bg-slate-700">Enter amounts</div>
         <button onclick="closeCounter()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">CLOSE COUNTER</button>
+      </div>
       </div>
       <div id="closedShiftsHeading" class="font-black text-sm mt-4 mb-2 hidden">CLOSED SHIFTS - VIEW / EDIT</div><div id="counterHistory" class="mt-3 space-y-2"></div>
     </div>
