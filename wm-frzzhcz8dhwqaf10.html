@@ -46,6 +46,8 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 .gseg button.sel:first-child{border-radius:999px 0 0 999px!important}
 .gseg button.sel:last-child{border-radius:0 999px 999px 0!important}
 .gseg button.sel::before{content:'\2713 '}
+.gseg.scope-seg button.sel::before{content:''}
+.gseg.scope-seg button{padding:5px 0;font-size:15px;line-height:1}
 </style></head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
 <div id="nativeLoading"><div class="spin"></div><div>LOADING…</div></div>
@@ -99,9 +101,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     <div class="font-black tracking-wide text-sm whitespace-nowrap text-emerald-900">ORDER HISTORY</div>
   </div>
   <div class="flex-1 overflow-y-auto px-4 py-4"><div class="max-w-3xl mx-auto space-y-3">
-    <div class="gseg">
-      <button id="ohScopeMy" onclick="setOrderHistoryScope('my')">👤 MY</button>
-      <button id="ohScopeOthers" onclick="setOrderHistoryScope('others')">👥 OTHERS</button>
+    <div class="gseg scope-seg">
+      <button id="ohScopeMy" title="My" aria-label="My" onclick="setOrderHistoryScope('my')">👤</button>
+      <button id="ohScopeOthers" title="Others" aria-label="Others" onclick="setOrderHistoryScope('others')">👥</button>
     </div>
     <div id="orderHistoryList" class="space-y-2 pb-6"></div>
   </div></div>
@@ -176,7 +178,6 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       </div>
       <div class="flex gap-2">
         <select id="staffFilter" onchange="renderOrders()" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">All Staff</option></select>
-        <select id="categoryFilter" onchange="renderOrders()" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">All Categories</option></select>
       </div>
       <div id="ordersList" class="space-y-2 pb-6"></div>
     </div>
@@ -526,9 +527,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     </div>
     </div>
     <div class="flex gap-2 mt-4">
-      <button id="exportShareBtn" onclick="openExportShare()" class="hidden flex-1 flex items-center justify-center text-white rounded-2xl font-black text-[13px] tracking-wider leading-tight text-center shadow-lg shadow-violet-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">⬆ EXPORT<br>SHARE</button>
-      <button onclick="saveMyListCloud(true)" class="flex-1 flex items-center justify-center text-white rounded-2xl font-black text-[13px] tracking-wider leading-tight text-center shadow-lg shadow-emerald-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">💾 SAVE</button>
-      <button onclick="openPlaceOrder()" class="flex-1 flex items-center justify-center text-white rounded-2xl font-black text-[13px] tracking-wider leading-tight text-center shadow-lg shadow-amber-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE<br>ORDER</button>
+      <button id="exportShareBtn" onclick="openExportShare()" class="hidden flex-1 basis-0 min-w-0 h-[54px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[13px] tracking-wider leading-tight text-center shadow-lg shadow-violet-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">⬆ EXPORT<br>SHARE</button>
+      <button onclick="saveMyListCloud(true)" class="flex-1 basis-0 min-w-0 h-[54px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[13px] tracking-wider leading-tight text-center shadow-lg shadow-emerald-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#10b981,#047857)">💾<br>SAVE</button>
+      <button onclick="openPlaceOrder()" class="flex-1 basis-0 min-w-0 h-[54px] px-1 flex items-center justify-center text-white rounded-2xl font-black text-[13px] tracking-wider leading-tight text-center shadow-lg shadow-amber-600/30 active:scale-[0.97] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE<br>ORDER</button>
     </div>
   </div>
 
@@ -537,9 +538,9 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <span class="font-black tracking-wide text-[13px] whitespace-nowrap">ORDER STATUS <span id="orderStatusCount"></span></span>
       <button onclick="startOrders();renderOrderStatus()" title="Reload" class="w-9 h-7 rounded-full font-black text-sm shrink-0" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">↻</button>
       <span class="flex-1"></span>
-      <div class="gseg shrink-0">
-        <button id="osScopeMy" onclick="setOrderStatusScope('my')" style="padding:5px 10px;font-size:11px">👤 MY</button>
-        <button id="osScopeOthers" onclick="setOrderStatusScope('others')" style="padding:5px 10px;font-size:11px">👥 OTHERS</button>
+      <div class="gseg scope-seg shrink-0" style="width:76px">
+        <button id="osScopeMy" title="My" aria-label="My" onclick="setOrderStatusScope('my')">👤</button>
+        <button id="osScopeOthers" title="Others" aria-label="Others" onclick="setOrderStatusScope('others')">👥</button>
       </div>
       <button onclick="toggleOrderStatus()" class="px-2.5 h-7 rounded-full font-black text-[10px] shrink-0" style="background:#e2e8f0;color:#334155;border:1px solid #cbd5e1"><span id="orderStatusChevron">👁 SHOW</span></button>
     </div>
@@ -607,7 +608,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z79"></script>
+<script src="app.js?v=20261223z80"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
@@ -630,18 +631,8 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <div id="placeOrderModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/70 p-4">
   <div class="w-full max-w-sm bg-slate-800 rounded-3xl p-5 border border-slate-700">
     <h3 class="text-white font-black text-lg tracking-widest mb-1">🛒 PLACE ORDER</h3>
-    <p class="text-slate-400 text-xs mb-4">Select category. Supplier name is optional.</p>
-    <div class="w-full bg-slate-700/60 rounded-xl px-3 py-3 text-white mb-2.5 font-bold text-sm">Order by: <span id="poOrderer">-</span></div>
-    <select id="poSection" onchange="poSectionChange()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-      <option value="">Select category</option>
-      <option>Food</option>
-      <option>Cosmetics</option>
-      <option>Drinks</option>
-      <option>Market</option>
-      <option>Cigarette</option>
-      <option>Supplier</option>
-    </select>
-    <input id="poSupplier" placeholder="Supplier name (optional) — e.g. Bismi Wholesale" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2.5">
+    <p class="text-slate-400 text-xs mb-4">Supplier name is optional.</p>
+    <input id="poSupplier" placeholder="Supplier name (optional) — e.g. Bismi Wholesale" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
     <button onclick="confirmPlaceOrder()" class="w-full mt-4 text-white py-3.5 rounded-2xl font-black tracking-widest" style="background:linear-gradient(145deg,#f59e0b,#b45309)">🛒 PLACE ORDER</button>
     <button onclick="closePlaceOrder()" class="w-full mt-2 bg-slate-700 text-white py-3 rounded-2xl font-bold">Cancel</button>
   </div>

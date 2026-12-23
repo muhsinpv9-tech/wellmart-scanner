@@ -1217,9 +1217,8 @@ function showScreen(id){
 }
 function resetOrderFilters(){
   ORDER_FILTER='pending'; MARKER_FILTER='all'; STOCK_SEL={};
-  const sf=document.getElementById('staffFilter'), cf=document.getElementById('categoryFilter');
+  const sf=document.getElementById('staffFilter');
   if(sf){ sf.innerHTML='<option value="">All Staff</option>'; sf.disabled=false; sf.value=''; }
-  if(cf){ cf.innerHTML='<option value="">All Categories</option>'; cf.value=''; }
 }
 function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); return; } hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
 function backUtility(){ if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
@@ -2054,13 +2053,11 @@ function renderOrders(){
   if(sum) sum.innerHTML=[['new','🟢 NEW'],['placed','PLACED'],['nostock','🟡 NO STOCK'],['notreceived','🔴 NOT RECVD']].map(([k,label])=>
     `<div class="bg-slate-800 border border-slate-700 rounded-xl py-1.5 px-0.5"><div class="font-black text-base leading-tight">${counts[k]}</div><div class="text-[8px] tracking-wide text-slate-400 whitespace-nowrap">${label}</div></div>`).join('');
   const staffF=isAdminLike()?(document.getElementById('staffFilter')?.value||''):'';
-  const catF=document.getElementById('categoryFilter')?.value||'';
-  const sf=document.getElementById('staffFilter'), cf=document.getElementById('categoryFilter');
+  const sf=document.getElementById('staffFilter');
   if(sf){
     if(CURRENT_ROLE==='staff'){ sf.innerHTML=`<option>${escHtml(CURRENT_STAFF)}</option>`; sf.disabled=true; sf.classList.add('opacity-70'); }
     else { sf.disabled=false; sf.classList.remove('opacity-70'); const cur=sf.value; sf.innerHTML='<option value="">All Staff</option>'+[...new Set(ORDERS.map(o=>o.staff).filter(Boolean))].sort().map(n=>`<option ${n===cur?'selected':''}>${escHtml(n)}</option>`).join(''); }
   }
-  if(cf){ const cur=cf.value; cf.innerHTML='<option value="">All Categories</option>'+[...new Set(ORDERS.map(o=>o.section).filter(Boolean))].sort().map(n=>`<option ${n===cur?'selected':''}>${escHtml(n)}</option>`).join(''); }
   const myName=(CURRENT_STAFF||'').toLowerCase();
   let rows;
   if(ORDER_FILTER==='pending'){
@@ -2073,7 +2070,6 @@ function renderOrders(){
   }
   if(CURRENT_ROLE==='staff') rows=rows.filter(o=>(o.staff||'').toLowerCase()===myName);
   if(staffF) rows=rows.filter(o=>o.staff===staffF);
-  if(catF) rows=rows.filter(o=>o.section===catF);
   VISIBLE_PENDING=rows.filter(o=>o.status==='pending'&&effectiveMarker(o)!=='notreceived').map(o=>o.id);
   if(!rows.length){ box.innerHTML='<div class="text-center text-slate-400 text-sm py-8">No orders</div>'; return; }
   box.innerHTML=rows.map(o=>{
@@ -2083,7 +2079,7 @@ function renderOrders(){
       <div class="flex gap-2 items-start">
         <div class="flex-1 min-w-0">
           <div class="text-[13px] leading-tight">${o.status==='pending'?markerDot(o)+' ':''}${escHtml(o.name)} ${dup?'<span class="text-red-400 font-black text-[10px]">⚠ DUPLICATE</span>':''}</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">${orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':''}${escHtml(o.staff||'')} • ${escHtml(o.section||'')} • ${escHtml(o.barcode||'')}${o.cf?' • CF '+escHtml(o.cf):''}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">${orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':''}${escHtml(o.staff||'')}${o.barcode?' • '+escHtml(o.barcode):''}${o.cf?' • CF '+escHtml(o.cf):''}</div>
           <div class="flex gap-1.5 items-center mt-1.5 flex-wrap">${statusBadge(o.status)}${o.escalated?'<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400 text-slate-900">⬆ ESCALATED</span>':''}${o.supplier?`<span class="text-[11px] font-bold text-violet-300">🏢 ${escHtml(o.supplier)}</span>`:''}${isAdminLike()&&o.cost?`<span class="text-[11px] text-slate-400">Cost ${Number(o.cost).toFixed(2)}</span>`:''}</div>
         </div>
         <div class="flex gap-1 items-center shrink-0">
@@ -2105,17 +2101,12 @@ function loggedOrderer(){ return CURRENT_STAFF||(CURRENT_ROLE==='admin'?'Muhsin'
 async function openPlaceOrder(){
   if(!LIST.length){ showToast('List is empty'); return; }
   if(!loggedOrderer()){ showToast('Login first'); return; }
-  const od=document.getElementById('poOrderer'); if(od) od.textContent=loggedOrderer();
-  const savedSec=localStorage.getItem('wellmart_staff_section')||'';
-  document.getElementById('poSection').value=['Food','Cosmetics','Drinks','Market','Cigarette','Supplier'].includes(savedSec)?savedSec:'';
   document.getElementById('poSupplier').value='';
-  poSectionChange();
   const m=document.getElementById('placeOrderModal'); m.classList.remove('hidden'); m.classList.add('flex');
 }
 function closePlaceOrder(){
   const m=document.getElementById('placeOrderModal'); m.classList.add('hidden'); m.classList.remove('flex');
 }
-function poSectionChange(){ /* supplier box always visible, optional */ }
 function orderLabelOf(o){
   if(o&&o.orderLabel) return o.orderLabel;
   if(o&&o.orderNo) return String(o.orderNo).padStart(5,'0')+(o.supplier?'.('+o.supplier+')':'');
@@ -2123,11 +2114,10 @@ function orderLabelOf(o){
 }
 async function confirmPlaceOrder(){
   const name=loggedOrderer();
-  const section=(document.getElementById('poSection').value||'').trim();
   const supplier=(document.getElementById('poSupplier').value||'').trim();
-  if(!name){ showToast('Login first'); return; } if(!section){ showToast('Select category'); return; }
+  if(!name){ showToast('Login first'); return; }
   closePlaceOrder();
-  await saveListOnline(name,section,supplier);
+  await saveListOnline(name,supplier);
 }
 let PENDING_ORDER=null, PLACING=false;
 function sameItem(a,b){
@@ -2136,18 +2126,16 @@ function sameItem(a,b){
   return String(a.name||'').trim().toLowerCase()===String(b.name||'').trim().toLowerCase() && !!String(a.name||'').trim();
 }
 function isActiveOrder(o){ return o.status==='ordered' || (o.status==='pending' && effectiveMarker(o)!=='notreceived'); }
-async function saveListOnline(nameArg,sectionArg,supplierArg){
+async function saveListOnline(nameArg,supplierArg){
   if(PLACING) return; PLACING=true;
-  try{ await saveListOnlineInner(nameArg,sectionArg,supplierArg); } finally { PLACING=false; }
+  try{ await saveListOnlineInner(nameArg,supplierArg); } finally { PLACING=false; }
 }
-async function saveListOnlineInner(nameArg,sectionArg,supplierArg){
+async function saveListOnlineInner(nameArg,supplierArg){
   const name=(nameArg||'').trim();
-  const section=(sectionArg||'').trim();
   const supplier=(supplierArg||'').trim();
-  if(!name||!section){ showToast('Select category'); return; }
+  if(!name){ showToast('Login first'); return; }
   if(!LIST.length){ showToast('List is empty'); return; }
   localStorage.setItem('wellmart_staff_name',name);
-  localStorage.setItem('wellmart_staff_section',section);
   if(!initFirebase()) return;
   try{
     const snap=await DB.collection('orders').get();
@@ -2155,26 +2143,26 @@ async function saveListOnlineInner(nameArg,sectionArg,supplierArg){
     const dupIdx=LIST.map((it,i)=>existing.some(o=>sameItem(o,it))?i:-1).filter(i=>i>=0);
     const dups=dupIdx.map(i=>LIST[i]);
     if(dups.length){
-      PENDING_ORDER={name,section,supplier,dupIdx,existingIds:[...new Set(dups.flatMap(d=>existing.filter(o=>sameItem(o,d)).map(o=>o.id)))]};
+      PENDING_ORDER={name,supplier,dupIdx,existingIds:[...new Set(dups.flatMap(d=>existing.filter(o=>sameItem(o,d)).map(o=>o.id)))]};
       document.getElementById('dupList').innerHTML=dups.map(d=>{
         const ex=existing.find(o=>sameItem(o,d));
-        return `<div class="bg-slate-700/70 rounded-xl px-3 py-2.5"><div class="font-black text-sm text-white">${escHtml(d.name)}</div><div class="text-[11px] text-slate-300 mt-0.5">Qty ${d.qty||1} • Already: ${escHtml(ex.staff||'')} • ${escHtml(ex.section||'')} • ${statusLabel(ex.status)}</div></div>`;
+        return `<div class="bg-slate-700/70 rounded-xl px-3 py-2.5"><div class="font-black text-sm text-white">${escHtml(d.name)}</div><div class="text-[11px] text-slate-300 mt-0.5">Qty ${d.qty||1} • Already: ${escHtml(ex.staff||'')} • ${statusLabel(ex.status)}</div></div>`;
       }).join('');
       const m=document.getElementById('dupModal'); m.classList.remove('hidden'); m.classList.add('flex');
       return;
     }
   }catch(e){ console.error(e); }
-  await writeOrder(name,section,supplier);
+  await writeOrder(name,supplier);
 }
 function closeDup(){ const m=document.getElementById('dupModal'); m.classList.add('hidden'); m.classList.remove('flex'); PENDING_ORDER=null; }
 async function dupChoice(mode){
   if(!PENDING_ORDER) return;
-  const {name,section,supplier,dupIdx,existingIds}=PENDING_ORDER;
+  const {name,supplier,dupIdx,existingIds}=PENDING_ORDER;
   closeDup();
   if(mode==='remove'){
     LIST=LIST.filter((it,i)=>!dupIdx.includes(i));
     if(!LIST.length){ saveList(); renderList(); showToast('Duplicate items removed. Nothing to order'); return; }
-    await writeOrder(name,section,supplier);
+    await writeOrder(name,supplier);
   }else{
     // Escalate: only colour the existing card green, do not add the item again
     try{
@@ -2185,10 +2173,10 @@ async function dupChoice(mode){
     }catch(e){ console.error(e); }
     LIST=LIST.filter((it,i)=>!dupIdx.includes(i));
     if(!LIST.length){ saveList(); renderList(); showToast('⬆ Escalated'); return; }
-    await writeOrder(name,section,supplier);
+    await writeOrder(name,supplier);
   }
 }
-async function writeOrder(name,section,supplier){
+async function writeOrder(name,supplier){
   supplier=(supplier||'').trim();
   try{
     const counterRef=DB.collection('pettycash').doc('order-counter');
@@ -2203,7 +2191,7 @@ async function writeOrder(name,section,supplier){
       items.forEach(it=>{
         const ref=DB.collection('orders').doc();
         tx.set(ref,{barcode:it.barcode,name:it.name,qty:it.qty||1,cf:it.cf||'',cost:Number(it.cost||0),mrp:Number(it.mrp||0),
-          staff:name,section:section,orderNo:orderNo,orderLabel:label,status:'pending',marker:'new',escalated:false,supplier:supplier,createdAt:Date.now(),updatedAt:Date.now(),
+          staff:name,orderNo:orderNo,orderLabel:label,status:'pending',marker:'new',escalated:false,supplier:supplier,createdAt:Date.now(),updatedAt:Date.now(),
           history:[{t:Date.now(),by:name,action:'added'}]});
       });
     });
@@ -2277,7 +2265,7 @@ function osRowHtml(o){
   return '<div class="border border-slate-700 rounded-2xl px-3 py-2" style="background:#1e293b">'
     +'<div class="flex gap-2 items-start"><div class="flex-1 min-w-0">'
     +'<div class="text-[13px] leading-tight font-bold">'+escHtml((o.name||'').toUpperCase())+'</div>'
-    +'<div class="text-[11px] text-slate-400 mt-0.5">'+(orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':'')+escHtml(o.staff||'')+' • '+escHtml(o.section||'')+' • '+escHtml(o.barcode||'')+(o.cf?' • CF '+escHtml(o.cf):'')+'</div>'
+    +'<div class="text-[11px] text-slate-400 mt-0.5">'+(orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':'')+escHtml(o.staff||'')+(o.barcode?' • '+escHtml(o.barcode):'')+(o.cf?' • CF '+escHtml(o.cf):'')+'</div>'
     +(label?'<div class="mt-1">'+label+'</div>':'')
     +'</div><b class="text-sm shrink-0">× '+(o.qty||1)+'</b></div>'
     +'<div class="flex gap-2 mt-2">'+buttons+'</div></div>';
@@ -2340,7 +2328,7 @@ function renderOrderHistory(){
     return '<div class="border border-slate-700 rounded-2xl px-3 py-2" style="background:#1e293b">'
       +'<div class="flex gap-2 items-start"><div class="flex-1 min-w-0">'
       +'<div class="text-[13px] leading-tight font-bold">'+escHtml((o.name||'').toUpperCase())+'</div>'
-      +'<div class="text-[11px] text-slate-400 mt-0.5">'+(orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':'')+escHtml(o.staff||'')+' • '+escHtml(o.section||'')+(o.barcode?' • '+escHtml(o.barcode):'')+'</div>'
+      +'<div class="text-[11px] text-slate-400 mt-0.5">'+(orderLabelOf(o)?'<b class="text-amber-300">'+escHtml(orderLabelOf(o))+'</b> • ':'')+escHtml(o.staff||'')+(o.barcode?' • '+escHtml(o.barcode):'')+'</div>'
       +'<div class="text-[11px] text-emerald-300 mt-0.5">RECEIVED'+(when?' • '+escHtml(when):'')+'</div>'
       +'</div><b class="text-sm shrink-0">× '+(o.qty||1)+'</b></div></div>';
   }).join(''):'<div class="text-center text-slate-400 text-sm py-8">No received items</div>';
