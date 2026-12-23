@@ -1245,7 +1245,7 @@ async function hashPass(text){
 }
 const DEFAULT_STAFF=['Muhsin','Sruthi','Vyshakh','Ashiq'];
 const CURRENT_STAFF_EMAILS={'muhsin':'muhsin@wellmartdip.com','sruthi':'sruthi@wellmartdip.com','vyshakh':'vyshakh@wellmartdip.com','ashiq':'ashiq@wellmartdip.com'};
-function isCurrentStaffRecord(x){const n=(x&&x.name||'').trim().toLowerCase();const e=((x&&x.email)||(x&&x.profile&&x.profile.email)||'').trim().toLowerCase();return DEFAULT_STAFF.some(d=>d.toLowerCase()===n)||Object.values(CURRENT_STAFF_EMAILS).includes(e);}
+function isCurrentStaffRecord(x){const n=(x&&x.name||'').trim().toLowerCase();const e=((x&&x.email)||(x&&x.profile&&x.profile.email)||'').trim().toLowerCase();return DEFAULT_STAFF.some(d=>d.toLowerCase()===n)||Object.values(CURRENT_STAFF_EMAILS).includes(e)||x.added===true;}
 let STAFF_CONFIG=null;
 async function loadStaffConfig(){
   try{
@@ -1258,7 +1258,7 @@ async function loadStaffConfig(){
 async function saveStaffConfig(){
   await DB.collection('pettycash').doc('staff-config').set({staff:STAFF_CONFIG});
 }
-function allStaffNames(){ return [...DEFAULT_STAFF]; }
+function allStaffNames(){ const extra=(STAFF_CONFIG||[]).map(x=>(x.name||'').trim()).filter(n=>n&&!DEFAULT_STAFF.some(d=>d.toLowerCase()===n.toLowerCase())); return [...DEFAULT_STAFF,...extra]; }
 async function renderStaffList(){
   const el=document.getElementById('staffList'); if(!el) return;
   await loadStaffConfig();
@@ -1292,11 +1292,16 @@ async function openFindStaff(){
 }
 function closeFindStaff(){ const m=document.getElementById('findStaffModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
 function toggleAddStaff(){
-  document.getElementById('addStaffForm').classList.toggle('hidden');
+  const f=document.getElementById('addStaffForm');
+  const opening=f.classList.contains('hidden'); window.__addingStaff=opening;
+  if(opening){ document.getElementById('newStaffName').value=''; PROFILE_KEYS.forEach(k=>{const el=document.getElementById('pf_'+k); if(el)el.value='';}); }
+  f.classList.toggle('hidden');
+  if(opening) f.scrollIntoView({behavior:'smooth'});
 }
 const PROFILE_KEYS=["fullName", "dob", "nationality", "marital", "languages", "uaeMobile", "whatsapp", "email", "homeCode","homeMobile","homeAddress", "emergencyUae", "emergencyHome", "passport", "passportExpiry", "emiratesId", "eidExpiry", "visaStatus", "visaExpiry", "uid", "joining", "position", "education", "experience", "skills", "reference"];
 function collectProfile(){ const o={}; PROFILE_KEYS.forEach(k=>o[k]=document.getElementById('pf_'+k)?.value||''); return o; }
 async function viewStaff(name){
+  window.__addingStaff=false;
   await loadStaffConfig();
   const ex=(STAFF_CONFIG||[]).find(x=>x.name.toLowerCase()===name.toLowerCase());
   document.getElementById('newStaffName').value=name;
@@ -1307,14 +1312,15 @@ async function viewStaff(name){
 async function addStaff(){
   const name=(document.getElementById('newStaffName').value||'').trim();
   const pass='';
-  if(!DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase())){ showToast('Only current users: Muhsin, Sruthi, Vyshakh, Ashiq'); return; }
+  if(!name){ showToast('Enter username'); return; }
   const uae=(document.getElementById('pf_uaeMobile').value||'').replace(/\s/g,'');
   if(uae && !/^05[0258]\d{7}$/.test(uae)){ showToast('UAE mobile must start with 050/052/055/058 (10 digits)'); return; }
   await loadStaffConfig();
   const ex=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(window.__addingStaff&&ex){ showToast('Staff already exists'); return; }
   const isDefault=DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase());
   if(ex){ ex.profile=collectProfile(); ex.email=CURRENT_STAFF_EMAILS[name.toLowerCase()]||ex.email||''; }
-  else STAFF_CONFIG.push({name:name,email:CURRENT_STAFF_EMAILS[name.toLowerCase()]||'',passHash:'',profile:collectProfile()});
+  else STAFF_CONFIG.push({name:name,email:CURRENT_STAFF_EMAILS[name.toLowerCase()]||collectProfile().email||'',added:!isDefault,passHash:'',profile:collectProfile()});
   await saveStaffConfig();
   document.getElementById('newStaffName').value='';
   document.getElementById('addStaffForm').classList.add('hidden');
