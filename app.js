@@ -1325,7 +1325,7 @@ function toggleAddStaff(){
 let ADMIN_OPEN_SECTION='staff', ADMIN_CUSTOMERS=[], ADMIN_SHOW_CUSTOMERS=false;
 function toggleAdminSection(key){
   ADMIN_OPEN_SECTION=(ADMIN_OPEN_SECTION===key?'':key);
-  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],requests:['adminSecRequests','adminSecRequestsBtn','📝 UPDATE REQUEST'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],petty:['adminSecPetty','adminSecPettyBtn','💵 PETTY CASH']};
+  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],requests:['adminSecRequests','adminSecRequestsBtn','📝 UPDATE REQUEST'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],petty:['adminSecPetty','adminSecPettyBtn','💵 PETTY / COUNTER CASH']};
   Object.keys(defs).forEach(k=>{
     const body=document.getElementById(defs[k][0]),btn=document.getElementById(defs[k][1]);
     const open=ADMIN_OPEN_SECTION===k;
@@ -1703,55 +1703,154 @@ function showForceChangePassword(onDone){
   setTimeout(()=>document.getElementById('forceNewPass').focus(),100);
 }
 // ===== PETTY CASH =====
-let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[],bankBalance:0,bankMagBalance:0,bankNetBalance:0,openingChange:0,bankPayments:[],bankToMain:0};
+let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],counterAdds:[],lastCounterCloseT:0,dayStartT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[],bankBalance:0,bankMagBalance:0,bankNetBalance:0,openingChange:0,bankPayments:[],bankToMain:0,bankMainEntries:[]};
 let CASH_TAB='main';
+// Native v2.02 petty model, one PETTY / COUNTER pot. A shift close is
+// "unified" iff it carries cashGiven; old closes without cashGiven keep
+// their stored toPetty/total exactly (never recomputed). Unknown/old
+// fields already in the ledger (e.g. unified, dayChangeFloat) are left
+// untouched in the data, they just no longer drive any maths.
 function expCounterAmt(e){ return e.source==='counter'?(e.counterAmount!=null?Number(e.counterAmount||0):Number(e.amount||0)):0; }
-function expSourceLabel(e){ const c=expCounterAmt(e),a=Number(e.amount||0); if(!(c>0)) return 'PETTY'; if(Math.abs(c-a)<0.005) return 'COUNTER'; return 'COUNTER '+fmt(c)+(a>c?' + PETTY '+fmt(a-c):''); }
-function counterToPetty(){
-  const since=CASH.lastCounterCloseT||0;
-  return (CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>since).reduce((a,e)=>a+expCounterAmt(e),0)
-       + (CASH.transfers||[]).filter(e=>e.t>since).reduce((a,e)=>a+Number(e.amount||0),0);
+function expSourceLabel(e){ return 'PETTY / COUNTER'; }
+function dayShifts(){ return [...(CASH.counterCloses||[])].filter(d=>d.t>(CASH.dayStartT||0)).sort((a,b)=>a.t-b.t); }
+function shift2CounterAdd(){ const s=dayShifts(); if(!s.length) return null;
+  return (CASH.counterAdds||[]).find(e=>e.t>s[0].t)||null; }
+function shift2Added(){ // counterAdds give-back, or an old web shift2 transfer already given
+  return !!shift2CounterAdd()||(CASH.transfers||[]).some(e=>e.type==='shift2'&&e.t>(CASH.dayStartT||0)); }
+function inShiftWin(t,from,to){ return t>from&&(to==null||t<=to); }
+const sumWin=(list,from,to,key)=> (list||[]).filter(e=>inShiftWin(Number(e[key||'t']||0),from,to)).reduce((a,e)=>a+Number(e.amount||0),0);
+// Cash taken OUT of the counter in a shift that is not a sale (add-back):
+// counter payments, old transfers, and (unified shifts only) temp pay
+// given out + temp loans repaid in the window. Old web loan-funded
+// expenses (source:'petty', loanUnified) keep their full add-back so
+// their stored totals do not move; native loan expenses are already
+// source:'counter' at full amount. An old web type:'shift2' transfer
+// was a give-back, not a payment, so it stays out of the add-back.
+function windowAddback(from,to,unified){
+  let a=(CASH.expenses||[]).filter(e=>inShiftWin(e.t,from,to))
+    .reduce((s,e)=>s+(e.source==='counter'?expCounterAmt(e):(e.loanUnified?Number(e.amount||0):0)),0)
+    +(CASH.transfers||[]).filter(e=>e.type!=='shift2'&&inShiftWin(e.t,from,to)).reduce((s,e)=>s+Number(e.amount||0),0);
+  if(!unified) return a;
+  return a+sumWin(CASH.tempPays,from,to,'t')+sumWin(CASH.tempLoans,from,to,'repaidT');
 }
+// Cash GIVEN TO the counter in a shift (minus column): opening float on
+// shift 1, shift-2 give-back (counterAdds; old web shift2 transfers
+// likewise), other income, bank to counter, temp loan taken (incl.
+// loan-funded payments, whose tempLoan entry is the one counted here,
+// never a second loan column) and temp pay returned in the window.
+function windowGiven(from,to,firstShift){
+  return (firstShift?Number(CASH.petty||0):0)
+    +sumWin(CASH.counterAdds,from,to)
+    +(CASH.transfers||[]).filter(e=>e.type==='shift2'&&inShiftWin(e.t,from,to)).reduce((s,e)=>s+Number(e.amount||0),0)
+    +sumWin(CASH.incomes,from,to)+sumWin(CASH.bankMainEntries,from,to)
+    +sumWin(CASH.tempLoans,from,to,'t')+sumWin(CASH.tempPays,from,to,'returnedT');
+}
+function shiftWindowCalc(from,to,isFirst,unified){
+  const payments=windowAddback(from,to,unified!==false);
+  const given=windowGiven(from,to,isFirst);
+  return {payments,given,net:payments-given};
+}
+function currentShiftStart(){ const s=dayShifts(); return s.length?s[s.length-1].t:(CASH.dayStartT||0); }
+function currentAddback(){ return windowAddback(currentShiftStart(),null,true); }
+function currentGiven(){ return windowGiven(currentShiftStart(),null,dayShifts().length===0); }
+function counterToPetty(){ return currentAddback()-currentGiven(); }
+function counterChangeDefault(){ const s=dayShifts();
+  if(s.length&&s[s.length-1].counterChange!=null) return Number(s[s.length-1].counterChange);
+  return CASH.openingChange>0?Number(CASH.openingChange):300; }
+function finalChange(){ const s=dayShifts();
+  if(s.length&&s[s.length-1].counterChange!=null) return Number(s[s.length-1].counterChange);
+  return Number(CASH.openingChange||0); }
 function tempOut(){ return (CASH.tempPays||[]).filter(e=>!e.returned).reduce((a,e)=>a+Number(e.amount||0),0); }
 function tempIn(){ return (CASH.tempLoans||[]).filter(e=>!e.repaid).reduce((a,e)=>a+Number(e.amount||0),0); }
 function cashMain(){ return (CASH.petty||0)+(CASH.income||0)+(CASH.counter||0)+(CASH.bankToMain||0)+tempIn()-tempOut()-(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0); }
 
-const EXP_GROUPS=['CASH PURCHASES','CREDIT BILL PAYMENTS','SHOP EXPENSES','MESS EXPENSES','SALARY ADVANCES'];
+const EXP_GROUPS=['CASH PURCHASES','CREDIT BILL PAYMENTS','SHOP EXPENSES','MESS EXPENSES','STAFF PAYMENTS'];
+// Staff payments were previously entered as "ADVANCE SALARY" under the group
+// "SALARY ADVANCES". Old entries keep their stored supplier/group untouched and
+// are mapped to STAFF PAYMENTS here, so they stay in the same group/report.
+function isStaffPaymentName(name){
+  const n=String(name||'').toUpperCase();
+  return n.includes('STAFF PAYMENT')||n.includes('ADVANCE SALARY')||n.includes('SALARY ADVANCE');
+}
+function normalizeSupplierName(name){
+  const n=String(name||'').trim();
+  return /^(STAFF PAYMENTS?|ADVANCE SALARY|SALARY ADVANCES?)$/i.test(n)?'STAFF PAYMENTS':n;
+}
 function expenseGroup(e){
-  const n=String(e.supplier||'').toUpperCase();
-  if(n.includes('MESS')) return 'MESS EXPENSES';
-  if(n.includes('ADVANCE SALARY')||n.includes('SALARY ADVANCE')) return 'SALARY ADVANCES';
-  if(n.includes('SHOP EXP')) return 'SHOP EXPENSES';
+  const auto=expenseAutoGroup(e.supplier);
+  if(auto) return auto;
+  if(e.group==='SALARY ADVANCES') return 'STAFF PAYMENTS';
   if(e.group&&EXP_GROUPS.includes(e.group)) return e.group;
+  if(e.staffName) return 'STAFF PAYMENTS';
   return 'CASH PURCHASES';
 }
 function expenseAutoGroup(supplier){
-  const g=expenseGroup({supplier});
-  return ['SHOP EXPENSES','MESS EXPENSES','SALARY ADVANCES'].includes(g)?g:'';
+  const n=String(supplier||'').toUpperCase();
+  if(n.includes('MESS')) return 'MESS EXPENSES';
+  if(isStaffPaymentName(n)) return 'STAFF PAYMENTS';
+  if(n.includes('SHOP EXP')) return 'SHOP EXPENSES';
+  return '';
+}
+function expenseTitle(e){
+  const sup=String(e.supplier||'').trim();
+  if(!sup) return 'Expense';
+  if(/^(ADVANCE SALARY|SALARY ADVANCES?)$/i.test(sup)) return 'STAFF PAYMENTS';
+  return sup;
+}
+function expenseLabel(e){ const t=expenseTitle(e); return e.staffName?t+' - '+e.staffName:t; }
+// Staff members selectable for a staff payment: the staff added as users
+// (DEFAULT_STAFF + STAFF_CONFIG from the staff-config doc, see allStaffNames).
+// A name already saved on an entry is kept in the list even if that user was
+// later removed, so editing an old entry never loses it.
+function staffPaymentNames(current){
+  const names=allStaffNames();
+  const cur=String(current||'').trim();
+  if(cur&&!names.some(n=>n.toLowerCase()===cur.toLowerCase())) names.push(cur);
+  return names;
+}
+function refreshExpStaffOptions(){
+  const sel=document.getElementById('expStaff'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">Select staff member</option>'+staffPaymentNames(cur).map(n=>`<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
+  sel.value=cur;
+}
+function updateExpStaffField(){
+  const box=document.getElementById('expStaffBox'); if(!box) return;
+  const supplier=document.getElementById('expSupplier')?.value||'';
+  const show=expenseAutoGroup(supplier)==='STAFF PAYMENTS';
+  const wasHidden=box.classList.contains('hidden');
+  box.classList.toggle('hidden',!show);
+  if(show){ refreshExpStaffOptions(); if(wasHidden) loadStaffConfig().then(refreshExpStaffOptions).catch(()=>{}); }
+  else { const sel=document.getElementById('expStaff'); if(sel) sel.value=''; }
 }
 function bankKey(a){ return a==='magnetic'?'bankMagBalance':a==='network'?'bankNetBalance':'bankBalance'; }
 function bankLabel(a){ return a==='magnetic'?'MAGNETIC ACCOUNT':a==='network'?'NETWORK ACCOUNT':'OLD BANK BALANCE'; }
 function bankBal(a){ return Number(CASH[bankKey(a)]||0); }
 function bankTotal(){ return bankBal('magnetic')+bankBal('network')+bankBal('legacy'); }
 function pettyReport(){
-  const shifts=[...(CASH.counterCloses||[])].filter(d=>d.t>(CASH.dayStartT||0)).sort((a,b)=>a.t-b.t);
-  let since=CASH.dayStartT||0; const shiftRows=[];
-  const split=(from,to)=>({
-    toPetty:(CASH.transfers||[]).filter(e=>e.t>from&&(to==null||e.t<=to)).reduce((a,e)=>a+Number(e.amount||0),0),
-    toBill:(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>from&&(to==null||e.t<=to)).reduce((a,e)=>a+expCounterAmt(e),0)});
-  shifts.forEach((d,i)=>{ const x=split(since,d.t);
-    shiftRows.push({n:i+1,running:false,toPetty:x.toPetty,toBill:x.toBill,closing:Number(d.cash||0),total:x.toPetty+x.toBill+Number(d.cash||0),cardMag:Number(d.cardMag||0),cardNet:Number(d.cardNet||0),card:Number(d.card||0),system:Number(d.system||0),status:d.status||''});
-    since=d.t; });
-  const live=split(since,null);
-  if(CASH.dayOpen&&(live.toPetty||live.toBill)) shiftRows.push({n:shifts.length+1,running:true,toPetty:live.toPetty,toBill:live.toBill,closing:0,total:live.toPetty+live.toBill,cardMag:0,cardNet:0,card:0,system:0,status:'RUNNING'});
+  const shifts=dayShifts();
+  let since=CASH.dayStartT||0; const shiftRows=[]; let shiftTotals=0;
+  shifts.forEach((d,i)=>{
+    const unified=d.cashGiven!=null; // presence of cashGiven = unified close
+    // Old shifts keep their stored add-back/total exactly.
+    const payments=unified?windowAddback(since,d.t,true):Number(d.toPetty||0);
+    const given=unified?windowGiven(since,d.t,i===0):0;
+    const total=payments-given+Number(d.cash||0);
+    shiftRows.push({n:i+1,running:false,unified,payments,given,change:d.counterChange!=null?Number(d.counterChange):Number(CASH.openingChange||0),closing:Number(d.cash||0),total,cardMag:Number(d.cardMag||0),cardNet:Number(d.cardNet||0),card:Number(d.card||0),system:Number(d.system||0),status:d.status||''});
+    shiftTotals+=total; since=d.t; });
+  // Running shift: only payments already taken from the counter are
+  // added (book convention); cash given is subtracted at close against
+  // counted cash, so opening float / give-back is not double counted.
+  const liveAddback=windowAddback(since,null,false);
+  if(CASH.dayOpen&&liveAddback!==0){ shiftRows.push({n:shifts.length+1,running:true,unified:false,payments:liveAddback,given:0,change:finalChange(),closing:0,total:liveAddback,cardMag:0,cardNet:0,card:0,system:0,status:'RUNNING'}); shiftTotals+=liveAddback; }
   const sh=k=>shifts.reduce((a,d)=>a+Number(d[k]||0),0);
   const groups=EXP_GROUPS.map(g=>{ const list=(CASH.expenses||[]).filter(e=>expenseGroup(e)===g);
     return {name:g,list,total:list.reduce((a,e)=>a+Number(e.amount||0),0)}; });
   const totalExp=groups.reduce((a,g)=>a+g.total,0);
-  const grand=(CASH.petty||0)+shiftRows.reduce((a,x)=>a+x.total,0);
+  const grand=(CASH.petty||0)+shiftTotals;
   const income=CASH.income||0, bankToMain=CASH.bankToMain||0, tempCR=tempIn(), tempDB=tempOut();
+  const change=finalChange();
   const cashOffice=grand-totalExp+income+bankToMain+tempCR-tempDB;
-  const change=CASH.openingChange||0;
   const cardMag=sh('cardMag'),cardNet=sh('cardNet'),card=sh('card'),system=sh('system');
   const today=e=>e.t>(CASH.dayStartT||0);
   const banks=['magnetic','network','legacy'].map(a=>{
@@ -1763,28 +1862,28 @@ function pettyReport(){
   });
   const reportTotal=cashOffice+card+totalExp-income-bankToMain-tempCR+tempDB;
   const expected=(CASH.petty||0)+system;
-  return {shifts:shiftRows,groups,totalExp,grand,income,bankToMain,tempCR,tempDB,cashOffice,change,cashTotal:cashOffice+change,cardMag,cardNet,card,system,banks,reportTotal,expected,diff:reportTotal-expected};
+  return {shifts:shiftRows,closedShifts:shifts.length,groups,totalExp,grand,income,bankToMain,tempCR,tempDB,cashOffice,change,floatIn:Number(CASH.openingChange||0),cashTotal:cashOffice+change,cardMag,cardNet,card,system,banks,reportTotal,expected,diff:reportTotal-expected};
 }
 function dailyReportSections(){
   const R=pettyReport(), S=[];
   const sec=(title,rows)=>S.push({title,rows});
-  sec('OPENING',[['Petty Cash',CASH.petty],['Counter Change',R.change],['CASH IN HAND',(CASH.petty||0)+R.change,1]]);
-  R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?' (RUNNING)':''),[['Counter to Petty',x.toPetty],['Counter to Bill',x.toBill],['Closing Cash',x.closing],['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Card - Magnetic',x.cardMag],['Card - Network',x.cardNet],['Total Card Sale',x.card],['System Sale',x.system],['Difference',x.status||'RUNNING',1,'status']]));
-  sec('GRAND TOTAL',[['Petty + Shift Totals',R.grand,1]]);
-  R.groups.forEach(g=>sec(g.name,[...(g.list.length?g.list.map(e=>[e.supplier||'Expense',e.amount,0,expSourceLabel(e)]):[['No entries',0]]),[g.name+' TOTAL',g.total,1]]));
+  sec('OPENING',[['ADD TO COUNTER (PETTY / COUNTER)',CASH.petty],['Counter Change',R.floatIn],['CASH IN HAND',(CASH.petty||0)+R.floatIn,1]]);
+  R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?' (RUNNING)':''),[['PETTY / COUNTER Payments',x.payments],...(x.unified?[['Cash Given to Counter',-x.given]]:[]),['Closing Cash',x.closing],...(!x.running?[['Counter Change',x.change]]:[]),['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Card - Magnetic',x.cardMag],['Card - Network',x.cardNet],['Total Card Sale',x.card],['System Sale',x.system],['Difference',x.status||'RUNNING',1,'status']]));
+  sec('GRAND TOTAL',[['PETTY / COUNTER + Shift Totals',R.grand,1]]);
+  R.groups.forEach(g=>sec(g.name,[...(g.list.length?g.list.map(e=>[expenseLabel(e),e.amount,0,expSourceLabel(e)]):[['No entries',0]]),[g.name+' TOTAL',g.total,1]]));
   sec('EXPENSE SUMMARY',[['EXPENSE TOTAL',R.totalExp,1],['TOTAL CASH - EXPENSES',R.grand-R.totalExp,1]]);
   sec('OTHER INCOME',[...((CASH.incomes||[]).length?(CASH.incomes||[]).map(e=>[e.from||'Income',e.amount]):[['No entries',0]]),['OTHER INCOME TOTAL',R.income,1]]);
-  sec('BANK TO MAIN CASH',[...((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>[bankLabel(e.account||'legacy'),e.amount]):[['No entries',0]]),['BANK TO MAIN TOTAL',R.bankToMain,1]]);
+  sec('BANK TO COUNTER CASH',[...((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>[bankLabel(e.account||'legacy'),e.amount]):[['No entries',0]]),['BANK TO COUNTER TOTAL',R.bankToMain,1]]);
   const cr=(CASH.tempLoans||[]).filter(e=>!e.repaid), db=(CASH.tempPays||[]).filter(e=>!e.returned);
   sec('TEMP CR - CARRY FORWARD',[...(cr.length?cr.map(e=>[e.name||'Temp loan',e.amount]):[['No entries',0]]),['TEMP CR TOTAL',R.tempCR,1]]);
   sec('TEMP DB - CARRY FORWARD',[...(db.length?db.map(e=>[e.name||'Temp pay',e.amount]):[['No entries',0]]),['TEMP DB TOTAL',R.tempDB,1]]);
-  sec('CASH IN HAND',[['Office Drawer Cash',R.cashOffice],['Counter Change',R.change],['TOTAL CASH IN HAND',R.cashTotal,1]]);
+  sec('CASH IN HAND',[['PETTY / COUNTER Cash',R.cashOffice],['Counter Change',R.change],['TOTAL CASH IN HAND',R.cashTotal,1]]);
   R.banks.forEach(b=>{ if(b.account==='legacy'&&!b.opening&&!b.closing)return;
-    sec(b.label,[['Opening Balance',b.opening],['Bank Received',b.received],['Bank Payments',-b.payments],['Bank to Main Cash',-b.toMain],[b.label+' BALANCE',b.closing,1]]); });
+    sec(b.label,[['Opening Balance',b.opening],['Bank Received',b.received],['Bank Payments',-b.payments],['Bank to Counter Cash',-b.toMain],[b.label+' BALANCE',b.closing,1]]); });
   sec('SALE SUMMARY',[['Cash Sale (Shift Totals)',R.shifts.reduce((a,x)=>a+x.total,0)],['Card Sale - Magnetic',R.cardMag],['Card Sale - Network',R.cardNet],['TOTAL CARD SALE',R.card,1],['TOTAL SALE (CASH + CARD)',R.shifts.reduce((a,x)=>a+x.total,0)+R.card,1],['TOTAL SYSTEM SALE',R.system,1]]);
-  sec('CASH SUMMARY',[['Opening Petty',CASH.petty],['Grand Total Cash',R.grand],['Less: Expenses',-R.totalExp],['Add: Other Income',R.income],['Add: Bank to Main Cash',R.bankToMain],['Add: Temp CR',R.tempCR],['Less: Temp DB',-R.tempDB],['Office Drawer Cash',R.cashOffice],['Counter Change',R.change],['TOTAL CASH IN HAND',R.cashTotal,1]]);
+  sec('CASH SUMMARY',[['Opening PETTY / COUNTER',CASH.petty],['Grand Total Cash',R.grand],['Less: Expenses',-R.totalExp],['Add: Other Income',R.income],['Add: Bank to PETTY / COUNTER',R.bankToMain],['Add: Temp CR',R.tempCR],['Less: Temp DB',-R.tempDB],['PETTY / COUNTER Cash',R.cashOffice],['Counter Change',R.change],['TOTAL CASH IN HAND',R.cashTotal,1]]);
   const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED':Math.abs(R.diff)<0.005?'MATCHED':R.diff<0?'SHORT AED '+fmt(-R.diff)+' - CHECK TEMP GIVEN':'EXCESS AED '+fmt(R.diff)+' - CHECK TEMP LOAN TAKEN';
-  sec('FINAL MATCH',[['BANK RECEIVED TOTAL',R.card,1],['TOTAL SYSTEM SALE',R.system,1],['Cash + Bank + Expenses - Income - Bank to Main - Temp CR + Temp DB',R.reportTotal],['Opening Petty + Total System Sale',R.expected],['STATUS',status,1,'status']]);
+  sec('FINAL MATCH',[['BANK RECEIVED TOTAL',R.card,1],['TOTAL SYSTEM SALE',R.system,1],['Cash + Bank + Expenses - Income - Bank to Main - Temp CR + Temp DB',R.reportTotal],['Opening PETTY / COUNTER + Total System Sale',R.expected],['STATUS',status,1,'status']]);
   return {R,S,status,date:new Date()};
 }
 function dailyReportHtml(){
@@ -1809,7 +1908,7 @@ function dailyReportHtml(){
   @media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;border-radius:0}main{columns:2}}
   </style></head><body><div class="page"><header><div class="brand"><div class="logo">WM</div><div><h1>WELLMART</h1><p>SUPERMARKET • DAILY BUSINESS REPORT</p></div></div><div class="date">${ds}</div></header>
   <div class="cards">${cards}</div><main>${secs}</main><div class="status">${escHtml(status)}</div>
-  <div class="sign"><div>Prepared By</div><div>Checked By</div><div>Approved By</div></div><footer>Wellmart Daily Report • Generated from Petty Cash • Cash, Card, Bank, Temp and System Sale matched in one report</footer></div></body></html>`;
+  <div class="sign"><div>Prepared By</div><div>Checked By</div><div>Approved By</div></div><footer>Wellmart Daily Report • Generated from Petty / Counter Cash • Cash, Card, Bank, Temp and System Sale matched in one report</footer></div></body></html>`;
 }
 function printDailyReport(){
   const w=window.open('','_blank');
@@ -1842,20 +1941,25 @@ async function loadCash(){
   if(!initFirebase()) return;
   try{
     const doc=await DB.collection('pettycash').doc('cash-ledger').get();
-    if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],lastCounterCloseT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[],bankBalance:0,bankMagBalance:0,bankNetBalance:0,openingChange:0,bankPayments:[],bankToMain:0,...doc.data()};
+    if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],counterAdds:[],lastCounterCloseT:0,dayStartT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[],bankBalance:0,bankMagBalance:0,bankNetBalance:0,openingChange:0,bankPayments:[],bankToMain:0,bankMainEntries:[],...doc.data()};
+    ['expenses','incomes','days','counterCloses','counterAdds','transfers','customSuppliers','tempPays','tempLoans','bankPayments','bankMainEntries'].forEach(k=>{ if(!Array.isArray(CASH[k])) CASH[k]=[]; });
   }catch(e){ console.error(e); }
   renderCash();
 }
 function recomputeShifts(){
   if(!CASH.dayOpen) return;
-  const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0)).sort((a,b)=>a.t-b.t);
+  const shifts=dayShifts();
   let since=CASH.dayStartT||0;
-  shifts.forEach(d=>{
-    d.toPetty=(CASH.expenses||[]).filter(e=>e.source==='counter'&&e.t>since&&e.t<=d.t).reduce((a,e)=>a+expCounterAmt(e),0)
-      +(CASH.transfers||[]).filter(e=>e.t>since&&e.t<=d.t).reduce((a,e)=>a+Number(e.amount||0),0);
-    d.total=Number(d.cash||0)+Number(d.card||0)+d.toPetty;
-    d.diff=d.total-Number(d.system||0);
-    d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
+  shifts.forEach((d,i)=>{
+    // Preserve old (pre-unified, no cashGiven) shift closes exactly.
+    if(d.cashGiven!=null){
+      const addback=windowAddback(since,d.t,true);
+      const given=windowGiven(since,d.t,i===0);
+      d.toPetty=addback; d.cashGiven=given;
+      d.total=Number(d.cash||0)+Number(d.card||0)+addback-given;
+      d.diff=d.total-Number(d.system||0);
+      d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
+    }
     since=d.t;
   });
 }
@@ -1871,7 +1975,7 @@ function toggleCashDetails(which){
   const show=box.classList.contains('hidden');
   box.classList.toggle('hidden',!show);
   const count=(CASH.expenses||[]).length;
-  btn.textContent=(show?'🙈 HIDE ':'👁 VIEW ')+(which==='balance'?'MAIN CASH / BALANCE DETAILS':'PURCHASE / EXPENSE DETAILS ('+count+')');
+  btn.textContent=(show?'🙈 HIDE ':'👁 VIEW ')+(which==='balance'?'PETTY / COUNTER BALANCE DETAILS':'PURCHASE / EXPENSE DETAILS ('+count+')');
 }
 function setCashTab(t){
   CASH_TAB=t;
@@ -1886,7 +1990,8 @@ function setCashTab(t){
 function renderCash(){
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=v;};
   set('mainCashTotal','AED '+fmt(cashMain())); set('mainCashTotal2','AED '+fmt(cashMain()));
-  set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(CASH.income)); set('colCounter',fmt(CASH.counter)); set('expTotal',fmt((CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0))); set('expPettyTotal',fmt((CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0)-expCounterAmt(e),0))); set('expCounterTotal',fmt((CASH.expenses||[]).reduce((a,e)=>a+expCounterAmt(e),0))); set('colPetty2',fmt(CASH.petty)); set('colIncome2',fmt(CASH.income)); set('colCounter2',fmt(CASH.counter));
+  const totalExpAll=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
+  set('colPetty',fmt(cashMain())); set('colIncome',fmt(CASH.income)); set('expTotal',fmt(totalExpAll)); set('colPetty2',fmt(cashMain())); set('colIncome2',fmt(CASH.income));
   const exp=(CASH.expenses||[]).map((e,i)=>({...e,idx:i})).reverse();
   const inc=[...(CASH.incomes||[])].reverse();
   const row=(title,sub,amt,color)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="font-black ${color} shrink-0">${amt}</div></div>`;
@@ -1896,22 +2001,24 @@ function renderCash(){
     const editable=true;
     const grp=expenseGroup(e), credit=grp==='CREDIT BILL PAYMENTS', auto=!!expenseAutoGroup(e.supplier);
     const sw=auto?'':`<label class="flex flex-col items-center gap-0.5 shrink-0" title="OFF = Cash Purchase, ON = Credit Bill Payment"><span class="text-[9px] font-black ${credit?'text-sky-300':'text-slate-400'}">${credit?'CREDIT':'CASH'}</span><button type="button" role="switch" aria-checked="${credit}" aria-label="Credit Bill Payment" onclick="toggleExpenseCredit(${e.idx})" style="width:46px;height:27px;border-radius:999px;padding:2px;background:${credit?'#34c759':'#64748b'};border:1px solid ${credit?'#248a3d':'#94a3b8'};display:flex;justify-content:${credit?'flex-end':'flex-start'};align-items:center"><span style="width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)"></span></button></label>`;
-    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${escHtml(e.supplier||'Expense')}</div><div class="text-[11px] text-slate-400">${grp} • ${expSourceLabel(e)}${e.loanName?' • LOAN: '+escHtml(e.loanName)+' '+fmt(e.loanAmount):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div>${sw}<button onclick="editExpense(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`;
+    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${escHtml(expenseTitle(e))}</div><div class="text-[11px] text-slate-400">${grp}${e.staffName?' • STAFF: '+escHtml(e.staffName):''} • ${expSourceLabel(e)}${e.loanName?' • LOAN: '+escHtml(e.loanName)+' '+fmt(e.loanAmount):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div>${sw}<button onclick="editExpense(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`;
   }).join(''):'<div class="text-center text-slate-400 text-sm py-4">No expenses</div>';
   const ih=document.getElementById('incomeHistory');
   if(ih) ih.innerHTML=inc.length?inc.map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.from||'Income')}</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div><button onclick="editIncome(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteIncome(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
   const ch=document.getElementById('cashHistory');
   if(ch){
-    const all=[...(CASH.expenses||[]).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).map(e=>({...e,kind:'inc'})),...(CASH.transfers||[]).map(e=>({...e,kind:'tr'}))].sort((a,b)=>b.t-a.t);
+    const all=[...(CASH.expenses||[]).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).map(e=>({...e,kind:'inc'})),...(CASH.transfers||[]).map(e=>({...e,kind:'tr'})),...(CASH.counterAdds||[]).map(e=>({...e,kind:'add'}))].sort((a,b)=>b.t-a.t);
     ch.innerHTML=all.length?all.map(e=>e.kind==='exp'
-      ? row(e.supplier||'Expense',(expSourceLabel(e))+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')
+      ? row(expenseTitle(e),(e.staffName?'STAFF: '+e.staffName+' • ':'')+(expSourceLabel(e))+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')
+      : e.kind==='add'
+      ? row('ADD COUNTER SHIFT 2','CASH GIVEN TO COUNTER • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-sky-400')
       : e.kind==='tr'
-      ? row('Counter to Main Cash','COUNTER • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-sky-400')
+      ? row(e.type==='shift2'?'Add Counter Shift 2 (old)':'PETTY / COUNTER (old transfer)','PETTY / COUNTER • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-sky-400')
       : row(e.from||'Income','INCOME • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400')).join('')
       :'<div class="text-center text-slate-400 text-sm py-4">No entries</div>';
   }
   const trh=document.getElementById('transferHistory');
-  if(trh) trh.innerHTML=(CASH.transfers||[]).length?[...CASH.transfers].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Counter to Main Cash</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editTransfer(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTransfer(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
+  if(trh) trh.innerHTML=(CASH.transfers||[]).length?[...CASH.transfers].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">${e.type==='shift2'?'Add Counter Shift 2 (old)':'PETTY / COUNTER (old transfer)'}</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editTransfer(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTransfer(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   const tph=document.getElementById('tempPayHistory');
   if(tph) tph.innerHTML=(CASH.tempPays||[]).length?(CASH.tempPays||[]).map((e,i)=>({...e,idx:i})).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.returned?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Temp pay')}</div><div class="text-[11px] text-slate-400">${e.returned?'RETURNED':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-amber-400">-${fmt(e.amount)}</div>${e.returned?'':`<button onclick="returnTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 font-black text-[11px]">RETURNED</button>`}<button onclick="editTempPay(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No temporary payments</div>';
   const tlh=document.getElementById('tempLoanHistory');
@@ -1920,11 +2027,12 @@ function renderCash(){
   const bph=document.getElementById('bankPayHistory');
   if(bph) bph.innerHTML=(CASH.bankPayments||[]).length?[...CASH.bankPayments].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Bank payment')}</div><div class="text-[11px] text-slate-400">${bankLabel(e.account||'legacy')} • CHEQUE • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-violet-400">-${fmt(e.amount)}</div><button onclick="editBankPay(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankPay(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No bank payments</div>';
   const bmh=document.getElementById('bankMainHistory');
-  if(bmh) bmh.innerHTML=(CASH.bankMainEntries||[]).length?[...CASH.bankMainEntries].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Bank to Main Cash</div><div class="text-[11px] text-slate-400">${bankLabel(e.account||'legacy')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editBankMain(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
+  if(bmh) bmh.innerHTML=(CASH.bankMainEntries||[]).length?[...CASH.bankMainEntries].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Bank to Counter Cash</div><div class="text-[11px] text-slate-400">${bankLabel(e.account||'legacy')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editBankMain(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   const oh=document.getElementById('otherHistory');
   if(oh){
     const all=[...(CASH.incomes||[]).map(e=>({t:e.t,title:e.from||'Other Income',sub:'OTHER INCOME',amt:'+'+fmt(e.amount),c:'text-emerald-400'})),
-      ...(CASH.transfers||[]).map(e=>({t:e.t,title:'Counter to Main Cash',sub:'COUNTER',amt:'+'+fmt(e.amount),c:'text-sky-400'})),
+      ...(CASH.transfers||[]).map(e=>({t:e.t,title:e.type==='shift2'?'Add Counter Shift 2 (old)':'PETTY / COUNTER (old transfer)',sub:'PETTY / COUNTER',amt:'+'+fmt(e.amount),c:'text-sky-400'})),
+      ...(CASH.counterAdds||[]).map(e=>({t:e.t,title:'ADD COUNTER SHIFT 2',sub:'CASH GIVEN TO COUNTER',amt:'+'+fmt(e.amount),c:'text-sky-400'})),
       ...(CASH.bankPayments||[]).map(e=>({t:e.t,title:e.name||'Bank payment',sub:'BANK CHEQUE',amt:'-'+fmt(e.amount),c:'text-violet-400'}))].sort((a,b)=>b.t-a.t);
     oh.innerHTML=all.length?all.map(e=>row(e.title,e.sub+' • '+new Date(e.t).toLocaleString(),e.amt,e.c)).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   }
@@ -1934,17 +2042,17 @@ function renderCash(){
     const line=(k,v,bold)=>`<div class="flex justify-between gap-3 ${bold?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span class="shrink-0">AED ${fmt(v)}</span></div>`;
     const sub=(k,v)=>`<div class="flex justify-between gap-3 text-[13px] text-slate-300 pl-4"><span>${k}</span><span class="shrink-0">AED ${fmt(v)}</span></div>`;
     const head=t=>`<div class="font-black text-[11px] tracking-widest text-slate-400 pt-3">${t}</div>`;
-    let h=head('OPENING')+line('Petty Cash',CASH.petty)+line('Counter Change',R.change)+line('CASH IN HAND',(CASH.petty||0)+R.change,true);
+    let h=head('OPENING')+line('ADD TO COUNTER (PETTY / COUNTER)',CASH.petty)+line('Counter Change',R.floatIn)+line('CASH IN HAND',(CASH.petty||0)+R.floatIn,true);
     R.shifts.forEach(x=>{
       h+=head('SHIFT '+x.n+(x.running?' (RUNNING)':''))
-        +sub('Counter to Petty',x.toPetty)+sub('Counter to Bill',x.toBill)+sub('Closing Cash',x.closing)
+        +sub('PETTY / COUNTER Payments',x.payments)+(x.unified?sub('Cash Given to Counter',-x.given):'')+sub('Closing Cash',x.closing)+(!x.running?sub('Counter Change',x.change):'')
         +line('Shift '+x.n+' Total',x.total,true);
     });
     h+=line('GRAND TOTAL',R.grand,true);
     h+=head('EXPENSES');
     R.groups.forEach(g=>{
       h+=`<div class="font-black text-[12px] tracking-widest text-slate-300 pt-2">${g.name}</div>`;
-      h+=g.list.length?g.list.map(e=>sub(escHtml(e.supplier||'Expense')+' ('+(expSourceLabel(e))+')',e.amount)).join(''):sub('No entries',0);
+      h+=g.list.length?g.list.map(e=>sub(escHtml(expenseLabel(e))+' ('+(expSourceLabel(e))+')',e.amount)).join(''):sub('No entries',0);
       h+=line(g.name+' TOTAL',g.total,true);
     });
     h+=line('EXPENSE TOTAL',R.totalExp,true)
@@ -1952,9 +2060,9 @@ function renderCash(){
       +head('OTHER INCOME')
       +((CASH.incomes||[]).length?(CASH.incomes||[]).map(e=>sub(escHtml(e.from||'Income'),e.amount)).join(''):sub('No entries',0))
       +line('OTHER INCOME TOTAL',R.income,true)
-      +head('BANK TO MAIN CASH')
+      +head('BANK TO COUNTER CASH')
       +((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>sub(bankLabel(e.account||'legacy'),e.amount)).join(''):sub('No entries',0))
-      +line('BANK TO MAIN TOTAL',R.bankToMain,true)
+      +line('BANK TO COUNTER TOTAL',R.bankToMain,true)
       +head('TEMP CR - CARRY FORWARD')
       +((CASH.tempLoans||[]).filter(e=>!e.repaid).length?(CASH.tempLoans||[]).filter(e=>!e.repaid).map(e=>sub(escHtml(e.name||'Temp loan'),e.amount)).join(''):sub('No entries',0))
       +line('TEMP CR TOTAL',R.tempCR,true)
@@ -1968,7 +2076,7 @@ function renderCash(){
     R.banks.forEach(b=>{
       if(b.account==='legacy'&&!b.opening&&!b.closing) return;
       h+=`<div class="font-black text-[12px] tracking-widest text-slate-300 pt-2">${b.label}</div>`
-        +sub('Opening Balance',b.opening)+sub('Bank Received',b.received)+sub('Bank Payments',-b.payments)+sub('Bank to Main Cash',-b.toMain)
+        +sub('Opening Balance',b.opening)+sub('Bank Received',b.received)+sub('Bank Payments',-b.payments)+sub('Bank to Counter Cash',-b.toMain)
         +line(b.label+' BALANCE',b.closing,true);
     });
   const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED':Math.abs(R.diff)<0.005?'✅ MATCHED':R.diff<0?'🔴 SHORT AED '+fmt(-R.diff)+' - CHECK TEMP GIVEN':'🟡 EXCESS AED '+fmt(R.diff)+' - CHECK TEMP LOAN TAKEN';
@@ -1976,7 +2084,7 @@ function renderCash(){
       +line('TOTAL SYSTEM SALE',R.system,true)
       +head('FINAL MATCH')
       +line('Cash in Hand + Bank Received + Expenses - Income - Bank to Main - Temp CR + Temp DB',R.reportTotal)
-      +line('Opening Petty + Total System Sale',R.expected)
+      +line('Opening PETTY / COUNTER + Total System Sale',R.expected)
       +`<div class="text-center font-black rounded-xl py-3 mt-3 ${status.includes('MATCHED')?'bg-emerald-600':status.includes('SHORT')?'bg-red-700':status.includes('EXCESS')?'bg-amber-500 text-slate-900':'bg-slate-700'}">${status}</div>`;
     cs.innerHTML=h;
   }
@@ -1996,26 +2104,41 @@ function renderCash(){
     const locked=!!CASH.dayOpen;
     pa.disabled=locked; pb.disabled=locked;
     pa.classList.toggle('opacity-40',locked); pb.classList.toggle('opacity-40',locked);
-    pa.placeholder=locked?'Day open - petty cash locked':'Amount';
+    pa.placeholder=locked?'Day open - counter cash locked':'Previous day total cash';
     const box=document.getElementById('pettyAddBox'); if(box) box.classList.toggle('hidden',locked);
   }
   set('adminPettyCurrent',fmt(CASH.petty));
-  const toPetty=counterToPetty();
-  set('ccToPetty',fmt(toPetty));
+  const admShifts=dayShifts(), admAdd=shift2CounterAdd();
+  const admEligible=!!CASH.dayOpen&&admShifts.length===1&&!shift2Added();
+  const s2Amt=document.getElementById('adminShift2Amt'), s2Btn=document.getElementById('adminShift2Btn'), s2Note=document.getElementById('adminShift2Note');
+  const s2Row=document.getElementById('adminShift2Row'), s2Actions=document.getElementById('adminShift2Actions');
+  if(s2Amt&&admEligible&&document.activeElement!==s2Amt&&s2Amt.dataset.forShift!==String(admShifts[0].t)){ s2Amt.value=fmt(admShifts[0].cash); s2Amt.dataset.forShift=String(admShifts[0].t); }
+  if(s2Btn){ s2Btn.disabled=!admEligible; s2Btn.classList.toggle('opacity-40',!admEligible); }
+  if(s2Amt){ s2Amt.disabled=!admEligible; s2Amt.classList.toggle('opacity-40',!admEligible); }
+  if(s2Row){ const hideRow=!!admAdd||(CASH.dayOpen&&admShifts.length>=2); s2Row.classList.toggle('hidden',hideRow); s2Row.classList.toggle('flex',!hideRow); }
+  if(s2Actions){
+    s2Actions.innerHTML=admAdd?`<div class="font-black text-sm text-emerald-400">ADD COUNTER SHIFT 2 given: AED ${fmt(admAdd.amount)}</div><div class="flex gap-2 mt-2"><button onclick="editCounterAdd(${admAdd.t})" class="flex-1 py-2.5 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteCounterAdd(${admAdd.t})" class="flex-1 py-2.5 rounded-full bg-red-700 font-black text-xs">DELETE</button></div>`:'';
+    s2Actions.classList.toggle('hidden',!admAdd);
+  }
+  if(s2Note) s2Note.textContent=admAdd?'Shift 1 closing cash: AED '+fmt(admShifts[0].cash):(CASH.dayOpen&&admShifts.length>=2?'Shift 2 closed':admEligible?'Shift 1 closing cash: AED '+fmt(admShifts[0].cash)+' - give back to counter for Shift 2.':(shift2Added()?'Shift 2 cash already given to counter (old entry - edit/delete in OTHER > COUNTER CASH).':'Available after Shift 1 counter close.'));
+  const ccCalc={payments:currentAddback(),given:currentGiven()};
+  set('ccPayments',fmt(ccCalc.payments)); set('ccGiven',fmt(ccCalc.given));
+  const ccChangeEl=document.getElementById('ccChange');
+  if(ccChangeEl&&ccChangeEl.readOnly&&document.activeElement!==ccChangeEl) ccChangeEl.value=fmt(counterChangeDefault());
   const ccS=document.getElementById('ccStatus');
   if(ccS){
     const cash=Number(document.getElementById('ccCash')?.value||0), card=Number(document.getElementById('ccCardMag')?.value||0)+Number(document.getElementById('ccCardNet')?.value||0), sys=Number(document.getElementById('ccSystem')?.value||0); set('ccCardTotal',fmt(card));
-    const total=cash+card+toPetty, diff=total-sys;
+    const total=cash+card+ccCalc.payments-ccCalc.given, diff=total-sys;
     if(!cash&&!card&&!sys){ ccS.textContent='Enter amounts'; ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-slate-700'; }
     else if(Math.abs(diff)<0.005){ ccS.textContent='✅ MATCHED - AED '+fmt(total); ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-emerald-600'; }
     else if(diff<0){ ccS.textContent='🔴 SHORT AED '+fmt(-diff); ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-red-700'; }
     else { ccS.textContent='🟡 EXCESS AED '+fmt(diff); ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-amber-500 text-slate-900'; }
   }
   const coh=document.getElementById('counterHistory');
-  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">Shift close ${new Date(d.t).toLocaleString()}</div><div class="font-black text-sky-400 text-sm">${escHtml(d.status)}</div></div><div class="text-xs text-slate-400 mt-1">Cash ${fmt(d.cash)} • Magnetic ${fmt(d.cardMag)} • Network ${fmt(d.cardNet)} • Card ${fmt(d.card)} • To Petty ${fmt(d.toPetty)} • Total ${fmt(d.total)} • System ${fmt(d.system)}</div><button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
+  if(coh) coh.innerHTML=(CASH.counterCloses||[]).length?[...CASH.counterCloses].reverse().map(d=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">Shift close ${new Date(d.t).toLocaleString()}</div><div class="font-black text-sky-400 text-sm">${escHtml(d.status)}</div></div><div class="text-xs text-slate-400 mt-1">Cash ${fmt(d.cash)} • Magnetic ${fmt(d.cardMag)} • Network ${fmt(d.cardNet)} • Card ${fmt(d.card)} • PETTY / COUNTER ${fmt(d.toPetty)}${d.cashGiven!=null?' • Cash Given -'+fmt(d.cashGiven):''}${d.counterChange!=null?' • Counter Change '+fmt(d.counterChange):''} • Total ${fmt(d.total)} • System ${fmt(d.system)}</div><button onclick="editShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteShift(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
   const csh=document.getElementById('closeShiftHistory');
   if(csh){
-    const shifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
+    const shifts=dayShifts();
     csh.innerHTML=shifts.length?shifts.map((d,i)=>`
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
         <div class="flex justify-between"><div class="font-black text-sm">COUNTER CLOSE ${i+1}</div><div class="text-[11px] text-slate-400">${new Date(d.t).toLocaleString()}</div></div>
@@ -2024,7 +2147,9 @@ function renderCash(){
           <div class="flex justify-between"><span>Card - Magnetic</span><span>AED ${fmt(d.cardMag)}</span></div>
           <div class="flex justify-between"><span>Card - Network</span><span>AED ${fmt(d.cardNet)}</span></div>
           <div class="flex justify-between"><span>Total Card Sale</span><span>AED ${fmt(d.card)}</span></div>
-          <div class="flex justify-between"><span>Cash to Petty</span><span>AED ${fmt(d.toPetty)}</span></div>
+          <div class="flex justify-between"><span>PETTY / COUNTER Payments</span><span>AED ${fmt(d.toPetty)}</span></div>
+          ${d.cashGiven!=null?`<div class="flex justify-between"><span>Cash Given to Counter</span><span>-AED ${fmt(d.cashGiven)}</span></div>`:''}
+          ${d.counterChange!=null?`<div class="flex justify-between"><span>Counter Change</span><span>AED ${fmt(d.counterChange)}</span></div>`:''}
           <div class="flex justify-between font-black"><span>Total</span><span>AED ${fmt(d.total)}</span></div>
           <div class="flex justify-between"><span>System Sale</span><span>AED ${fmt(d.system)}</span></div>
           <div class="flex justify-between font-black text-amber-400"><span>Difference</span><span>${escHtml(d.status)}</span></div>
@@ -2034,7 +2159,7 @@ function renderCash(){
     :'<div class="text-center text-slate-400 text-sm py-3">No counter closed yet today</div>';
   }
   const dh=document.getElementById('dayHistory');
-  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>`<div class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}Closed ${escHtml(d.date)}</div><div class="font-black text-amber-400 text-sm">AED ${fmt(d.main)}</div></div><div class="text-xs text-slate-400 mt-1">Petty ${fmt(d.petty)} • Other Income ${fmt(d.income)} • Counter ${fmt(d.counter)} • Expense ${fmt(d.expense)} • Card ${fmt(d.card)} • Magnetic ${fmt(d.bankMagBalance)} • Network ${fmt(d.bankNetBalance)} • Bank Balance ${fmt(d.bankBalance)}${d.physicalCash!=null?' • Physical Cash '+fmt(d.physicalCash):''}</div><button onclick="editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
+  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>`<div class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}Closed ${escHtml(d.date)}</div><div class="font-black text-amber-400 text-sm">AED ${fmt(d.main)}</div></div><div class="text-xs text-slate-400 mt-1">PETTY / COUNTER ${fmt(d.petty)} • Other Income ${fmt(d.income)} • Expense ${fmt(d.expense)} • Card ${fmt(d.card)} • Magnetic ${fmt(d.bankMagBalance)} • Network ${fmt(d.bankNetBalance)} • Bank Balance ${fmt(d.bankBalance)}${d.physicalCash!=null?' • Physical Cash '+fmt(d.physicalCash):''}</div><button onclick="editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`).join(''):'';
 }
 
 let EDIT_CB=null, EDIT_FIELDS=[];
@@ -2043,7 +2168,7 @@ function openEdit(title,fields,cb,saveLabel){
   document.getElementById('editModalTitle').textContent=title;
   document.getElementById('editModalSave').textContent=saveLabel||'SAVE';
   document.getElementById('editModalFields').innerHTML=fields.map((f,i)=>f.type==='select'
-    ? `<div><div class="text-[11px] tracking-widest text-slate-400 mb-1">${escHtml(f.label)}</div><select id="ef_${i}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">${f.options.map(o=>`<option value="${o}" ${o===f.value?'selected':''}>${o.toUpperCase()}</option>`).join('')}</select></div>`
+    ? `<div><div class="text-[11px] tracking-widest text-slate-400 mb-1">${escHtml(f.label)}</div><select id="ef_${i}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">${f.options.map(o=>`<option value="${escHtml(o)}" ${o===f.value?'selected':''}>${o?escHtml(o.toUpperCase()):'SELECT'}</option>`).join('')}</select></div>`
     : `<div><div class="text-[11px] tracking-widest text-slate-400 mb-1">${escHtml(f.label)}</div><input id="ef_${i}" ${f.readonly?'readonly':''} type="${f.type==='number'?'number':'text'}" ${f.type==='number'?'inputmode="decimal"':''} value="${escHtml(String(f.value??''))}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"></div>`).join('')
     || '<div class="text-sm text-slate-300">Are you sure?</div>';
   const m=document.getElementById('editModal'); m.classList.remove('hidden'); m.classList.add('flex');
@@ -2056,40 +2181,48 @@ async function saveEditModal(){
 function confirmEdit(title,cb){ openEdit(title,[],cb,'DELETE'); }
 
 function editShift(t){ const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d) return;
+  const unified=d.cashGiven!=null;
   openEdit('EDIT COUNTER CLOSE',[
-    {key:'cash',label:'Cash Sale',value:d.cash||0,type:'number'},
+    {key:'cash',label:'Cash Sale (without counter change)',value:d.cash||0,type:'number'},
     {key:'mag',label:'Card Sale - Magnetic',value:d.cardMag||0,type:'number'},
     {key:'net',label:'Card Sale - Network',value:d.cardNet||0,type:'number'},
-    {key:'toPetty',label:'Cash to Petty (auto)',value:d.toPetty||0,type:'number',readonly:true},
+    {key:'change',label:'Counter Change',value:d.counterChange!=null?d.counterChange:(CASH.openingChange||0),type:'number'},
+    {key:'toPetty',label:'PETTY / COUNTER Payments (auto)',value:d.toPetty||0,type:'number',readonly:true},
+    {key:'cashGiven',label:'Cash Given to Counter (auto, minus)',value:unified?-Number(d.cashGiven||0):0,type:'number',readonly:true},
     {key:'system',label:'System Sale',value:d.system||0,type:'number'}],async v=>{
-    d.cash=v.cash; d.cardMag=v.mag; d.cardNet=v.net; d.card=v.mag+v.net; d.system=v.system;
-    d.total=v.cash+d.card+(d.toPetty||0); d.diff=d.total-v.system;
+    d.cash=v.cash; d.cardMag=v.mag; d.cardNet=v.net; d.card=v.mag+v.net;
+    d.counterChange=v.change; d.system=v.system;
+    d.total=v.cash+d.card+Number(d.toPetty||0)-(unified?Number(d.cashGiven||0):0);
+    d.diff=d.total-v.system;
     d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
     await saveCash(); showToast('✅ Shift updated'); }); }
 function editDay(t){ const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
   openEdit('DAY CLOSE DETAILS (auto)',[
-    {key:'petty',label:'Petty Cash (auto)',value:d.petty||0,type:'number',readonly:true},
+    {key:'petty',label:'PETTY / COUNTER (auto)',value:d.petty||0,type:'number',readonly:true},
     {key:'income',label:'Other Income (auto)',value:d.income||0,type:'number',readonly:true},
-    {key:'counter',label:'Counter (auto)',value:d.counter||0,type:'number',readonly:true},
     {key:'expense',label:'Expense (auto)',value:d.expense||0,type:'number',readonly:true},
     {key:'card',label:'Card Total (auto)',value:d.card||0,type:'number',readonly:true},
     {key:'bankMag',label:'Magnetic Bank (auto)',value:d.bankMagBalance||0,type:'number',readonly:true},{key:'bankNet',label:'Network Bank (auto)',value:d.bankNetBalance||0,type:'number',readonly:true},{key:'bank',label:'Bank Balance (auto)',value:d.bankBalance||0,type:'number',readonly:true}],async()=>{}); }
 
-function deleteShift(t){ confirmEdit('Delete this counter close?',async()=>{ CASH.counterCloses=(CASH.counterCloses||[]).filter(x=>x.t!==t); const rem=(CASH.counterCloses||[]).filter(x=>x.t>(CASH.dayStartT||0)); CASH.lastCounterCloseT=rem.length?Math.max(...rem.map(x=>x.t)):(CASH.dayStartT||0); await saveCash(); showToast('🗑 Counter close deleted'); }); }
+function deleteShift(t){
+  // Shift 1 cannot be deleted while a shift-2 give-back depends on it.
+  const today=dayShifts();
+  if(today.length&&today[0].t===t&&shift2Added()){ showToast('Delete ADD COUNTER SHIFT 2 in ADMIN first'); return; }
+  confirmEdit('Delete this counter close?',async()=>{ CASH.counterCloses=(CASH.counterCloses||[]).filter(x=>x.t!==t); const rem=dayShifts(); CASH.lastCounterCloseT=rem.length?Math.max(...rem.map(x=>x.t)):(CASH.dayStartT||0); await saveCash(); showToast('🗑 Counter close deleted'); }); }
 function deleteDay(t){ const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
   const isLast=(CASH.days||[])[(CASH.days||[]).length-1]===d;
   confirmEdit(isLast&&d.snapshot&&!CASH.dayOpen?'Delete this day close and restore the day as it was before closing?':'Delete this day close?',async()=>{
     if(d.bankMagBalance!=null||d.bankNetBalance!=null){ CASH.bankMagBalance=(CASH.bankMagBalance||0)-Number(d.cardMag||0); CASH.bankNetBalance=(CASH.bankNetBalance||0)-Number(d.cardNet||0); } else CASH.bankBalance=(CASH.bankBalance||0)-Number(d.card||0);
     CASH.days=CASH.days.filter(x=>x.t!==t);
     if(isLast&&d.snapshot&&!CASH.dayOpen){ const sn=d.snapshot;
-      CASH.petty=sn.petty; CASH.income=sn.income; CASH.counter=sn.counter; CASH.expenses=sn.expenses; CASH.incomes=sn.incomes; CASH.transfers=sn.transfers; CASH.bankToMain=sn.bankToMain; CASH.bankMainEntries=sn.bankMainEntries; CASH.openingChange=sn.openingChange||0; CASH.dayStartT=sn.dayStartT; CASH.lastCounterCloseT=sn.lastCounterCloseT; CASH.dayOpen=true;
+      CASH.petty=sn.petty; CASH.income=sn.income; CASH.counter=sn.counter; CASH.expenses=sn.expenses; CASH.incomes=sn.incomes; CASH.transfers=sn.transfers; CASH.bankToMain=sn.bankToMain; CASH.bankMainEntries=sn.bankMainEntries; CASH.openingChange=sn.openingChange||0; CASH.counterAdds=sn.counterAdds||[]; CASH.dayStartT=sn.dayStartT; CASH.lastCounterCloseT=sn.lastCounterCloseT; CASH.dayOpen=true;
     }
     await saveCash(); showToast('🗑 Day close deleted'); }); }
 function deleteExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return; confirmEdit('Delete this expense?',async()=>{ CASH.counter=(CASH.counter||0)-expCounterAmt(e); if(e.loanT){ const li=(CASH.tempLoans||[]).findIndex(x=>x.t===e.loanT&&!x.repaid); if(li>=0) CASH.tempLoans.splice(li,1); } CASH.expenses.splice(idx,1); await saveCash(); showToast('🗑 Expense deleted'); }); }
 async function toggleExpenseCredit(idx){ const e=(CASH.expenses||[])[idx]; if(!e||expenseAutoGroup(e.supplier)) return; e.group=expenseGroup(e)==='CREDIT BILL PAYMENTS'?'CASH PURCHASES':'CREDIT BILL PAYMENTS'; await saveCash(); showToast(e.group==='CREDIT BILL PAYMENTS'?'✅ Credit Bill Payment':'✅ Cash Purchase'); }
 function editIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT OTHER INCOME',[{key:'from',label:'Received from',value:e.from||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH.income=(CASH.income||0)+(v.amount-Number(e.amount||0)); e.from=v.from.trim()||e.from; e.amount=v.amount; await saveCash(); showToast('✅ Income updated'); }); }
 function deleteIncome(t){ const e=(CASH.incomes||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this income?',async()=>{ CASH.income=(CASH.income||0)-Number(e.amount||0); CASH.incomes=CASH.incomes.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Income deleted'); }); }
-function editTransfer(t){ const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT COUNTER TO MAIN CASH',[{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH.counter=(CASH.counter||0)+(v.amount-Number(e.amount||0)); e.amount=v.amount; await saveCash(); showToast('✅ Entry updated'); }); }
+function editTransfer(t){ const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return; openEdit(e.type==='shift2'?'EDIT ADD COUNTER SHIFT 2 (OLD)':'EDIT OLD COUNTER TRANSFER',[{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH.counter=(CASH.counter||0)+(v.amount-Number(e.amount||0)); e.amount=v.amount; await saveCash(); showToast('✅ Entry updated'); }); }
 function deleteTransfer(t){ const e=(CASH.transfers||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this entry?',async()=>{ CASH.counter=(CASH.counter||0)-Number(e.amount||0); CASH.transfers=CASH.transfers.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }); }
 function editTempPay(idx){ const e=(CASH.tempPays||[])[idx]; if(!e) return; openEdit('EDIT TEMP PAY',[{key:'name',label:'Name',value:e.name||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ e.name=v.name.trim()||e.name; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
 function deleteTempPay(idx){ if(!(CASH.tempPays||[])[idx]) return; confirmEdit('Delete this entry?',async()=>{ CASH.tempPays.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }); }
@@ -2097,25 +2230,17 @@ function editTempLoan(idx){ const e=(CASH.tempLoans||[])[idx]; if(!e) return; op
 function deleteTempLoan(idx){ if(!(CASH.tempLoans||[])[idx]) return; confirmEdit('Delete this entry?',async()=>{ CASH.tempLoans.splice(idx,1); await saveCash(); showToast('🗑 Entry deleted'); }); }
 function editBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT BANK PAYMENT',[{key:'name',label:'Paid to',value:e.name||''},{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+(Number(e.amount||0)-v.amount); e.name=v.name.trim()||e.name; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
 function deleteBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this bank payment?',async()=>{ CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+Number(e.amount||0); CASH.bankPayments=CASH.bankPayments.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Bank payment deleted'); }); }
-function editBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT BANK TO MAIN CASH',[{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ const diff=v.amount-Number(e.amount||0); CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)-diff; CASH.bankToMain=(CASH.bankToMain||0)+diff; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
+function editBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; openEdit('EDIT BANK TO COUNTER CASH',[{key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{ const diff=v.amount-Number(e.amount||0); CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)-diff; CASH.bankToMain=(CASH.bankToMain||0)+diff; e.amount=v.amount; await saveCash(); showToast('✅ Updated'); }); }
 function deleteBankMain(t){ const e=(CASH.bankMainEntries||[]).find(x=>x.t===t); if(!e) return; confirmEdit('Delete this entry?',async()=>{ CASH[bankKey(e.account||'legacy')]=(CASH[bankKey(e.account||'legacy')]||0)+Number(e.amount||0); CASH.bankToMain=(CASH.bankToMain||0)-Number(e.amount||0); CASH.bankMainEntries=CASH.bankMainEntries.filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }); }
-async function addPettyCash(){
+async function addPettyCash(){ // ADD TO COUNTER: previous day total cash given to counter, opens the day
   if(CASH.dayOpen){ showToast('Day already open'); return; }
   const amt=Number(document.getElementById('pettyAddAmt').value||0);
   if(!(amt>0)){ showToast('Enter amount'); return; }
-  CASH.petty=(CASH.petty||0)+amt; CASH.openingChange=300; CASH.dayOpen=true; CASH.dayStartT=Date.now();
+  CASH.petty=(CASH.petty||0)+amt; CASH.openingChange=300; CASH.dayOpen=true; CASH.dayStartT=Date.now(); CASH.lastCounterCloseT=CASH.dayStartT;
   document.getElementById('pettyAddAmt').value='';
-  await saveCash(); showToast('✅ Day open - petty cash locked');
+  await saveCash(); showToast('✅ Day open - cash given to counter');
 }
-async function addFromCounter(){
-  const amt=Number(document.getElementById('counterAddAmt').value||0);
-  if(!(amt>0)){ showToast('Enter amount'); return; }
-  CASH.counter=(CASH.counter||0)+amt;
-  CASH.transfers=[...(CASH.transfers||[]),{amount:amt,t:Date.now()}];
-  document.getElementById('counterAddAmt').value='';
-  await saveCash(); showToast('✅ Added from counter to main cash');
-}
-const SUPPLIERS=["ABDULLA BIN LOOTAH FOOD STUFF TRADING", "AFRO MART GENERAL TRADING LLC", "AGRICOLE GENERAL TRADING L.L.C", "AIN AL MADINA GENERAL TRADING LLC", "AL AIN FARMS FOR LIVE STOCK PRODUCTION", "AL AIN FOOD & BEVERAGES PJSC AGITA GROUP COMPANY", "AL ANDALUS TRADING & REFG. L.L.C.", "AL ARZ AUTOMATIC BAKERY L.L.C", "AL BAHR AL HADI CO.LLC", "AL BARAKA DATES TRADING LLC", "AL BAYAN PURIFICATION & POTABLE WATER L.L.C", "AL BUHAIRA LACNOR DAIRIES CO LLC", "AL CAZAR BAKERY", "AL DOURI FOODSTUFF TRADING COMPANY LLC", "AL EDABA FOOD STUFF TRADING L.L.C", "AL FARAH FOOD STUFF LLC", "AL GHAIDAA GROCERY", "AL GHURAIR FOOD DISTRIBUTION L.L.C", "AL HIBAT ROASTERY L.L.C", "AL ISLAMI FOODS L.L.C", "AL JAZIRA POULTRY FARM LLC", "AL JUFOON PERFUMES LLC (PARIS CORNER)", "AL KARAMA MEAT TRADING LLC", "AL KHAYAM BAKERY AND SWEETS LLC", "AL MASS ROASTERY LLC", "AL MUHAMARA GENERAL TRADING CO LLC", "AL OUFOUK CO LLC", "AL QAED INTERNATIONAL GENERAL TRADING", "AL QANAA TRADERS L.L.C", "AL QOUS GOODS WHOLESALERS CO L.L.C", "AL RABAH GENERAL TRADING LLC", "AL RABIAH TRADING CO LLC", "AL RAHEEB FOOD STUFFS", "AL RAWABI DAIRY COMBANY LLC", "AL RAYYAN GENERAL TRADING LLC", "AL SAFA AL JADEEDA READYMADE GARMENTS TRDG CO.LLC", "AL SAFA STAR GENERAL TRADING LLC", "AL SAFAH GENERAL TRADING LLC", "AL SAIEE SPICES TRADING L.L.C [KOZHIKODAN]", "AL SEER TRADING AGENCIES", "AL TABEER MARKET LLC", "AL TELAL MEAT TRADING", "AL WALI TRADING CO LLC", "ALENE AZIZI TRADING LLC [CASH]", "ALI JUMA TRADING LLC", "ALMARAI EMIRATES COMPANY LLC", "ALOKOZAY GENERAL TRADING LLC [ONLINE]", "SIAM TRADING CO.L.L.C", "NEW COMPANY", "ANKARA GENERAL TRADING LLC", "ANNACHAMB MOHIDEEN GENERAL TRADING L.L.C", "AQUA BLUE ICE PRODUCTION L.L.C", "ARAB & INDIA SPICES LLC", "ARABIAN OASIS FOOD CO L.L.C", "ARLA FOODS L.L.C", "AROGYA GRAINS PACKAGING L.L.C", "ARYAA GRAINS PACKAGING L.L.C", "AYBOOS GENERAL TRADING LLC", "BADIUL ALAM VEGETABLE SUPPLIERS", "BAGASON MIDDLE EAST GENERAL TRADING LLC", "BAKE STORY BAKERY", "BAQER MOHEBI ENTRPRISES", "BEE SMART TRADINF LLC", "BEST FOOD COMPANY LLC", "BIDAYAT TOMOOH FOODSTUFF TRADING L.L.C", "BISMI INTERNATIONAL GENERAL TRADING L.L.C", "BITS IMPEX GENERAL TRADING LLC", "BRANO GENERAL TRADING LLC", "CAPRICON BAKERY L.L.C", "CARREFOUR MARKET", "CASH PURCHASE", "CHOICE INTERNATIONAL GENERAL TRADING LLC", "CHUNILAL PURSHOTTAM CO L.L.C", "CITY STAR GENERAL TRADING LLC", "CKM FOOSTUFF TRADING LLC", "COCOA MELTS CHOCOLATE LLC", "CONEKTR TECHNOLODIES LLC", "COTTON FIELD TRADING L.L.C", "COTTON WORLD BLANKETS TOWELS", "DAILY FRESH MEAT TRADING L.L.C", "DAR AL ASEEL COAL AND FIRE WOOD TRADING LLC", "DEYAA ALAFIYA DAIRY PRODUCTS TRADING CO. L.L.C", "DP WORLD E COMMERCE FZE", "DUBAI REFRESHMENTS PJSC", "DUBAI TRADING & CONFECTIONERY CO LLC", "EASA SALEH AL GURG TOBACCO L.L.C", "EMERGING WORLD FZC", "EMIRATES INDIA FOODS L.L.C", "EMIRATES SNACK FOOD LLC", "ERSHADI FOODSTUFF TRADING L.L.C", "EXCELLENT OASIS GENERAL TRADING LLC", "EXCLUSIVE FAMILY L.L.C", "FALCON INTERNATIONAL GENERAL TRADING CO.L.L.C BR.", "FASS TRADING LLC", "FIMCO STAR GENERAL TRADING L.L.C", "FINE FAIR", "FINEWAY INTERNATIONAL TRADING LLC", "FOOD ENERGY FOOD STUFF PACKAGING LLC", "FRESH FRUITS COMPANY", "FRESH ICE FACTORY L.L.C", "GAJS FOODSTUFF TRADING LLC", "GLOBEL FOOD IND TR.BR L.L.C", "GOLDEN CLASSIC FOODS LLC", "GULF EVER GREEN FOODSTUFF TRADING LLC", "GULF ICE FACTORY & COLD STORAGE", "GULF INTERNATIONAL LLC", "GULFCO GULF TRADING AND REFRIGERATING CO LLC", "GYMA FOOD INTUSTRY LLC (BAYARA)", "HABIB GENERAL TRADING LLC", "HAQQANI FOOD STUFF TRADING LLC", "HASSANI TRADING CO", "HEARTLAND GENERAL TRADING LLC", "IDEAL SWEET AND PASTRY LLC", "IFFCO DISTRIBUTION SERVICES FZCO [IGLOO]", "IKRAM SHABAN FOOD STUFF TRADING CO L.L.C", "INTERNATIONAL FOOD COMPANY SEARA LLC", "INTRAGEO GENERAL TRADING L.L.C", "IQBAL KHAN FISH TRADING LLC", "IRANI MARKET PURCHASE", "ISLAND GENERAL TRADING LLC BRACH", "JALEEL DISTRIBUTION LLC", "JALEEL TRADERS LLC", "JUMANA FOOD STUFF TRADING LLC", "K MARKET JABAL ALI", "KASCO STAR FOODSTUFF TRADING L.L.C", "KP INTERNATIONAL GENERAL TRADING LLC", "LAHAL FOOD STUFF TRADING CO LLC", "LIFCO INTL TRADING LLC", "LIFCO LEBANESE FRUITS CO LLC", "LOZET GENERAL TRADING LLC", "LUCKY GENERAL TRADING FZCO", "LULU GALLERY TRADING LLC", "MADINA FISH TRADING L.L.C", "MAHARJAN GENERAL TRADING LLC", "MAI BLUE PUEIFICATION OF POTABLE WATER LLC", "MAI DUBAI LLC", "MALABAR STAR FOOD STUFF TR.LLC (K MART ONE)", "MARHABA ROASTERY LLC", "MASAFI CO LLC", "MERICH GLOBEL", "MIDDLE EAST TRADING LLC", "MODERN BAKERY", "MODERN GENERAL TRADING CO", "MUHAMMED HANIF FISH TRADING L.L.C", "MUHAMMED NAWAZ MALIK FOOD STUFF TRADING LLC", "MUSFIRA SALTED ORE SEA FOOD LLC", "MUZAFFAR KOLA ENTERPRISES L.L.C", "NAADAN FOOD STUFF IND L.L.C", "NAIRAD FOOD STUFF TRADING CO L.L.C", "NATIONAL FOOD INDUSTRIES", "NATIONAL IMPORT EXPORTLLC", "NATIONAL REFRESHMENTS COMPANY LLC", "NATWAR & COMPANY", "NEW TALAL ROASTERS", "NFPC STERLLAC DAIRY CO.L.L.C", "NOOR AL ABRAJ TRADING L.L.C", "NOSTALGIA SWEETS", "NOWA GENERAL TRADING LLC", "NUTSCO TRADING CO LLC", "OASIS CUISINES LLC", "OFFER PURCHASES", "ORBEX GENERAL TRADING LLC", "ORGANIC FOR ALL FOODSTUFF TRADING LLC", "ORLANDO PLASTIC WARE TRDG [SHOP]", "PEPSICO SAUDI SNACK FOOD LLC", "PERFUMERY PARIS CORNER LLC BR", "POPULAR PAPPADAM", "QASR MUSHRIF GENERAL TRADING L.L.C", "QUAL PRO DISTRIBUTION LLC", "QUOODO.COM", "DRINKS MARKET", "RAG FOOD STUFF TRADING LLC [SUGAR]", "RAOZAN DARBAR FOODSTUFF TRADING CO.L.L.C", "REAL CHOICE FOODSTUFF TRADING LLC", "RITA CANNED SOFT DRINK FACTORY", "ROMANA WATER INDUSTRIES LLC", "ROSE FLOWER GENERAL TRADING LLC [DAILY]", "ROYAL FOOD CENTRE L.L.C", "ROYAL GOODS GENERAL TRADING L.L.C", "SANDS GENERAL TRADING L.L.C", "SARAYA GENERAL TRADING LLC", "SBM GENERAL TRADING LLC [CASH]", "SEVAN TRADING L.L.C", "SHAH ALAM VEGETABLE SUPPLY", "SHAHAB STORES", "SHANKAR TRADING CO LLC", "SHASHWAT GENERAL TRADING LLC", "SHREE GOPAL TRADING LLC", "SIDCO FOOD TRADING LLC", "SMART VILLAGE TRADING LLC", "SOUTH LAGOON FOOD PRODUCTS LLC", "SPRING VALLEY GENERAL TRADING LLC", "SSJ GENERAL TRADING LLC", "STOCK CART BY CAPITAL GENERAL TRADING L.L.C", "SUMMER STAR TRADING L.L.C", "SUN FLOWER INTERNATIONAL GOODS WHOLESALESRS LLC", "SWEET APPLE LUGGAGE TRADING L.L.C", "SWEET GARDEN GENERAL TRADING LLC", "SWEET PALACE SUPERMARKET LLC", "SWITZ UAE LLC SOLE PROPRIETORSHIP", "TALAL EGG TRADING & DISTRIBUTION", "TASTY BITE FOODSTUFF TRADING LLC", "THAMAR SWEETS TRADING LLC", "THE ICELAB MANUFACTURING LLC [CASH]", "TRADELING BLINK TECHNOLOGIES FZCO", "TRANSMED OVERSEAS INCORPORATED S.A", "TRUSLINK STORES", "UNION FLOUR MILL", "UNITED SALES PARNERS LLC", "UNIVERSAL ISLAMIC MEAT FZCO.", "VNK GENERAL TRADING LLC", "W.J.TOWELL CO. LLC", "WADI AL HILAL GENERAL TRADING LLC", "WESTERN INTERNATIONAL L.L.C", "WHITE PIGEON TRADING L.L.C", "YAUMI INTERNATIONAL BAKERIES L.L.C", "GULF ARK INTERNATIONAL LLC", "AL MADINA DISTRIBUTION CENTRE L.L.C", "SEASONS GENERAL TRADING LLC", "CRIST FOODSTUFF TRADING L.L.C", "TALAL SOUQ GENERAL TRADING LLC", "ABER INTERNATIONAL TRADING LLC", "IRANI MARKET FOR MOBILE", "RIAZ SARWAR FISH TRADING", "AL KHATTAL & MOHIDEEN TRADING LLC", "KANZ ALMADAM POULTRY SALE", "ANABTAWI FOOD INDUSTRIES LLC", "LAZIZ ROASTERY LLC", "AAL MIR TRADING CO LLC", "ABDULWAHED BIN SHABIB DISTRIBUTION", "AL ANHAR FOOD STUFF TRADING L.L.C", "AL GURG UNILEVER LLC", "AL IMAN STATIONERY LLC", "AL MAYA TRADING LLC", "AL NEDAA PLASTIC PRODUCT TR", "AL SAIEE SPICES TRADING L.L.C", "ALENE AZIZI TRADING LLC", "ALOKOZAY GENERAL TRADING LLC", "BEST WAY FOOD STUFF TRADING LLC", "BISBELLUK TRADING LLC", "CHOCOMIRA CHOCLATES L.L.C", "COTTON HOUSE GENERAL TRADING", "CRYSTAL GENERAL TRADING L.L.C", "DITRA GENERAL TRADING LLC", "FARM FRESH LLC", "HAMBURG GENERAL TRADING LLC", "HOTPACK PACKAGING LLC", "IFFCO DISTRIBUTION SERVICES FZCO", "JAMEEL INTERNATIONAL FOODSTUFF TRADING L.L.C", "M.H. ENTERPRISES LLC", "NAJEEB KADIRI TRDG.CO.L.L.C", "NASMAT AL SABAH GENERAL TRADING LLC", "NAZ STAR TRADING L.L.C", "NEW ERA GULF GENERAL TRADING LLC", "NILA FOODSTUFF TRADING LLC", "PURE ICE CREAM CO.LLC", "RAG FOOD STUFF TRADING LLC", "RASCO FOR WIRES & CABLES TRADING LLC", "REAL MACHINES TRADING LLC", "SARA GROUP HOLDINGS L.L.C.", "SBM GENERAL TRADING LLC", "SERVICE FIRST GENERAL TRADING LLC", "SMART LINE FOODSTUFF TRADING L.L.C", "STAREX MIDDLE EAST LLC", "T.CHOITHRAM & SONS L.L.C", "THE ICELAB MANUFACTURING LLC", "TOP GROCER GENERAL TRADING LLC", "UNITED FOODS CO PSC", "VISILEX TRADING LLC", "WHITE WINGS GENERAL TRADING LLC", "ROSE FLOWER GENERAL TRADING LLC", "FEDERAL FOODS LLC", "ALPHAMED GENERAL TRADING LLC", "NATIONAL FOOD PRODUCTS LLC", "AFLAH BAKERY LLC", "SEA SHOAL FOODSTUFF TRADING LLC", "AL UTHMAN AGRI.PROD.&PROC CO", "QAMAR AL BARKAH EGGS TRADING LLC", "COCA COLA ALAHLIA BEVERAGES COMPANY LLC", "UNINUTS MILL LLC", "TEAM ENVIRO CLEANING SERVICES (DUBAI)", "SAFA CIGARATTE", "SHOP EXPENCE", "MESS EXPENCE", "ADVANCE SALARY"];
+const SUPPLIERS=["ABDULLA BIN LOOTAH FOOD STUFF TRADING", "AFRO MART GENERAL TRADING LLC", "AGRICOLE GENERAL TRADING L.L.C", "AIN AL MADINA GENERAL TRADING LLC", "AL AIN FARMS FOR LIVE STOCK PRODUCTION", "AL AIN FOOD & BEVERAGES PJSC AGITA GROUP COMPANY", "AL ANDALUS TRADING & REFG. L.L.C.", "AL ARZ AUTOMATIC BAKERY L.L.C", "AL BAHR AL HADI CO.LLC", "AL BARAKA DATES TRADING LLC", "AL BAYAN PURIFICATION & POTABLE WATER L.L.C", "AL BUHAIRA LACNOR DAIRIES CO LLC", "AL CAZAR BAKERY", "AL DOURI FOODSTUFF TRADING COMPANY LLC", "AL EDABA FOOD STUFF TRADING L.L.C", "AL FARAH FOOD STUFF LLC", "AL GHAIDAA GROCERY", "AL GHURAIR FOOD DISTRIBUTION L.L.C", "AL HIBAT ROASTERY L.L.C", "AL ISLAMI FOODS L.L.C", "AL JAZIRA POULTRY FARM LLC", "AL JUFOON PERFUMES LLC (PARIS CORNER)", "AL KARAMA MEAT TRADING LLC", "AL KHAYAM BAKERY AND SWEETS LLC", "AL MASS ROASTERY LLC", "AL MUHAMARA GENERAL TRADING CO LLC", "AL OUFOUK CO LLC", "AL QAED INTERNATIONAL GENERAL TRADING", "AL QANAA TRADERS L.L.C", "AL QOUS GOODS WHOLESALERS CO L.L.C", "AL RABAH GENERAL TRADING LLC", "AL RABIAH TRADING CO LLC", "AL RAHEEB FOOD STUFFS", "AL RAWABI DAIRY COMBANY LLC", "AL RAYYAN GENERAL TRADING LLC", "AL SAFA AL JADEEDA READYMADE GARMENTS TRDG CO.LLC", "AL SAFA STAR GENERAL TRADING LLC", "AL SAFAH GENERAL TRADING LLC", "AL SAIEE SPICES TRADING L.L.C [KOZHIKODAN]", "AL SEER TRADING AGENCIES", "AL TABEER MARKET LLC", "AL TELAL MEAT TRADING", "AL WALI TRADING CO LLC", "ALENE AZIZI TRADING LLC [CASH]", "ALI JUMA TRADING LLC", "ALMARAI EMIRATES COMPANY LLC", "ALOKOZAY GENERAL TRADING LLC [ONLINE]", "SIAM TRADING CO.L.L.C", "NEW COMPANY", "ANKARA GENERAL TRADING LLC", "ANNACHAMB MOHIDEEN GENERAL TRADING L.L.C", "AQUA BLUE ICE PRODUCTION L.L.C", "ARAB & INDIA SPICES LLC", "ARABIAN OASIS FOOD CO L.L.C", "ARLA FOODS L.L.C", "AROGYA GRAINS PACKAGING L.L.C", "ARYAA GRAINS PACKAGING L.L.C", "AYBOOS GENERAL TRADING LLC", "BADIUL ALAM VEGETABLE SUPPLIERS", "BAGASON MIDDLE EAST GENERAL TRADING LLC", "BAKE STORY BAKERY", "BAQER MOHEBI ENTRPRISES", "BEE SMART TRADINF LLC", "BEST FOOD COMPANY LLC", "BIDAYAT TOMOOH FOODSTUFF TRADING L.L.C", "BISMI INTERNATIONAL GENERAL TRADING L.L.C", "BITS IMPEX GENERAL TRADING LLC", "BRANO GENERAL TRADING LLC", "CAPRICON BAKERY L.L.C", "CARREFOUR MARKET", "CASH PURCHASE", "CHOICE INTERNATIONAL GENERAL TRADING LLC", "CHUNILAL PURSHOTTAM CO L.L.C", "CITY STAR GENERAL TRADING LLC", "CKM FOOSTUFF TRADING LLC", "COCOA MELTS CHOCOLATE LLC", "CONEKTR TECHNOLODIES LLC", "COTTON FIELD TRADING L.L.C", "COTTON WORLD BLANKETS TOWELS", "DAILY FRESH MEAT TRADING L.L.C", "DAR AL ASEEL COAL AND FIRE WOOD TRADING LLC", "DEYAA ALAFIYA DAIRY PRODUCTS TRADING CO. L.L.C", "DP WORLD E COMMERCE FZE", "DUBAI REFRESHMENTS PJSC", "DUBAI TRADING & CONFECTIONERY CO LLC", "EASA SALEH AL GURG TOBACCO L.L.C", "EMERGING WORLD FZC", "EMIRATES INDIA FOODS L.L.C", "EMIRATES SNACK FOOD LLC", "ERSHADI FOODSTUFF TRADING L.L.C", "EXCELLENT OASIS GENERAL TRADING LLC", "EXCLUSIVE FAMILY L.L.C", "FALCON INTERNATIONAL GENERAL TRADING CO.L.L.C BR.", "FASS TRADING LLC", "FIMCO STAR GENERAL TRADING L.L.C", "FINE FAIR", "FINEWAY INTERNATIONAL TRADING LLC", "FOOD ENERGY FOOD STUFF PACKAGING LLC", "FRESH FRUITS COMPANY", "FRESH ICE FACTORY L.L.C", "GAJS FOODSTUFF TRADING LLC", "GLOBEL FOOD IND TR.BR L.L.C", "GOLDEN CLASSIC FOODS LLC", "GULF EVER GREEN FOODSTUFF TRADING LLC", "GULF ICE FACTORY & COLD STORAGE", "GULF INTERNATIONAL LLC", "GULFCO GULF TRADING AND REFRIGERATING CO LLC", "GYMA FOOD INTUSTRY LLC (BAYARA)", "HABIB GENERAL TRADING LLC", "HAQQANI FOOD STUFF TRADING LLC", "HASSANI TRADING CO", "HEARTLAND GENERAL TRADING LLC", "IDEAL SWEET AND PASTRY LLC", "IFFCO DISTRIBUTION SERVICES FZCO [IGLOO]", "IKRAM SHABAN FOOD STUFF TRADING CO L.L.C", "INTERNATIONAL FOOD COMPANY SEARA LLC", "INTRAGEO GENERAL TRADING L.L.C", "IQBAL KHAN FISH TRADING LLC", "IRANI MARKET PURCHASE", "ISLAND GENERAL TRADING LLC BRACH", "JALEEL DISTRIBUTION LLC", "JALEEL TRADERS LLC", "JUMANA FOOD STUFF TRADING LLC", "K MARKET JABAL ALI", "KASCO STAR FOODSTUFF TRADING L.L.C", "KP INTERNATIONAL GENERAL TRADING LLC", "LAHAL FOOD STUFF TRADING CO LLC", "LIFCO INTL TRADING LLC", "LIFCO LEBANESE FRUITS CO LLC", "LOZET GENERAL TRADING LLC", "LUCKY GENERAL TRADING FZCO", "LULU GALLERY TRADING LLC", "MADINA FISH TRADING L.L.C", "MAHARJAN GENERAL TRADING LLC", "MAI BLUE PUEIFICATION OF POTABLE WATER LLC", "MAI DUBAI LLC", "MALABAR STAR FOOD STUFF TR.LLC (K MART ONE)", "MARHABA ROASTERY LLC", "MASAFI CO LLC", "MERICH GLOBEL", "MIDDLE EAST TRADING LLC", "MODERN BAKERY", "MODERN GENERAL TRADING CO", "MUHAMMED HANIF FISH TRADING L.L.C", "MUHAMMED NAWAZ MALIK FOOD STUFF TRADING LLC", "MUSFIRA SALTED ORE SEA FOOD LLC", "MUZAFFAR KOLA ENTERPRISES L.L.C", "NAADAN FOOD STUFF IND L.L.C", "NAIRAD FOOD STUFF TRADING CO L.L.C", "NATIONAL FOOD INDUSTRIES", "NATIONAL IMPORT EXPORTLLC", "NATIONAL REFRESHMENTS COMPANY LLC", "NATWAR & COMPANY", "NEW TALAL ROASTERS", "NFPC STERLLAC DAIRY CO.L.L.C", "NOOR AL ABRAJ TRADING L.L.C", "NOSTALGIA SWEETS", "NOWA GENERAL TRADING LLC", "NUTSCO TRADING CO LLC", "OASIS CUISINES LLC", "OFFER PURCHASES", "ORBEX GENERAL TRADING LLC", "ORGANIC FOR ALL FOODSTUFF TRADING LLC", "ORLANDO PLASTIC WARE TRDG [SHOP]", "PEPSICO SAUDI SNACK FOOD LLC", "PERFUMERY PARIS CORNER LLC BR", "POPULAR PAPPADAM", "QASR MUSHRIF GENERAL TRADING L.L.C", "QUAL PRO DISTRIBUTION LLC", "QUOODO.COM", "DRINKS MARKET", "RAG FOOD STUFF TRADING LLC [SUGAR]", "RAOZAN DARBAR FOODSTUFF TRADING CO.L.L.C", "REAL CHOICE FOODSTUFF TRADING LLC", "RITA CANNED SOFT DRINK FACTORY", "ROMANA WATER INDUSTRIES LLC", "ROSE FLOWER GENERAL TRADING LLC [DAILY]", "ROYAL FOOD CENTRE L.L.C", "ROYAL GOODS GENERAL TRADING L.L.C", "SANDS GENERAL TRADING L.L.C", "SARAYA GENERAL TRADING LLC", "SBM GENERAL TRADING LLC [CASH]", "SEVAN TRADING L.L.C", "SHAH ALAM VEGETABLE SUPPLY", "SHAHAB STORES", "SHANKAR TRADING CO LLC", "SHASHWAT GENERAL TRADING LLC", "SHREE GOPAL TRADING LLC", "SIDCO FOOD TRADING LLC", "SMART VILLAGE TRADING LLC", "SOUTH LAGOON FOOD PRODUCTS LLC", "SPRING VALLEY GENERAL TRADING LLC", "SSJ GENERAL TRADING LLC", "STOCK CART BY CAPITAL GENERAL TRADING L.L.C", "SUMMER STAR TRADING L.L.C", "SUN FLOWER INTERNATIONAL GOODS WHOLESALESRS LLC", "SWEET APPLE LUGGAGE TRADING L.L.C", "SWEET GARDEN GENERAL TRADING LLC", "SWEET PALACE SUPERMARKET LLC", "SWITZ UAE LLC SOLE PROPRIETORSHIP", "TALAL EGG TRADING & DISTRIBUTION", "TASTY BITE FOODSTUFF TRADING LLC", "THAMAR SWEETS TRADING LLC", "THE ICELAB MANUFACTURING LLC [CASH]", "TRADELING BLINK TECHNOLOGIES FZCO", "TRANSMED OVERSEAS INCORPORATED S.A", "TRUSLINK STORES", "UNION FLOUR MILL", "UNITED SALES PARNERS LLC", "UNIVERSAL ISLAMIC MEAT FZCO.", "VNK GENERAL TRADING LLC", "W.J.TOWELL CO. LLC", "WADI AL HILAL GENERAL TRADING LLC", "WESTERN INTERNATIONAL L.L.C", "WHITE PIGEON TRADING L.L.C", "YAUMI INTERNATIONAL BAKERIES L.L.C", "GULF ARK INTERNATIONAL LLC", "AL MADINA DISTRIBUTION CENTRE L.L.C", "SEASONS GENERAL TRADING LLC", "CRIST FOODSTUFF TRADING L.L.C", "TALAL SOUQ GENERAL TRADING LLC", "ABER INTERNATIONAL TRADING LLC", "IRANI MARKET FOR MOBILE", "RIAZ SARWAR FISH TRADING", "AL KHATTAL & MOHIDEEN TRADING LLC", "KANZ ALMADAM POULTRY SALE", "ANABTAWI FOOD INDUSTRIES LLC", "LAZIZ ROASTERY LLC", "AAL MIR TRADING CO LLC", "ABDULWAHED BIN SHABIB DISTRIBUTION", "AL ANHAR FOOD STUFF TRADING L.L.C", "AL GURG UNILEVER LLC", "AL IMAN STATIONERY LLC", "AL MAYA TRADING LLC", "AL NEDAA PLASTIC PRODUCT TR", "AL SAIEE SPICES TRADING L.L.C", "ALENE AZIZI TRADING LLC", "ALOKOZAY GENERAL TRADING LLC", "BEST WAY FOOD STUFF TRADING LLC", "BISBELLUK TRADING LLC", "CHOCOMIRA CHOCLATES L.L.C", "COTTON HOUSE GENERAL TRADING", "CRYSTAL GENERAL TRADING L.L.C", "DITRA GENERAL TRADING LLC", "FARM FRESH LLC", "HAMBURG GENERAL TRADING LLC", "HOTPACK PACKAGING LLC", "IFFCO DISTRIBUTION SERVICES FZCO", "JAMEEL INTERNATIONAL FOODSTUFF TRADING L.L.C", "M.H. ENTERPRISES LLC", "NAJEEB KADIRI TRDG.CO.L.L.C", "NASMAT AL SABAH GENERAL TRADING LLC", "NAZ STAR TRADING L.L.C", "NEW ERA GULF GENERAL TRADING LLC", "NILA FOODSTUFF TRADING LLC", "PURE ICE CREAM CO.LLC", "RAG FOOD STUFF TRADING LLC", "RASCO FOR WIRES & CABLES TRADING LLC", "REAL MACHINES TRADING LLC", "SARA GROUP HOLDINGS L.L.C.", "SBM GENERAL TRADING LLC", "SERVICE FIRST GENERAL TRADING LLC", "SMART LINE FOODSTUFF TRADING L.L.C", "STAREX MIDDLE EAST LLC", "T.CHOITHRAM & SONS L.L.C", "THE ICELAB MANUFACTURING LLC", "TOP GROCER GENERAL TRADING LLC", "UNITED FOODS CO PSC", "VISILEX TRADING LLC", "WHITE WINGS GENERAL TRADING LLC", "ROSE FLOWER GENERAL TRADING LLC", "FEDERAL FOODS LLC", "ALPHAMED GENERAL TRADING LLC", "NATIONAL FOOD PRODUCTS LLC", "AFLAH BAKERY LLC", "SEA SHOAL FOODSTUFF TRADING LLC", "AL UTHMAN AGRI.PROD.&PROC CO", "QAMAR AL BARKAH EGGS TRADING LLC", "COCA COLA ALAHLIA BEVERAGES COMPANY LLC", "UNINUTS MILL LLC", "TEAM ENVIRO CLEANING SERVICES (DUBAI)", "SAFA CIGARATTE", "SHOP EXPENCE", "MESS EXPENCE", "STAFF PAYMENTS"];
 function supplierFocus(){
   const el=document.getElementById('expSupplier');
   setTimeout(()=>el.scrollIntoView({block:'start',behavior:'smooth'}),80);
@@ -2123,11 +2248,12 @@ function supplierFocus(){
   supplierInput();
 }
 function supplierInput(){
+  updateExpStaffField();
   const q=document.getElementById('expSupplier').value.trim().toLowerCase();
   const dd=document.getElementById('supplierDropdown');
   if(!q){ dd.classList.add('hidden'); return; }
   const words=q.split(/\s+/);
-  const hits=[...SUPPLIERS,...(CASH.customSuppliers||[])].filter(n=>words.every(w=>n.toLowerCase().includes(w))).slice(0,30);
+  const hits=[...new Set([...SUPPLIERS,...(CASH.customSuppliers||[])].map(normalizeSupplierName))].filter(n=>words.every(w=>n.toLowerCase().includes(w))).slice(0,30);
   dd.innerHTML=hits.length?hits.map(n=>`<button type="button" onmousedown="pickSupplier(this.dataset.n)" data-n="${escHtml(n)}" class="w-full text-left px-3 py-2.5 text-sm font-bold border-b border-slate-700 last:border-0">${escHtml(n)}</button>`).join('')
     :'<div class="px-3 py-2.5 text-sm text-slate-400">No supplier found</div>';
   dd.classList.remove('hidden');
@@ -2135,28 +2261,29 @@ function supplierInput(){
 function pickSupplier(name){
   document.getElementById('expSupplier').value=name;
   document.getElementById('supplierDropdown').classList.add('hidden');
-  document.getElementById('expAmount').focus();
+  updateExpStaffField();
+  document.getElementById(expenseAutoGroup(name)==='STAFF PAYMENTS'?'expStaff':'expAmount').focus();
 }
 let EXP_SAVE_BUSY=false;
 function saveExpense(){
   if(EXP_SAVE_BUSY) return;
-  const supplier=document.getElementById('expSupplier').value.trim();
+  const supplier=normalizeSupplierName(document.getElementById('expSupplier').value);
   const amt=Number(document.getElementById('expAmount').value||0);
   if(!supplier){ showToast('Enter supplier name'); return; }
+  const staffName=expenseAutoGroup(supplier)==='STAFF PAYMENTS'?(document.getElementById('expStaff')?.value||'').trim():'';
+  if(expenseAutoGroup(supplier)==='STAFF PAYMENTS'&&!staffName){ showToast('Select staff member'); updateExpStaffField(); document.getElementById('expStaff')?.focus(); return; }
   if(!(amt>0)){ showToast('Enter amount'); return; }
   let ov=document.getElementById('expSourcePopup');
   if(!ov){ ov=document.createElement('div'); ov.id='expSourcePopup'; document.body.appendChild(ov); }
   ov.style.cssText='position:fixed;inset:0;z-index:120;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:16px';
   ov.innerHTML=`<div style="width:100%;max-width:420px;background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:24px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.45)">
     <div style="font-weight:900;font-size:18px;text-align:center">CASH SOURCE</div>
-    <div style="text-align:center;color:#cbd5e1;font-size:13px;margin:6px 0 14px">${escHtml(supplier)} • AED ${fmt(amt)}</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-      <button type="button" data-src="petty" style="height:48px;border-radius:999px;font-weight:900;background:#dbeafe;color:#1d4ed8;border:2px solid #60a5fa">PETTY</button>
-      <button type="button" data-src="counter" style="height:48px;border-radius:999px;font-weight:900;background:#e2e8f0;color:#334155;border:1px solid #94a3b8">COUNTER</button>
+    <div style="text-align:center;color:#cbd5e1;font-size:13px;margin:6px 0 14px">${escHtml(supplier)}${staffName?' - '+escHtml(staffName):''} • AED ${fmt(amt)}</div>
+    <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px">
+      <button type="button" data-src="counter" style="height:48px;border-radius:999px;font-weight:900;background:#dbeafe;color:#1d4ed8;border:2px solid #60a5fa">PETTY / COUNTER</button>
       <button type="button" data-src="loan" style="height:48px;border-radius:999px;font-weight:900;background:#fef3c7;color:#92400e;border:1px solid #f59e0b">LOAN</button>
     </div>
-    <input id="expCounterAmount" type="number" inputmode="decimal" readonly placeholder="🔒 Counter amount = bill AED ${fmt(amt)}  ✎" title="Press to edit counter amount" style="width:100%;box-sizing:border-box;margin-top:10px;background:#0f172a;border:1px dashed #64748b;border-radius:14px;padding:12px;color:#e2e8f0;outline:none;opacity:.85;cursor:pointer">
-    <div id="expCounterHint" style="display:none;font-size:12px;color:#cbd5e1;margin-top:6px">Blank = bill amount. Less than bill: balance from Petty. More than bill: balance stays in Main Cash.</div>
+    <div style="font-size:12px;color:#cbd5e1;margin-top:8px">Full payment from counter cash.</div>
     <div id="expLoanBox" style="display:none;margin-top:14px">
       <div style="font-weight:900;font-size:12px;color:#cbd5e1;margin-bottom:7px">LOAN FROM</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px">
@@ -2166,14 +2293,14 @@ function saveExpense(){
       </div>
       <input id="expLoanPerson" placeholder="Person name" autocomplete="off" style="display:none;width:100%;box-sizing:border-box;margin-top:10px;background:#334155;border:1px solid #64748b;border-radius:14px;padding:12px;color:#fff;outline:none">
       <input id="expLoanAmount" type="number" inputmode="decimal" placeholder="Loan amount" style="width:100%;box-sizing:border-box;margin-top:10px;background:#334155;border:1px solid #64748b;border-radius:14px;padding:12px;color:#fff;outline:none">
-      <div style="font-size:12px;color:#cbd5e1;margin-top:8px">Loan amount will be added to Petty, then this payment will be paid from Petty.</div>
+      <div style="font-size:12px;color:#cbd5e1;margin-top:8px">Loan amount will be added to PETTY / COUNTER, then this payment will be paid in full from PETTY / COUNTER.</div>
     </div>
     <div id="expSourceErr" style="min-height:18px;color:#fca5a5;font-weight:800;font-size:13px;margin:10px 0 2px"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
       <button type="button" id="expSourceCancel" style="height:48px;border-radius:999px;font-weight:900;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">CANCEL</button>
       <button type="button" id="expSourceSave" style="height:48px;border-radius:999px;font-weight:900;background:#dcfce7;color:#15803d;border:1px solid #86efac">SAVE</button>
     </div></div>`;
-  let source='petty', loanFrom='Tea Counter';
+  let source='counter', loanFrom='Tea Counter';
   const paint=()=>{
     ov.querySelectorAll('[data-src]').forEach(b=>{ const sel=b.dataset.src===source; b.style.border=sel?'3px solid #2563eb':'1px solid #94a3b8'; b.style.opacity=sel?'1':'.72'; });
     ov.querySelectorAll('[data-loan]').forEach(b=>{ const sel=b.dataset.loan===loanFrom; b.style.background=sel?'#dcfce7':'#e2e8f0'; b.style.color=sel?'#15803d':'#334155'; b.style.border=sel?'2px solid #22c55e':'1px solid #94a3b8'; });
@@ -2181,7 +2308,6 @@ function saveExpense(){
     document.getElementById('expLoanPerson').style.display=loanFrom==='Person'?'block':'none';
   };
   ov.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{source=b.dataset.src;paint();});
-  document.getElementById('expCounterAmount').onclick=()=>{ source='counter'; paint(); const ci=document.getElementById('expCounterAmount'); if(!ci.readOnly) return; ci.readOnly=false; ci.style.cursor='text'; ci.placeholder='Counter amount (blank = bill AED '+fmt(amt)+')'; ci.style.background='#334155'; ci.style.border='1px solid #60a5fa'; ci.style.opacity='1'; document.getElementById('expCounterHint').style.display='block'; ci.focus(); };
   ov.querySelectorAll('[data-loan]').forEach(b=>b.onclick=()=>{loanFrom=b.dataset.loan;paint(); if(loanFrom==='Person') document.getElementById('expLoanPerson').focus();});
   document.getElementById('expSourceCancel').onclick=()=>{ov.style.display='none';};
   ov.onclick=e=>{if(e.target===ov) ov.style.display='none';};
@@ -2189,50 +2315,58 @@ function saveExpense(){
   document.getElementById('expSourceSave').onclick=async()=>{
     if(EXP_SAVE_BUSY) return;
     const err=document.getElementById('expSourceErr'); err.textContent='';
-    let loanName='', loanAmt=0, loanT=0, counterAmt=0;
+    let loanName='', loanAmt=0, loanT=0;
     if(source==='loan'){
       loanAmt=Number(document.getElementById('expLoanAmount').value||0);
       loanName=loanFrom==='Person'?document.getElementById('expLoanPerson').value.trim():loanFrom;
       if(!loanName){err.textContent='Enter person name';return;}
       if(!(loanAmt>0)){err.textContent='Enter loan amount';return;}
-      if(amt>cashMain()+loanAmt){err.textContent='Not enough main cash even after loan';return;}
-    }else if(source==='counter'){
-      const raw=document.getElementById('expCounterAmount').value.trim();
-      counterAmt=raw===''?amt:Number(raw);
-      if(!(counterAmt>0)){err.textContent='Enter counter amount, or leave blank for bill amount';return;}
-      if(amt-counterAmt>cashMain()){err.textContent='Not enough main cash for the balance';return;}
-    }else if(source==='petty'&&amt>cashMain()){err.textContent='Not enough main cash';return;}
+      if(amt>cashMain()+loanAmt){err.textContent='Not enough PETTY / COUNTER even after loan';return;}
+    }
+    // PETTY / COUNTER: full payment from counter cash (opening float + counter sales),
+    // so it is not blocked by the book balance alone, same as the old COUNTER source.
     EXP_SAVE_BUSY=true;
     const saveBtn=document.getElementById('expSourceSave'); saveBtn.disabled=true; saveBtn.textContent='SAVING…';
     try{
       const now=Date.now();
       if(source==='loan'){ loanT=now; CASH.tempLoans=[...(CASH.tempLoans||[]),{name:loanName,amount:loanAmt,repaid:false,t:loanT}]; }
-      if(source==='counter') CASH.counter=(CASH.counter||0)+counterAmt;
-      const entry={supplier,amount:amt,source:source==='counter'?'counter':'petty',group:expenseAutoGroup(supplier)||'CASH PURCHASES',t:now+1};
-      if(source==='counter') entry.counterAmount=counterAmt;
+      // Native: every payment is PETTY / COUNTER in full, loan-funded
+      // included; the loan itself is the tempLoans entry above, counted
+      // once as cash given to the counter in the shift window.
+      CASH.counter=(CASH.counter||0)+amt;
+      const entry={supplier,amount:amt,source:'counter',counterAmount:amt,group:expenseAutoGroup(supplier)||'CASH PURCHASES',t:now+1};
+      if(staffName){ entry.staffName=staffName; entry.group='STAFF PAYMENTS'; }
       if(source==='loan'){entry.loanName=loanName;entry.loanAmount=loanAmt;entry.loanT=loanT;}
       CASH.expenses=[...(CASH.expenses||[]),entry];
       const allSup=[...SUPPLIERS,...(CASH.customSuppliers||[])];
       if(supplier&&!allSup.some(n=>n.toLowerCase()===supplier.toLowerCase()))
         CASH.customSuppliers=[...(CASH.customSuppliers||[]),supplier.toUpperCase()];
-      document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value='';
+      document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; updateExpStaffField();
       ov.style.display='none';
-      await saveCash(); showToast(source==='loan'?'✅ Loan added to Petty and expense saved':'✅ Expense saved');
+      await saveCash(); showToast(source==='loan'?'✅ Loan added to counter and expense saved':'✅ Expense saved');
     }finally{ EXP_SAVE_BUSY=false; saveBtn.disabled=false; saveBtn.textContent='SAVE'; }
   };
 }
-function editExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return;
+async function editExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return;
+  await loadStaffConfig(); // latest staff added as users, for the staff select
+  const staffPay=expenseGroup(e)==='STAFF PAYMENTS'||!!e.staffName;
   openEdit('EDIT EXPENSE',[
     {key:'supplier',label:'Supplier name',value:e.supplier||''},
-    {key:'source',label:'Cash Source',value:e.source||'petty',type:'select',options:['petty','counter']},
-    {key:'amount',label:'Amount',value:e.amount,type:'number'},
-    {key:'counterAmount',label:'Counter Amount (blank/0 = bill amount)',value:e.source==='counter'?expCounterAmt(e):'',type:'number'}],async v=>{
-    CASH.counter=(CASH.counter||0)-expCounterAmt(e);
-    const ca=v.source==='counter'?(v.counterAmount>0?v.counterAmount:v.amount):0;
-    if(v.source==='counter') CASH.counter=(CASH.counter||0)+ca;
-    if(v.source==='counter') e.counterAmount=ca; else delete e.counterAmount;
-    e.supplier=v.supplier.trim()||e.supplier; e.source=v.source;
-    e.group=expenseAutoGroup(e.supplier)||(expenseGroup(e)==='CREDIT BILL PAYMENTS'?'CREDIT BILL PAYMENTS':'CASH PURCHASES');
+    ...(staffPay?[{key:'staffName',label:'Staff',value:e.staffName||'',type:'select',options:['',...staffPaymentNames(e.staffName)]}]:[]),
+    {key:'source',label:'Cash Source',value:'PETTY / COUNTER',readonly:true},
+    {key:'amount',label:'Amount',value:e.amount,type:'number'}],async v=>{
+    if(!(v.amount>0)){ showToast('Enter amount'); return; }
+    CASH.counter=(CASH.counter||0)-expCounterAmt(e)+v.amount;
+    if(v.supplier.trim()) e.supplier=normalizeSupplierName(v.supplier.trim());
+    e.source='counter'; e.counterAmount=v.amount;
+    const autoGroup=expenseAutoGroup(e.supplier);
+    const staffName=(v.staffName||'').trim();
+    if(staffPay&&staffName&&(!autoGroup||autoGroup==='STAFF PAYMENTS')){
+      e.staffName=staffName; e.group='STAFF PAYMENTS';
+    }else{
+      if(autoGroup!=='STAFF PAYMENTS') delete e.staffName;
+      e.group=autoGroup||(expenseGroup(e)==='CREDIT BILL PAYMENTS'?'CREDIT BILL PAYMENTS':'CASH PURCHASES');
+    }
     e.amount=v.amount;
     await saveCash(); showToast('✅ Expense updated'); }); }
 async function saveTempPay(){
@@ -2240,7 +2374,7 @@ async function saveTempPay(){
   const amt=Number(document.getElementById('tempPayAmount').value||0);
   if(!name){ showToast('Enter name'); return; }
   if(!(amt>0)){ showToast('Enter amount'); return; }
-  if(amt>cashMain()){ showToast('Not enough main cash'); return; }
+  if(amt>cashMain()){ showToast('Not enough counter cash'); return; }
   CASH.tempPays=[...(CASH.tempPays||[]),{name,amount:amt,returned:false,t:Date.now()}];
   document.getElementById('tempPayName').value=''; document.getElementById('tempPayAmount').value='';
   await saveCash(); showToast('✅ Temporary cash given');
@@ -2248,7 +2382,7 @@ async function saveTempPay(){
 async function returnTempPay(idx){
   const e=(CASH.tempPays||[])[idx]; if(!e||e.returned) return;
   e.returned=true; e.returnedT=Date.now();
-  await saveCash(); showToast('✅ Cash returned to main cash');
+  await saveCash(); showToast('✅ Cash returned to counter cash');
 }
 async function saveTempLoan(){
   const name=document.getElementById('tempLoanName').value.trim();
@@ -2261,7 +2395,7 @@ async function saveTempLoan(){
 }
 async function repayTempLoan(idx){
   const e=(CASH.tempLoans||[])[idx]; if(!e||e.repaid) return;
-  if(Number(e.amount)>cashMain()){ showToast('Not enough main cash'); return; }
+  if(Number(e.amount)>cashMain()){ showToast('Not enough counter cash'); return; }
   e.repaid=true; e.repaidT=Date.now();
   await saveCash(); showToast('✅ Temporary loan repaid');
 }
@@ -2291,7 +2425,7 @@ async function bankToMain(){
   CASH[bankKey(account)]=bankBal(account)-amt;
   CASH.bankToMain=(CASH.bankToMain||0)+amt; CASH.bankMainEntries=[...(CASH.bankMainEntries||[]),{amount:amt,account,t:Date.now()}];
   document.getElementById('bankMainAmt').value='';
-  await saveCash(); showToast('✅ Added from bank to main cash');
+  await saveCash(); showToast('✅ Added from bank to counter cash');
 }
 async function saveIncome(){
   const from=document.getElementById('incFrom').value.trim();
@@ -2303,40 +2437,78 @@ async function saveIncome(){
   document.getElementById('incFrom').value=''; document.getElementById('incAmount').value='';
   await saveCash(); showToast('✅ Income saved');
 }
-async function adminEditPetty(){
+async function adminEditPetty(){ // ADMIN ADD TO COUNTER (opening cash given to counter)
+  const raw=document.getElementById('adminPettyAmt').value;
   await loadCash();
-  const amt=Number(document.getElementById('adminPettyAmt').value);
-  if(!(amt>=0)||document.getElementById('adminPettyAmt').value===''){ showToast('Enter amount'); return; }
-  CASH.petty=(CASH.petty||0)+amt; if(!CASH.dayOpen&&CASH.petty>0){ CASH.openingChange=300; CASH.dayStartT=Date.now(); } CASH.dayOpen=CASH.petty>0;
+  const amt=Number(raw);
+  if(!(amt>0)||raw===''){ showToast('Enter amount'); return; }
+  if(CASH.dayOpen&&dayShifts().length){ showToast('Shift 1 closed - use ADD COUNTER SHIFT 2'); return; }
+  const opening=!CASH.dayOpen;
+  CASH.petty=(CASH.petty||0)+amt;
+  if(opening){ CASH.openingChange=300; CASH.dayStartT=Date.now(); CASH.lastCounterCloseT=CASH.dayStartT; }
+  CASH.dayOpen=CASH.petty>0;
   document.getElementById('adminPettyAmt').value='';
-  await saveCash(); showToast('✅ Petty cash added. Total AED '+fmt(CASH.petty));
+  await saveCash(); showToast('✅ Added to counter. Opening given AED '+fmt(CASH.petty));
+}
+async function addCounterShift2(){ // give Shift 1 closing cash back to counter for Shift 2
+  const raw=document.getElementById('adminShift2Amt').value;
+  await loadCash();
+  const shifts=dayShifts();
+  if(!CASH.dayOpen||shifts.length!==1){ showToast('Available after Shift 1 close, before Shift 2 close'); return; }
+  if(shift2Added()){ showToast('Shift 2 cash already given to counter'); return; }
+  const amt=raw.trim()===''?Number(shifts[0].cash||0):Number(raw);
+  if(!(amt>=0)){ showToast('Enter amount'); return; }
+  // Recorded in counterAdds only: petty/counter totals untouched, so
+  // nothing counts twice; subtracted as cash given at Shift 2 close.
+  CASH.counterAdds=[...(CASH.counterAdds||[]),{amount:amt,shift:2,fromShiftT:shifts[0].t,t:Date.now()}];
+  const el=document.getElementById('adminShift2Amt'); el.value=''; delete el.dataset.forShift;
+  await saveCash(); showToast('✅ ADD COUNTER SHIFT 2 saved');
+}
+function editCounterAdd(t){ const e=(CASH.counterAdds||[]).find(x=>x.t===t); if(!e) return;
+  openEdit('EDIT ADD COUNTER SHIFT 2',[{key:'amount',label:'Cash given to counter (Shift 2)',value:e.amount,type:'number'}],async v=>{
+    if(!(v.amount>=0)){ showToast('Enter amount'); return; }
+    e.amount=v.amount; // counterAdds only, totals untouched
+    await saveCash(); showToast('✅ ADD COUNTER SHIFT 2 saved'); }); }
+function deleteCounterAdd(t){ const e=(CASH.counterAdds||[]).find(x=>x.t===t); if(!e) return;
+  confirmEdit('Delete ADD COUNTER SHIFT 2 entry?',async()=>{ CASH.counterAdds=(CASH.counterAdds||[]).filter(x=>x.t!==t); await saveCash(); showToast('🗑 ADD COUNTER SHIFT 2 deleted'); }); }
+function toggleCcChangeEdit(){
+  const el=document.getElementById('ccChange'); if(!el) return;
+  el.readOnly=!el.readOnly;
+  el.classList.toggle('opacity-70',el.readOnly);
+  if(!el.readOnly){ el.focus(); el.select(); }
+  renderCash();
 }
 async function closeCounter(){
   const cash=Number(document.getElementById('ccCash').value||0), cardMag=Number(document.getElementById('ccCardMag').value||0), cardNet=Number(document.getElementById('ccCardNet').value||0), card=cardMag+cardNet, sys=Number(document.getElementById('ccSystem').value||0);
+  const changeEl=document.getElementById('ccChange');
+  if(!changeEl||changeEl.value.trim()===''||Number(changeEl.value)<0){ showToast('Enter counter change'); return; }
   if(!(sys>0)){ showToast('Enter system sale'); return; }
-  const toPetty=counterToPetty();
-  const total=cash+card+toPetty, diff=total-sys;
+  const counterChange=Number(changeEl.value);
+  const addback=currentAddback(), given=currentGiven();
+  const total=cash+card+addback-given, diff=total-sys;
   const status=Math.abs(diff)<0.005?'✅ MATCHED':diff<0?'🔴 SHORT '+fmt(-diff):'🟡 EXCESS '+fmt(diff);
-  CASH.counterCloses=[...(CASH.counterCloses||[]),{cash,card,cardMag,cardNet,toPetty,system:sys,total,diff,status,t:Date.now()}];
-  CASH.lastCounterCloseT=Date.now();
+  const now=Date.now();
+  CASH.counterCloses=[...(CASH.counterCloses||[]),{cash,card,cardMag,cardNet,toPetty:addback,cashGiven:given,counterChange,system:sys,total,diff,status,t:now}];
+  CASH.lastCounterCloseT=now;
   document.getElementById('ccCash').value=''; document.getElementById('ccCardMag').value=''; document.getElementById('ccCardNet').value=''; document.getElementById('ccSystem').value='';
+  if(changeEl){ changeEl.readOnly=true; changeEl.classList.add('opacity-70'); changeEl.value=fmt(counterChange); }
   await saveCash(); showToast('✅ Counter closed - '+status);
 }
 function closeDay(){
   if(!CASH.dayOpen){ showToast('Day is not open'); return; }
   const pst=physicalCashState();
   if(!pst.matched){ showToast(pst.entered?'Physical cash not matched - day cannot close':'Enter physical cash first'); return; }
-  openEdit('Close today? Income, counter and expenses will reset. Next day opens by entering petty cash.',[],async()=>{
+  openEdit('Close today? Income, PETTY / COUNTER and expenses will reset. Next day opens by ADD TO COUNTER.',[],async()=>{
   const totalExp=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
-  const dayShifts=(CASH.counterCloses||[]).filter(d=>d.t>(CASH.dayStartT||0));
-  const dayCard=dayShifts.reduce((a,d)=>a+Number(d.card||0),0);
-  const dayCardMag=dayShifts.reduce((a,d)=>a+Number(d.cardMag||0),0);
-  const dayCardNet=dayShifts.reduce((a,d)=>a+Number(d.cardNet||0),0);
+  const closedShifts=dayShifts();
+  const dayCard=closedShifts.reduce((a,d)=>a+Number(d.card||0),0);
+  const dayCardMag=closedShifts.reduce((a,d)=>a+Number(d.cardMag||0),0);
+  const dayCardNet=closedShifts.reduce((a,d)=>a+Number(d.cardNet||0),0);
   const R=pettyReport();
   CASH.bankMagBalance=(CASH.bankMagBalance||0)+dayCardMag;
   CASH.bankNetBalance=(CASH.bankNetBalance||0)+dayCardNet;
-  CASH.days=[...(CASH.days||[]),{date:new Date().toLocaleDateString(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,bankMagBalance:CASH.bankMagBalance,bankNetBalance:CASH.bankNetBalance,bankBalance:bankTotal(),openingChange:CASH.openingChange||0,report:{grand:R.grand,totalExp:R.totalExp,cashOffice:R.cashOffice,cashTotal:R.cashTotal,system:R.system,reportTotal:R.reportTotal,expected:R.expected,diff:R.diff,tempCR:R.tempCR,tempDB:R.tempDB},t:Date.now(),snapshot:{petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expenses:CASH.expenses||[],incomes:CASH.incomes||[],transfers:CASH.transfers||[],bankToMain:CASH.bankToMain||0,bankMainEntries:CASH.bankMainEntries||[],openingChange:CASH.openingChange||0,dayStartT:CASH.dayStartT||0,lastCounterCloseT:CASH.lastCounterCloseT||0}}];
-  CASH.petty=0; CASH.openingChange=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.lastCounterCloseT=Date.now();
+  CASH.days=[...(CASH.days||[]),{date:new Date().toLocaleDateString(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,bankMagBalance:CASH.bankMagBalance,bankNetBalance:CASH.bankNetBalance,bankBalance:bankTotal(),openingChange:CASH.openingChange||0,counterChange:finalChange(),report:{grand:R.grand,totalExp:R.totalExp,cashOffice:R.cashOffice,cashTotal:R.cashTotal,system:R.system,reportTotal:R.reportTotal,expected:R.expected,diff:R.diff,tempCR:R.tempCR,tempDB:R.tempDB},t:Date.now(),snapshot:{petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expenses:CASH.expenses||[],incomes:CASH.incomes||[],transfers:CASH.transfers||[],bankToMain:CASH.bankToMain||0,bankMainEntries:CASH.bankMainEntries||[],openingChange:CASH.openingChange||0,counterAdds:CASH.counterAdds||[],dayStartT:CASH.dayStartT||0,lastCounterCloseT:CASH.lastCounterCloseT||0}}];
+  CASH.petty=0; CASH.openingChange=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.counterAdds=[]; CASH.lastCounterCloseT=Date.now();
   const pe=document.getElementById('physicalCash'); if(pe) pe.value='';
   await saveCash(); showToast('✅ Day closed'); },'CLOSE DAY');
 }
