@@ -26,8 +26,10 @@
 button{border-radius:999px}
 #homeScreen{background:radial-gradient(circle at 85% 10%,rgba(190,40,60,.55),transparent 45%),radial-gradient(circle at 10% 90%,rgba(70,90,200,.5),transparent 50%),linear-gradient(150deg,#171233,#3b1535 45%,#1d2a5e)}
 .loginGlass{background:linear-gradient(155deg,rgba(120,60,140,.45),rgba(190,50,70,.35) 45%,rgba(90,120,230,.45));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.25);border-radius:36px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
-.loginField{background:transparent!important;border:0;border-bottom:1px solid rgba(255,255,255,.75);border-radius:0;padding:10px 2px;color:#fff;outline:none;width:100%}
+.loginField{background:transparent!important;box-shadow:none!important;-webkit-box-shadow:0 0 0 1000px transparent inset!important;transition:background-color 9999s ease-in-out 0s;border:0;border-bottom:1px solid rgba(255,255,255,.75);border-radius:0;padding:10px 2px;color:#fff;outline:none;width:100%}
 .loginField::placeholder{color:rgba(255,255,255,.85)}
+.loginField:focus,.loginField:focus-visible{outline:none!important;box-shadow:none!important;border-bottom-color:rgba(255,255,255,.75)!important}
+.loginField:-webkit-autofill,.loginField:-webkit-autofill:focus{-webkit-text-fill-color:#fff!important;-webkit-box-shadow:0 0 0 1000px rgba(70,40,90,.0) inset!important;caret-color:#fff}
 html.nativeEmbed #homeLogin,html.nativeEmbed #homeTitle{display:none!important}
 html.nativeEmbed .wmItemHeader{display:none!important}
 html.nativeEmbed #profileScreen>div:first-child{display:none!important}
