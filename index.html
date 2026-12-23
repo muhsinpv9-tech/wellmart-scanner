@@ -3,15 +3,15 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.svg?v=20261223z37">
+<link rel="apple-touch-icon" href="icon.svg?v=20261223z38">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WELL MART">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z37">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=20261223z38">
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261223z37';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261223z38';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -100,7 +100,8 @@ body.cust .cat-tab.active,body.cust .group-tab.active{border:1px solid #0F7AB9!i
 body.cust .group-tab.active{border-color:#f59e0b!important}
 body.cust .deal-tab.active{border:1px solid #E30613!important}
 body.cust .biz-tab{padding:0;overflow:hidden;border:1px solid #cfe3f2;background:#fff;line-height:0}
-body.cust .biz-tab img{width:100%;height:64px;object-fit:cover;display:block}
+body.cust .biz-tab img{width:100%;height:64px;object-fit:contain;display:block}
+body.cust .biz-tab:nth-child(1){background:#06231a}body.cust .biz-tab:nth-child(2){background:#f3e2c7}body.cust .biz-tab:nth-child(3){background:#f7df9e}
 body.cust .biz-tab.active{border:1px solid #0F7AB9;box-shadow:0 0 0 1px #0F7AB9}
 body.cust .offer-card{border:1px solid #d7e7f3;height:253px}
 body.cust .offer-card .card-name{height:32px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -302,7 +303,7 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
  </section>
  <section id="tab-offers">
   <div id="shopBanner" class="rounded-xl overflow-hidden mb-3" style="background:linear-gradient(135deg,#7d0a1e,#2b050d);min-height:120px"><div id="bannerSlides"><div class="banner-slide active" data-banner-id="default-banner" data-banner-type="video"><video id="shopBannerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="WellMart Supermarket" style="display:block;width:100%;height:100%;aspect-ratio:720/268;object-fit:cover;background:#111;pointer-events:none"></video></div></div><div id="bannerDots"></div><div id="bannerDefaultHolder" style="display:none"></div></div>
-  <script async src="default-banner.js?v=20261223z37"></script>
+  <script async src="default-banner.js?v=20261223z38"></script>
   <div id="bizTabs" class="biz-tabs hidden" role="tablist" aria-label="Businesses"></div>
    <div id="catTabs" class="cat-tabs" role="tablist" aria-label="Categories"></div>
   <div id="groupTabs" class="group-tabs hidden" role="tablist" aria-label="Groups"></div>
@@ -4187,7 +4188,7 @@ function checkNewOrders(){
 function showOrderNotification(o){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const title='🔔 New Well Mart Order';
- const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z37',badge:'icon.svg?v=20261223z37',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
+ const opts={body:(o.name||o.customer||'Customer')+' • '+money(o.total)+' • '+(o.mobile||o.phone||''),icon:'icon.svg?v=20261223z38',badge:'icon.svg?v=20261223z38',tag:'wellmart-order-'+o.id,renotify:true,vibrate:[200,100,200],data:{url:'shop.html?admin=1'}};
  if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});}
  else{try{new Notification(title,opts);}catch(e){}}
 }
