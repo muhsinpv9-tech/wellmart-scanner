@@ -2073,13 +2073,13 @@ function pettyReport(){
     const tempLoan=calc?calc.tempLoan:0;
     const addback=calc?calc.addback:Number(d.toPetty||0);
     const given=calc?calc.given:0;
-    const cashTotal=addback-given+Number(d.cash||0);
+    const cashTotal=addback-given+Number(d.cash||0)-(d.drawerChangeMinus?Number(d.counterChange||0):0);
     const total=d.counterChange!=null
-      ?Number(d.counterChange)+Number(d.cash||0)+Number(d.card||0)+payments+tempCredit-cashToCounter-tempLoan
+      ?(d.drawerChangeMinus?-Number(d.counterChange):Number(d.counterChange))+Number(d.cash||0)+Number(d.card||0)+payments+tempCredit-cashToCounter-tempLoan
       :cashTotal;
     shiftRows.push({n:d.shift?Number(d.shift):i+1,running:false,unified,payments,tempCredit,cashToCounter,tempLoan,addback,given,cashTotal,
       details:unified?paymentDetailsForCtx(ctx):(d.paymentDetails||[]),
-      cashier:d.cashier||d.shiftName||'',change:d.counterChange!=null?Number(d.counterChange):Number(CASH.openingChange||0),
+      cashier:d.cashier||d.shiftName||'',drawerChangeMinus:!!d.drawerChangeMinus,change:d.counterChange!=null?Number(d.counterChange):Number(CASH.openingChange||0),
       closing:Number(d.cash||0),total,cardMag:Number(d.cardMag||0),cardNet:Number(d.cardNet||0),card:Number(d.card||0),
       system:Number(d.system||0),status:d.status||''});
     shiftTotals+=cashTotal; since=d.t; });
@@ -2153,7 +2153,7 @@ function dailyReportSections(){
   const R=pettyReport(), S=[];
   const sec=(title,rows)=>S.push({title,rows});
   sec('OPENING',[['Opening Balance (Cash Given to Counter)',CASH.petty],['Counter Change (kept in counter)',R.floatIn],['CASH IN HAND',(CASH.petty||0)+R.floatIn,1]]);
-  R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?(x.paused?' (TEMPORARY CLOSED)':' (RUNNING)'):'')+(x.cashier?' - '+x.cashier:''),[['Counter Change',x.change],['Shift Closing Cash',x.closing],['Card - Magnetic',x.cardMag],['Card - Network',x.cardNet],['Total Card Sale',x.card],[paymentsLabel(x.n),x.payments],...(x.details||[]).map(d=>['  '+d.label,d.amount]),['Temp Credit (Give Loan)',x.tempCredit||0],['System Sale',x.system],[cashToCounterLabel(x.n),-(x.cashToCounter||0)],['Temp Loan (Get Cash Loan)',-(x.tempLoan||0)],['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Difference',x.status||'RUNNING',1,'status'],['Cashier: '+(x.cashier||'-'),x.cashier||'-',0,'status']]));
+  R.shifts.forEach(x=>sec('SHIFT '+x.n+(x.running?(x.paused?' (TEMPORARY CLOSED)':' (RUNNING)'):'')+(x.cashier?' - '+x.cashier:''),[['Counter Change',x.change],['Shift Closing Cash',x.closing],['Card - Magnetic',x.cardMag],['Card - Network',x.cardNet],['Total Card Sale',x.card],[paymentsLabel(x.n),x.payments],...(x.details||[]).map(d=>['  '+d.label,d.amount]),['Temp Credit (Give Loan)',x.tempCredit||0],['System Sale',x.system],[cashToCounterLabel(x.n),-(x.cashToCounter||0)],['Temp Loan (Get Cash Loan)',-(x.tempLoan||0)],...(x.drawerChangeMinus?[['Less: Counter Change (kept in drawer)',-x.change]]:[]),['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Difference',x.status||'RUNNING',1,'status'],['Cashier: '+(x.cashier||'-'),x.cashier||'-',0,'status']]));
   const startDiffs=shiftStartDiffs();
   if(startDiffs.length) sec('SHIFT START DIFFERENCE',startDiffs.map(r=>[shiftStartDiffLine(r),Number(r.startDiff)<0?'SHORT':'EXCESS',1,'status']));
   sec('GRAND TOTAL',[['Opening Balance + Shift Totals',dispBal(R.grand),1]]);
@@ -2246,7 +2246,7 @@ function recomputeShifts(){
       d.paymentDetails=paymentDetailsForCtx(ctx);
       if(!d.cashier) d.cashier=d.shiftName||'';
       d.toPetty=calc.addback; d.cashGiven=calc.given;
-      d.total=(d.counterChange!=null?Number(d.counterChange):0)+Number(d.cash||0)+Number(d.card||0)+calc.payments+calc.tempCredit-calc.cashToCounter-calc.tempLoan;
+      d.total=(d.counterChange!=null?(d.drawerChangeMinus?-Number(d.counterChange):Number(d.counterChange)):0)+Number(d.cash||0)+Number(d.card||0)+calc.payments+calc.tempCredit-calc.cashToCounter-calc.tempLoan;
       d.diff=d.total-Number(d.system||0);
       d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
     }
@@ -2358,6 +2358,7 @@ function ensureCloseLayout(rec){
   };
   const tempCreditRow=mkRow('ccTempCreditRow','TEMP CREDIT (GIVE LOAN)','ccTempCredit','text-amber-400');
   const tempLoanRow=mkRow('ccTempLoanRow','LESS: TEMP LOAN (GET CASH LOAN)','ccTempLoan','text-red-400');
+  const drawerChangeRow=mkRow('ccDrawerChangeRow','LESS: COUNTER CHANGE (KEPT IN DRAWER)','ccDrawerChange','text-red-400');
   let details=document.getElementById('ccPaymentsDetails');
   if(!details){ details=document.createElement('div'); details.id='ccPaymentsDetails'; details.className='mt-1 space-y-1'; }
   let cashier=document.getElementById('ccCashierLine');
@@ -2379,7 +2380,7 @@ function ensureCloseLayout(rec){
   // payments + details, temp credit, system, cash to counter, temp loan.
   [dyn,title,labelOf(changeFlex),changeFlex,labelOf(ccCash),ccCash,labelOf(ccMag),ccMag,
    labelOf(ccNet),ccNet,totalCardRow,paymentsRow,details,tempCreditRow,
-   labelOf(ccSystem),ccSystem,givenRow,tempLoanRow,cashier,byId('ccStatus'),closeBtn]
+   labelOf(ccSystem),ccSystem,givenRow,tempLoanRow,drawerChangeRow,cashier,byId('ccStatus'),closeBtn]
     .forEach(el=>{ if(el) card.appendChild(el); });
   return {card,dyn,details,cashier,givenRow,closeBtn};
 }
@@ -2461,7 +2462,7 @@ function renderCash(){
         +sub(paymentsLabel(x.n),x.payments)
         +(x.details||[]).map(d=>`<div class="flex justify-between gap-3 text-[12px] text-slate-400 pl-8"><span>${escHtml(d.label)}</span><span class="shrink-0">AED ${fmt(d.amount)}</span></div>`).join('')
         +sub('Temp Credit (Give Loan)',x.tempCredit||0)+sub('System Sale',x.system)
-        +sub(cashToCounterLabel(x.n),-(x.cashToCounter||0))+sub('Temp Loan (Get Cash Loan)',-(x.tempLoan||0))
+        +sub(cashToCounterLabel(x.n),-(x.cashToCounter||0))+sub('Temp Loan (Get Cash Loan)',-(x.tempLoan||0))+(x.drawerChangeMinus?sub('Less: Counter Change (kept in drawer)',-x.change):'')
         +line('Shift '+x.n+' Total',x.total,true)
         +sub('Difference: '+(x.status||'RUNNING'),0);
     });
@@ -2616,7 +2617,7 @@ function renderCash(){
     }
   }
   set('ccPayments',fmt(ccCalc.payments)); set('ccGiven',fmt(ccCalc.cashToCounter));
-  set('ccTempCredit',fmt(ccCalc.tempCredit)); set('ccTempLoan',fmt(ccCalc.tempLoan));
+  set('ccTempCredit',fmt(ccCalc.tempCredit)); set('ccTempLoan',fmt(ccCalc.tempLoan)); set('ccDrawerChange','-'+fmt(Number(document.getElementById('ccChange')?.value||0)));
   set('ccPaymentsLabel',paymentsLabel(ccN).toUpperCase());
   const ccChangeEl=document.getElementById('ccChange');
   if(ccChangeEl&&ccChangeEl.readOnly&&document.activeElement!==ccChangeEl&&!(openRec&&openRec.paused)) ccChangeEl.value=fmt(counterChangeDefault());
@@ -2624,7 +2625,7 @@ function renderCash(){
   if(ccS){
     const cash=Number(document.getElementById('ccCash')?.value||0), card=Number(document.getElementById('ccCardMag')?.value||0)+Number(document.getElementById('ccCardNet')?.value||0), sys=Number(document.getElementById('ccSystem')?.value||0); set('ccCardTotal',fmt(card));
     const counterChange=ccChangeEl&&ccChangeEl.value.trim()!==''?Number(ccChangeEl.value)||0:0;
-    const total=counterChange+cash+card+ccCalc.payments+ccCalc.tempCredit-ccCalc.cashToCounter-ccCalc.tempLoan, diff=total-sys;
+    const total=cash-counterChange+card+ccCalc.payments+ccCalc.tempCredit-ccCalc.cashToCounter-ccCalc.tempLoan, diff=total-sys;
     const cashierTxt=openRec?' • Cashier: '+(openRec.name||'-'):'';
     if(!cash&&!card&&!sys){ ccS.textContent='Enter amounts'+cashierTxt; ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-slate-700'; }
     else if(Math.abs(diff)<0.005){ ccS.textContent='✅ MATCHED - AED '+fmt(total)+cashierTxt; ccS.className='mt-3 text-center font-black rounded-xl py-3 bg-emerald-600'; }
@@ -2654,6 +2655,7 @@ function renderCash(){
           <div class="flex justify-between"><span>System Sale</span><span>AED ${fmt(d.system)}</span></div>
           <div class="flex justify-between"><span>${cashToCounterLabel(n)}</span><span>-AED ${fmt(d.cashToCounterRow!=null?d.cashToCounterRow:(d.cashGiven||0))}</span></div>
           <div class="flex justify-between"><span>Temp Loan (Get Cash Loan)</span><span>-AED ${fmt(d.tempLoanRow||0)}</span></div>
+          ${d.drawerChangeMinus?`<div class="flex justify-between"><span>Less: Counter Change (kept in drawer)</span><span>-AED ${fmt(d.counterChange||0)}</span></div>`:''}
           <div class="flex justify-between font-black"><span>Total</span><span>AED ${fmt(d.total)}</span></div>
           <div class="flex justify-between font-black text-amber-400"><span>Difference</span><span>${escHtml(d.status)}</span></div>
           <div class="flex justify-between"><span>Cashier: ${escHtml(d.cashier||d.shiftName||'-')}</span><span></span></div>
@@ -2689,7 +2691,7 @@ function editShift(t){ const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d)
   const n=d.shift?Number(d.shift):Math.max(1,dayShifts().findIndex(x=>x.t===t)+1);
   openEdit('EDIT COUNTER CLOSE - SHIFT '+n,[
     {key:'change',label:'Counter Change',value:d.counterChange!=null?d.counterChange:(CASH.openingChange||0),type:'number'},
-    {key:'cash',label:'Shift Closing Cash (without counter change)',value:d.cash||0,type:'number'},
+    {key:'cash',label:'Shift Closing Cash (total in drawer)',value:d.cash||0,type:'number'},
     {key:'mag',label:'Card Sale - Magnetic',value:d.cardMag||0,type:'number'},
     {key:'net',label:'Card Sale - Network',value:d.cardNet||0,type:'number'},
     {key:'toPetty',label:paymentsLabel(n)+' (auto)',value:d.paymentsRow!=null?d.paymentsRow:(d.toPetty||0),type:'number',readonly:true},
@@ -2701,7 +2703,7 @@ function editShift(t){ const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d)
     if(hadCounterChange) d.counterChange=v.change;
     d.system=v.system;
     if(!d.cashier) d.cashier=d.shiftName||'';
-    d.total=(hadCounterChange?Number(v.change||0):0)+v.cash+d.card+Number(d.paymentsRow!=null?d.paymentsRow:(d.toPetty||0))+Number(d.tempCredit||0)
+    d.total=(hadCounterChange?(d.drawerChangeMinus?-Number(v.change||0):Number(v.change||0)):0)+v.cash+d.card+Number(d.paymentsRow!=null?d.paymentsRow:(d.toPetty||0))+Number(d.tempCredit||0)
       -Number(d.cashToCounterRow!=null?d.cashToCounterRow:(unified?d.cashGiven:0))-Number(d.tempLoanRow||0);
     d.diff=d.total-v.system;
     d.status=Math.abs(d.diff)<0.005?'✅ MATCHED':(d.diff<0?'🔴 SHORT '+fmt(-d.diff):'🟡 EXCESS '+fmt(d.diff));
@@ -3211,7 +3213,7 @@ async function closeCounter(){
   if(!(sys>0)){ showToast('Enter system sale'); return; }
   const counterChange=Number(changeEl.value);
   const ctx=ctxForRec(rec,null), calc=shiftCalc(ctx);
-  const total=counterChange+cash+card+calc.payments+calc.tempCredit-calc.cashToCounter-calc.tempLoan, diff=total-sys;
+  const total=cash-counterChange+card+calc.payments+calc.tempCredit-calc.cashToCounter-calc.tempLoan, diff=total-sys;
   const status=Math.abs(diff)<0.005?'✅ MATCHED':diff<0?'🔴 SHORT '+fmt(-diff):'🟡 EXCESS '+fmt(diff);
   const now=Date.now();
   CASH.counterCloses=[...(CASH.counterCloses||[]),{cash,card,cardMag,cardNet,
@@ -3219,7 +3221,7 @@ async function closeCounter(){
     paymentsRow:calc.payments,tempCredit:calc.tempCredit,
     cashToCounterRow:calc.cashToCounter,tempLoanRow:calc.tempLoan,
     paymentDetails:paymentDetailsForCtx(ctx),
-    counterChange,system:sys,total,diff,status,t:now,
+    counterChange,drawerChangeMinus:true,system:sys,total,diff,status,t:now,
     shift:Number(rec.shift),shiftName:rec.name,cashier:rec.name,shiftStartT:rec.t}];
   CASH.lastCounterCloseT=now;
   document.getElementById('ccCash').value=''; document.getElementById('ccCardMag').value=''; document.getElementById('ccCardNet').value=''; document.getElementById('ccSystem').value='';
