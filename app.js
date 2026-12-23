@@ -922,12 +922,16 @@ function mappedForEmail(email,access){
   const role=(access&&access.role)||'staff';
   return {role:role,staff:name,itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:role==='admin',customerPreview:true,staffProfile:true};
 }
-const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile'};
-function permAllowed(key,mapped){ const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
+const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',utility:'utility'};
+function permAllowed(key,mapped){ if(key==='utility') return permAllowed('itemCheck',mapped)||permAllowed('customerPreview',mapped); const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
 function applyHomePermissions(){
   const mapped=mappedForEmail(HOME_EMAIL);
   document.querySelectorAll('[data-tab]').forEach(b=>{
     const key=TAB_PERM[b.getAttribute('data-tab')];
+    b.style.display=(HOME_EMAIL&&permAllowed(key,mapped))?'':'none';
+  });
+  document.querySelectorAll('[data-util]').forEach(b=>{
+    const key=TAB_PERM[b.getAttribute('data-util')];
     b.style.display=(HOME_EMAIL&&permAllowed(key,mapped))?'':'none';
   });
   const login=document.getElementById('homeLogin'), user=document.getElementById('homeUser');
@@ -993,9 +997,10 @@ async function homeLogout(){
 function hideNativeLoading(){ const el=document.getElementById('nativeLoading'); if(el) el.style.display='none'; document.documentElement.classList.remove('nativeSection'); }
 function proceedSection(target){
   hideNativeLoading();
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z63'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z63'; return; }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z65'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z65'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); }
+  else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
   else if(target==='items'){ showScreen(null); applyExportVisibility(); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
@@ -1071,7 +1076,7 @@ const STAFF_PASS_HASHES = {
 };
 function showScreen(id){
   if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
-  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen'].forEach(x=>{
+  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
     if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
@@ -1085,6 +1090,7 @@ function resetOrderFilters(){
   if(cf){ cf.innerHTML='<option value="">All Categories</option>'; cf.value=''; }
 }
 function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); return; } hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
+function backUtility(){ if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
 function openSection(name){
   if(!HOME_EMAIL){ showToast('Login first'); const e=document.getElementById('homeEmail'); if(e)e.focus(); return; }
   if(!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }

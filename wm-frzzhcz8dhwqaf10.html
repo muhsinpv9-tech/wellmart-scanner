@@ -19,7 +19,7 @@
 <script>try{var q=new URLSearchParams(location.search);if(q.get("native")==="1"){document.documentElement.classList.add("nativeEmbed");var sec=q.get("section")||"";if(sec&&sec!=="home"){document.documentElement.classList.add("nativeSection");document.documentElement.dataset.section=sec;}}}catch(e){}</script>
 <style>
 #homeScreen button[data-tab]{background:#dcfce7!important;color:#15803d!important;border:1px solid #86efac;box-shadow:none!important}
-#homeScreen button[data-tab="manage"],#homeScreen button[data-tab="check"],#homeScreen button[data-tab="customer"]{background:#e0f2fe!important;color:#155e86!important;border-color:#7dd3fc}
+#homeScreen button[data-tab="manage"],#homeScreen button[data-tab="utility"]{background:#e0f2fe!important;color:#155e86!important;border-color:#7dd3fc}
 #homeScreen button[data-tab="petty"]{background:#fef3c7!important;color:#b45309!important;border-color:#fcd34d}
 #homeScreen button[data-tab="admin"]{background:#fee2e2!important;color:#b91c1c!important;border-color:#fca5a5}
 #homeScreen button[data-tab="profile"]{background:#ede9fe!important;color:#6d28d9!important;border-color:#c4b5fd}
@@ -63,11 +63,22 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
     <button data-tab="manage" onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 MANAGE STATUS ORDER</button>
     <button data-tab="petty" onclick="openSection('petty')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-amber-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#f59e0b,#b45309)">💵 PETTY CASH</button>
     <button data-tab="admin" onclick="openSection('admin')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">🛡️ ADMIN</button>
-    <button data-tab="check" onclick="openSection('check')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-sky-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">🔎 ITEM CHECK</button>
     <button data-tab="delivery" onclick="openSection('delivery')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#128c4b,#065f46)">🛵 DELIVERY MANAGEMENT</button>
     <button data-tab="profile" onclick="openSection('profile')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">👤 STAFF PROFILE <span id="profileBadge"></span></button>
-    <button data-tab="customer" onclick="openSection('customer')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#334155,#0f172a)">👁️ CUSTOMER PREVIEW</button>
+    <button data-tab="utility" onclick="openSection('utility')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">🧰 UTILITY</button>
   </div>
+</div>
+
+<!-- UTILITY -->
+<div id="utilityScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
+  <div class="px-4 py-3 flex items-center gap-3" style="background:#e0f2fe">
+    <button onclick="backHome()" class="w-10 h-10 text-lg rounded-full bg-white font-bold shrink-0 text-sky-800 border border-sky-300">←</button>
+    <div class="font-black tracking-wide text-sm whitespace-nowrap text-sky-900">UTILITY</div>
+  </div>
+  <div class="flex-1 overflow-y-auto px-6 py-8"><div class="w-full max-w-sm mx-auto space-y-3">
+    <button data-util="check" onclick="openSection('check')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">🔎 ITEM CHECK</button>
+    <button data-util="customer" onclick="openSection('customer')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#e2e8f0;color:#334155;border:1px solid #cbd5e1">👁️ CUSTOMER PREVIEW</button>
+  </div></div>
 </div>
 
 <!-- STAFF PROFILE -->
@@ -95,7 +106,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <!-- ITEM CHECK -->
 <div id="checkScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" onclick="if(event.target.tagName!=='BUTTON')focusCheckInput()" onpointerdown="if(event.target.tagName==='BUTTON')CHECK_POINTER_AT=Date.now()">
   <div class="px-4 py-3 flex items-center gap-3" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)">
-    <button onpointerdown="event.stopPropagation();CHECK_LEAVING=true;stopItemCheck();backHome()" onclick="event.stopPropagation()" class="w-10 h-10 text-lg rounded-full bg-sky-900 font-bold text-xs whitespace-nowrap shrink-0">←</button>
+    <button onpointerdown="event.stopPropagation();CHECK_LEAVING=true;stopItemCheck();backUtility()" onclick="event.stopPropagation()" class="w-10 h-10 text-lg rounded-full bg-sky-900 font-bold text-xs whitespace-nowrap shrink-0">←</button>
     <div class="font-black tracking-wide text-sm whitespace-nowrap">ITEM CHECK</div>
     <span id="checkCount" class="ml-auto text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0"></span>
   </div>
@@ -548,7 +559,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261223z63"></script>
+<script src="app.js?v=20261223z65"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
