@@ -1953,8 +1953,6 @@ function renderCash(){
         +sub('Opening Balance',b.opening)+sub('Bank Received',b.received)+sub('Bank Payments',-b.payments)+sub('Bank to Main Cash',-b.toMain)
         +line(b.label+' BALANCE',b.closing,true);
     });
-    sec('SALE SUMMARY',[['Cash Sale (Shift Totals)',R.shifts.reduce((a,x)=>a+x.total,0)],['Card Sale - Magnetic',R.cardMag],['Card Sale - Network',R.cardNet],['TOTAL CARD SALE',R.card,1],['TOTAL SALE (CASH + CARD)',R.shifts.reduce((a,x)=>a+x.total,0)+R.card,1],['TOTAL SYSTEM SALE',R.system,1]]);
-  sec('CASH SUMMARY',[['Opening Petty',CASH.petty],['Grand Total Cash',R.grand],['Less: Expenses',-R.totalExp],['Add: Other Income',R.income],['Add: Bank to Main Cash',R.bankToMain],['Add: Temp CR',R.tempCR],['Less: Temp DB',-R.tempDB],['Office Drawer Cash',R.cashOffice],['Counter Change',R.change],['TOTAL CASH IN HAND',R.cashTotal,1]]);
   const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED':Math.abs(R.diff)<0.005?'✅ MATCHED':R.diff<0?'🔴 SHORT AED '+fmt(-R.diff)+' - CHECK TEMP GIVEN':'🟡 EXCESS AED '+fmt(R.diff)+' - CHECK TEMP LOAN TAKEN';
     h+=line('BANK RECEIVED TOTAL',R.card,true)
       +line('TOTAL SYSTEM SALE',R.system,true)
