@@ -1102,7 +1102,7 @@ function mappedForEmail(email,access){
   const role=(access&&access.role)||'staff';
   return {role:role,staff:name,itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:role==='admin',customerPreview:true,staffProfile:true};
 }
-const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',utility:'utility',viewonly:'itemViewOnly'};
+const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',utility:'utility',viewonly:'itemViewOnly',notifications:'admin'};
 function permAllowed(key,mapped){ if(HOME_EMAIL==='sruthi@wellmartdip.com'&&(key==='manageStatusOrder'||key==='utility')) return false; if(key==='itemViewOnly') return true; if(key==='utility'){ const u=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS.utility; return u!==undefined?u===true:true; } const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
 function applyHomePermissions(){
   const mapped=mappedForEmail(HOME_EMAIL);
@@ -1178,7 +1178,7 @@ async function homeLogin(){
     try{ if(remember){localStorage.setItem('wmRememberEmail',email);localStorage.setItem('wmRemember','1');} else {localStorage.removeItem('wmRememberEmail');localStorage.setItem('wmRemember','0');} }catch(e){}
     document.getElementById('homePass').value='';
     if(err) err.classList.add('hidden');
-    const done=()=>{applyHomePermissions();applyExportVisibility();};
+    const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();};
     if(r.mustChange) showForceChangePassword(done); else done();
   }catch(e){
     if(err){ err.textContent=e.message==='inactive'?'Access disabled. Contact manager.':'Login failed. Check email/password.'; err.classList.remove('hidden'); }
@@ -1187,7 +1187,7 @@ async function homeLogin(){
 async function homeLogout(){
   HOME_EMAIL=''; CURRENT_UID=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={};
   try{ if(AUTH) await AUTH.signOut(); }catch(e){}
-  applyHomePermissions(); showScreen('homeScreen');
+  applyHomePermissions(); paintNotifBadge(0); showScreen('homeScreen');
 }
 function hideNativeLoading(){ const el=document.getElementById('nativeLoading'); if(el) el.style.display='none'; document.documentElement.classList.remove('nativeSection'); }
 function proceedSection(target){
@@ -1197,6 +1197,7 @@ function proceedSection(target){
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); loadAdminCustomers(); }
   else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); startOrders(); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
+  else if(target==='notifications'){ showScreen('notificationsScreen'); loadNotifications(); }
   else if(target==='items'){ VIEW_ONLY=false; applyViewOnly(); showScreen(null); applyExportVisibility(); startOrders(); renderOrderStatus(); focusSearch(); }
   else if(target==='viewonly'){ VIEW_ONLY=true; applyViewOnly(); showScreen(null); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
@@ -1224,7 +1225,7 @@ window.__wellmartNativeAuth=async function(token,email,section){
       CURRENT_PERMISSIONS=parseDesignations(ad.exists&&ad.data().designations).length?designationRights(ad.data().designations):((ad.exists&&ad.data().permissions)||{});
     }catch(e){}
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
-    applyHomePermissions();
+    applyHomePermissions(); refreshNotifBadge();
     const target=section||'home';
     if(target==='home'){ showScreen('homeScreen'); window.__wmNativeDone=true; return; }
     if(!permAllowed(TAB_PERM[target],mapped)){ hideNativeLoading(); showScreen('homeScreen'); return; }
@@ -1250,7 +1251,7 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
       if(mapped.role==='admin') mustChange=false;
     }catch(e){}
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
-    const done=()=>{applyHomePermissions();applyExportVisibility();
+    const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();
       if(NATIVE_SECTION&&NATIVE_SECTION!=='home'&&permAllowed(TAB_PERM[NATIVE_SECTION],mapped)){window.__wmNativeDone=true;proceedSection(NATIVE_SECTION);}};
     if(mustChange) showForceChangePassword(done); else done();
   }); }catch(e){}
@@ -1260,7 +1261,7 @@ let AUTH=null;
 function isAdminLike(){ return CURRENT_ROLE==='admin'; } // new user permissions only: admin = Muhsin login
 function showScreen(id){
   if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
-  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen','attendanceScreen'].forEach(x=>{
+  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen','attendanceScreen','notificationsScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
     if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
@@ -1271,7 +1272,7 @@ function resetOrderFilters(){
   ORDER_FILTER='pending'; MARKER_FILTER='all'; STOCK_SEL={};
   OM_SORT='newest'; OM_STAFF_FILTER=''; OM_ORDERNO_FILTER='';
 }
-function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); return; } hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); }
+function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); return; } hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); refreshNotifBadge(); }
 function backUtility(){ if(HOME_EMAIL==='sruthi@wellmartdip.com'){ backHome(); return; } VIEW_ONLY=false; applyViewOnly(); if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
 function openSection(name){
   if(!HOME_EMAIL){ showToast('Login first'); const e=document.getElementById('homeEmail'); if(e)e.focus(); return; }
@@ -3514,25 +3515,44 @@ async function loadSupplierDatabase(){
     cacheSupplierDatabase();
   }catch(e){ console.error(e); }
 }
-// A new supplier typed on a payment is added to the supplier database
-// (read-modify-write, case-insensitive dedupe), not to cash-ledger.
-async function addSupplierToDatabase(name){
-  if(TEST_MODE.on&&!testModeAdmin()) return;
+// New rule (Muhsin, 2026-12-25): a NEW supplier name typed on a payment
+// is NOT added to the fixed supplier database any more. It goes to the
+// CUSTOM list (CASH.customSuppliers in cash-ledger, persisted by the
+// caller's saveCash) and stays there until Muhsin decides, and a
+// notification is created for him in pettycash/notifications. Names
+// already in the fixed database, categories/indirect, the fixed loan
+// names, excluded names (APPAM CIRNER/CORNER, WELLMART, SUPPLIER
+// PAYMENT, Give Loan customer names) and TEAM ENVIRO do nothing. A name
+// already in the custom list is not duplicated and does not notify again.
+function newSupplierDecision(name){
   const clean=String(name||'').trim().replace(/\s+/g,' ').toUpperCase();
-  if(!clean||isCategorySupplier(clean)||supplierAutoAddExcluded(clean)||/TEAM ENVIRO/i.test(clean)) return;
-  if(SUPPLIERS.some(n=>normalizeSupplierName(n).toLowerCase()===normalizeSupplierName(clean).toLowerCase())) return;
-  SUPPLIERS=[...SUPPLIERS,clean]; cacheSupplierDatabase();
+  if(!clean||isCategorySupplier(clean)||supplierAutoAddExcluded(clean)||/TEAM ENVIRO/i.test(clean)) return {action:'skip',clean};
+  const key=supplierNameKey(clean);
+  if(SUPPLIERS.some(n=>supplierNameKey(n)===key)) return {action:'skip',clean};
+  if((CASH.customSuppliers||[]).some(n=>supplierNameKey(n)===key)) return {action:'already-custom',clean};
+  return {action:'new',clean};
+}
+async function noteNewSupplier(name,amount,group){
+  if(TEST_MODE.on&&!testModeAdmin()) return;
+  const d=newSupplierDecision(name);
+  if(d.action!=='new') return;
+  if(!Array.isArray(CASH.customSuppliers)) CASH.customSuppliers=[];
+  CASH.customSuppliers=[...CASH.customSuppliers,d.clean];
+  // TEST MODE: the custom name restores with the cash-ledger snapshot
+  // when test mode is turned OFF; no real notification is written.
+  if(TEST_MODE.on) return;
   try{
     if(!initFirebase()) return;
-    const ref=DB.collection('pettycash').doc('supplier-database');
-    const doc=await ref.get();
-    const data=doc.exists?(doc.data()||{}):{};
-    let list=[]; try{ list=JSON.parse(data.suppliersJson||'[]'); }catch(e){}
-    if(!Array.isArray(list)) list=[];
-    if(!list.some(n=>String(n).trim().toUpperCase()===clean)) list.push(clean);
-    SUPPLIERS=list; cacheSupplierDatabase();
-    const now=Date.now();
-    await ref.set({suppliersJson:JSON.stringify(list),version:now,updatedAt:now},{merge:true});
+    const entry={id:'ns-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),t:Date.now(),type:'new-supplier',supplier:d.clean,amount:Number(amount||0),group:String(group||''),by:CURRENT_STAFF||'',status:'NEW'};
+    const ref=DB.collection('pettycash').doc('notifications');
+    await DB.runTransaction(async tx=>{
+      const doc=await tx.get(ref);
+      const data=doc.exists?(doc.data()||{}):{};
+      const entries=Array.isArray(data.entries)?data.entries.slice():[];
+      entries.push(entry);
+      tx.set(ref,{entries},{merge:true});
+    });
+    refreshNotifBadge();
   }catch(e){ console.error(e); }
 }
 function supplierFocus(){
@@ -3548,7 +3568,7 @@ function supplierInput(){
   if(!q){ dd.classList.add('hidden'); return; }
   const words=q.split(/\s+/);
   const seenSup=new Set();
-  const hits=[...FIXED_PAYMENT_SUPPLIERS,...SUPPLIERS,...CATEGORY_SUPPLIERS].map(normalizeSupplierName).filter(n=>{ const k=n.toUpperCase(); if(seenSup.has(k)) return false; seenSup.add(k); return true; }).filter(n=>!supplierSuggestionExcluded(n)&&(FIXED_PAYMENT_SUPPLIERS.includes(n)||!/loan/i.test(n))&&words.every(w=>n.toLowerCase().includes(w))).slice(0,30);
+  const hits=[...FIXED_PAYMENT_SUPPLIERS,...SUPPLIERS,...(CASH.customSuppliers||[]),...CATEGORY_SUPPLIERS].map(normalizeSupplierName).filter(n=>n).filter(n=>{ const k=n.toUpperCase(); if(seenSup.has(k)) return false; seenSup.add(k); return true; }).filter(n=>!supplierSuggestionExcluded(n)&&(FIXED_PAYMENT_SUPPLIERS.includes(n)||!/loan/i.test(n))&&words.every(w=>n.toLowerCase().includes(w))).slice(0,30);
   dd.innerHTML=hits.length?hits.map(n=>`<button type="button" onmousedown="pickSupplier(this.dataset.n)" data-n="${escHtml(n)}" class="w-full text-left px-3 py-2.5 text-sm font-bold border-b border-slate-700 last:border-0">${escHtml(n)}</button>`).join('')
     :'<div class="px-3 py-2.5 text-sm text-slate-400">No supplier found</div>';
   dd.classList.remove('hidden');
@@ -3558,6 +3578,97 @@ function pickSupplier(name){
   document.getElementById('supplierDropdown').classList.add('hidden');
   updateExpStaffField();
   document.getElementById(normalizeSupplierName(name)===STAFF_CAT?'expStaff':'expAmount').focus();
+}
+
+// ===== NOTIFICATIONS (admin only) =====
+// Aggregates pettycash/notifications (new-supplier entries) and
+// pettycash/crm-feedback (customer FEEDBACK / SUGGESTION), status!=='DONE',
+// newest first. Badge = total of both. Fetched only when the logged-in
+// account is admin-permitted (TAB_PERM notifications:'admin').
+function notifAdminAllowed(){ return !!HOME_EMAIL&&permAllowed('admin',mappedForEmail(HOME_EMAIL)); }
+function paintNotifBadge(n){
+  const b=document.getElementById('notifBadge'); if(!b) return;
+  b.textContent=n>0?String(n):'';
+  b.style.display=n>0?'':'none';
+}
+async function fetchNotificationItems(){
+  if(!initFirebase()) return [];
+  const docs=await Promise.all([
+    DB.collection('pettycash').doc('notifications').get(),
+    DB.collection('pettycash').doc('crm-feedback').get()
+  ]);
+  const entriesOf=doc=>(doc.exists&&doc.data()&&Array.isArray(doc.data().entries))?doc.data().entries:[];
+  const sup=entriesOf(docs[0]).filter(x=>x&&x.status!=='DONE').map(x=>({...x,_kind:'supplier'}));
+  const fb=entriesOf(docs[1]).filter(x=>x&&x.status!=='DONE').map(x=>({...x,_kind:'feedback'}));
+  return [...sup,...fb].sort((a,b)=>Number(b.t||0)-Number(a.t||0));
+}
+let NOTIF_BADGE_BUSY=false;
+async function refreshNotifBadge(){
+  if(!notifAdminAllowed()){ paintNotifBadge(0); return; }
+  if(NOTIF_BADGE_BUSY) return;
+  NOTIF_BADGE_BUSY=true;
+  try{ const items=await fetchNotificationItems(); paintNotifBadge(items.length); }
+  catch(e){ console.error(e); }
+  finally{ NOTIF_BADGE_BUSY=false; }
+}
+function notifWhen(t){ return t?new Date(t).toLocaleString():''; }
+function notifCardHtml(x){
+  const enc=encodeURIComponent(String(x.id||'')).replace(/'/g,'%27');
+  const btn='<button type="button" onclick="markNotifDone(\''+x._kind+'\',\''+enc+'\',this)" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">✅ MARK DONE</button>';
+  if(x._kind==='supplier'){
+    return '<div class="bg-slate-800 border border-amber-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">🆕 NEW SUPPLIER</div>'
+      +'<div class="font-black mt-1">'+escHtml(x.supplier||'')+'</div>'
+      +'<div class="text-sm font-bold text-slate-300">AED '+escHtml(fmt(x.amount))+(x.group?' • '+escHtml(x.group):'')+'</div>'
+      +'<div class="text-[11px] text-slate-400 mt-1">'+(x.by?'By '+escHtml(x.by)+' • ':'')+escHtml(notifWhen(x.t))+'</div>'
+      +btn+'</div>';
+  }
+  const kind=String(x.kind||'FEEDBACK').toUpperCase()==='SUGGESTION'?'💡 SUGGESTION':'💬 FEEDBACK';
+  return '<div class="bg-slate-800 border border-sky-500/50 rounded-2xl p-3">'
+    +'<div class="font-black text-sm">'+kind+'</div>'
+    +'<div class="font-black mt-1">'+escHtml(x.name||'Customer')+(x.mobile?' • '+escHtml(x.mobile):'')+'</div>'
+    +(x.message?'<div class="text-sm font-bold text-slate-300 mt-1" style="white-space:pre-wrap">'+escHtml(x.message)+'</div>':'')
+    +'<div class="text-[11px] text-slate-400 mt-1">'+escHtml(notifWhen(x.t))+'</div>'
+    +btn+'</div>';
+}
+async function loadNotifications(){
+  const el=document.getElementById('notifList'); if(!el) return;
+  el.innerHTML='<div class="text-center text-sm font-bold text-slate-400 py-6">LOADING…</div>';
+  try{
+    const items=await fetchNotificationItems();
+    paintNotifBadge(items.length);
+    el.innerHTML=items.length?items.map(notifCardHtml).join('')
+      :'<div class="text-center font-black text-slate-300 py-10">✅ NO NEW NOTIFICATIONS</div>';
+  }catch(e){
+    console.error(e);
+    el.innerHTML='<div class="text-center font-black text-red-300 py-10">⚠️ COULD NOT LOAD NOTIFICATIONS - CHECK INTERNET</div>';
+  }
+}
+async function markNotifDone(kind,encId,btn){
+  const id=decodeURIComponent(encId||'');
+  if(btn) btn.disabled=true;
+  try{
+    if(!initFirebase()) throw new Error('No connection');
+    const ref=DB.collection('pettycash').doc(kind==='supplier'?'notifications':'crm-feedback');
+    await DB.runTransaction(async tx=>{
+      const doc=await tx.get(ref);
+      const data=doc.exists?(doc.data()||{}):{};
+      const entries=Array.isArray(data.entries)?data.entries.slice():[];
+      let changed=false;
+      const next=entries.map(x=>{
+        if(x&&String(x.id||'')===id&&x.status!=='DONE'){ changed=true; return {...x,status:'DONE'}; }
+        return x;
+      });
+      if(changed) tx.set(ref,{entries:next},{merge:true});
+    });
+    showToast('✅ MARKED DONE');
+  }catch(e){
+    console.error(e);
+    showToast('⚠️ Could not mark done - try again');
+    if(btn) btn.disabled=false;
+    return;
+  }
+  await loadNotifications();
 }
 
 function paymentPopup(title,sub,bodyHtml){
@@ -3831,6 +3942,7 @@ async function saveExpense(){
     EXP_SAVE_BUSY=true;
     try{
       updateExpenseEntry(e,supplier,amt,staffName,nowCat?{payType,remark}:{},hasLoan?'loan':'counter',loanName,loanAmt);
+      await noteNewSupplier(supplier,amt,expenseGroup(e));
       finishCashEdit();
       await saveCash(); showToast('✅ Expense updated');
     }finally{ EXP_SAVE_BUSY=false; }
@@ -3957,7 +4069,7 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
         const e=cashEditEntry();
         if(!e){ err.textContent='Entry not found'; return; }
         updateExpenseEntry(e,supplier,amt,staffName,extra,source,loanName,loanAmt);
-        await addSupplierToDatabase(supplier);
+        await noteNewSupplier(supplier,amt,expenseGroup(e));
         finishCashEdit();
         ov.style.display='none';
         await saveCash(); showToast(source==='loan'?'✅ Cash loan and expense updated':'✅ Expense updated');
@@ -3975,7 +4087,7 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
       if(staffName){ entry.staffName=staffName; entry.group=STAFF_CAT; }
       if(source==='loan'){entry.loanName=loanName;entry.loanAmount=loanAmt;entry.loanT=loanT;}
       CASH.expenses=[...(CASH.expenses||[]),entry];
-      await addSupplierToDatabase(supplier);
+      await noteNewSupplier(supplier,amt,entry.group);
       document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; updateExpStaffField();
       ov.style.display='none';
       await saveCash(); showToast(source==='loan'?'✅ Cash loan added to counter and expense saved':'✅ Expense saved');
