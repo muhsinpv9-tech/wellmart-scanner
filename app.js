@@ -1178,7 +1178,7 @@ async function homeLogin(){
     try{ if(remember){localStorage.setItem('wmRememberEmail',email);localStorage.setItem('wmRemember','1');} else {localStorage.removeItem('wmRememberEmail');localStorage.setItem('wmRemember','0');} }catch(e){}
     document.getElementById('homePass').value='';
     if(err) err.classList.add('hidden');
-    const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();};
+    const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();maybeOpenRequestedSection(r.mapped);};
     if(r.mustChange) showForceChangePassword(done); else done();
   }catch(e){
     if(err){ err.textContent=e.message==='inactive'?'Access disabled. Contact manager.':'Login failed. Check email/password.'; err.classList.remove('hidden'); }
@@ -1192,8 +1192,8 @@ async function homeLogout(){
 function hideNativeLoading(){ const el=document.getElementById('nativeLoading'); if(el) el.style.display='none'; document.documentElement.classList.remove('nativeSection'); }
 function proceedSection(target){
   hideNativeLoading();
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261223z65'; return; }
-  if(target==='customer'){ location.href='index.html?preview=1&v=20261223z65'; return; }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261225z3'; return; }
+  if(target==='customer'){ location.href='index.html?preview=1&v=20261225z3'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); loadAdminCustomers(); }
   else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); startOrders(); }
   else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
@@ -1203,6 +1203,12 @@ function proceedSection(target){
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
   else if(target==='petty'){ showScreen('pettyScreen'); applyCashTabPermissions(); loadCash(); }
   else enterManage();
+}
+/* Web-only return route (e.g. Customer Preview back button): only the
+   Utility menu may be requested, and only after login + permission. */
+const OPEN_SECTION=(()=>{try{return new URLSearchParams(location.search).get('open')||'';}catch(e){return '';}})();
+function maybeOpenRequestedSection(mapped){
+  if(OPEN_SECTION==='utility'&&HOME_EMAIL&&permAllowed(TAB_PERM.utility,mapped)) proceedSection('utility');
 }
 /* Native app bridge: token is verified with Firebase, never taken from URL. */
 const NATIVE_SECTION=(()=>{try{const q=new URLSearchParams(location.search);return q.get('native')==='1'?(q.get('section')||'home'):'';}catch(e){return '';}})();
@@ -1251,7 +1257,7 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
       if(mapped.role==='admin') mustChange=false;
     }catch(e){}
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
-    const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();
+    const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();maybeOpenRequestedSection(mapped);
       if(NATIVE_SECTION&&NATIVE_SECTION!=='home'&&permAllowed(TAB_PERM[NATIVE_SECTION],mapped)){window.__wmNativeDone=true;proceedSection(NATIVE_SECTION);}};
     if(mustChange) showForceChangePassword(done); else done();
   }); }catch(e){}
