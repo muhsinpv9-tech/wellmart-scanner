@@ -1590,8 +1590,8 @@ function renderProfileHome(){
   else if(req&&req.status==='approved')status='<button class="w-full py-3.5 rounded-full font-black bg-emerald-100 text-emerald-800 border border-emerald-300">✅ APPROVED</button>';
   else if(req&&req.status==='rejected')status='<button class="w-full py-3.5 rounded-full font-black bg-red-100 text-red-800 border border-red-300">❌ REJECTED</button>';
   home.innerHTML=created
-    ? '<button onclick="toggleProfileView()" class="w-full py-4 rounded-full font-black tracking-wide bg-violet-100 text-violet-800 border border-violet-300">👤 VIEW PROFILE</button>'+status
-    : '<button onclick="toggleProfileEdit(true)" class="w-full py-4 rounded-full font-black tracking-wide bg-violet-100 text-violet-800 border border-violet-300">➕ CREATE PROFILE</button>';
+    ? '<button onclick="toggleProfileView()" class="w-full py-3.5 rounded-full font-black tracking-wide bg-violet-100 text-violet-800 border border-violet-300">👤 VIEW PROFILE</button>'+status
+    : '<button onclick="toggleProfileEdit(true)" class="w-full py-3.5 rounded-full font-black tracking-wide bg-violet-100 text-violet-800 border border-violet-300">➕ CREATE PROFILE</button>';
 }
 function toggleProfileView(){
   const v=document.getElementById('profileView'); if(!v)return;

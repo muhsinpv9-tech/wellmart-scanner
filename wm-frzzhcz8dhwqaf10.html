@@ -125,26 +125,20 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 
 <!-- UTILITY -->
 <div id="utilityScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
-  <div class="px-4 py-3 flex items-center gap-3" style="background:#e0f2fe">
-    <button onclick="backHome()" class="w-10 h-10 text-lg rounded-full bg-white font-bold shrink-0 text-sky-800 border border-sky-300">←</button>
-    <div class="font-black tracking-wide text-sm whitespace-nowrap text-sky-900">UTILITY</div>
-  </div>
-  <div class="flex-1 overflow-y-auto px-6 py-8"><div class="w-full max-w-sm mx-auto space-y-3">
-    <button data-util="viewonly" onclick="openSection('viewonly')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#dcfce7;color:#166534;border:1px solid #86efac">👁 ITEM VIEW ONLY</button>
-    <button data-util="check" onclick="openSection('check')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">🔎 ITEM CHECK</button>
-    <button data-util="customer" onclick="openSection('customer')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#e2e8f0;color:#334155;border:1px solid #cbd5e1">👁️ CUSTOMER PREVIEW</button>
-    <button onclick="openAttendance()" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d">🗓️ ATTENDANCE</button>
-    <button onclick="openOrderHistory()" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🧾 ORDER HISTORY</button>
+  <div class="px-4 pt-4 pb-1 flex items-center gap-3"><button type="button" onclick="backHome()" title="Back" aria-label="Back" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button><div class="font-black tracking-wide text-xl">🧰 UTILITY</div></div>
+  <div class="flex-1 overflow-y-auto p-4"><div class="w-full max-w-3xl mx-auto space-y-3">
+    <button data-util="viewonly" onclick="openSection('viewonly')" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#dcfce7;color:#166534;border:1px solid #86efac">👁 ITEM VIEW ONLY</button>
+    <button data-util="check" onclick="openSection('check')" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">🔎 ITEM CHECK</button>
+    <button data-util="customer" onclick="openSection('customer')" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#e2e8f0;color:#334155;border:1px solid #cbd5e1">👁️ CUSTOMER PREVIEW</button>
+    <button onclick="openAttendance()" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d">🗓️ ATTENDANCE</button>
+    <button onclick="openOrderHistory()" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🧾 ORDER HISTORY</button>
   </div></div>
 </div>
 
 <!-- ATTENDANCE -->
 <div id="attendanceScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
-  <div class="px-4 py-3 flex items-center gap-3" style="background:#fef3c7">
-    <button onclick="backUtility()" class="w-10 h-10 text-lg rounded-full bg-white font-bold shrink-0 text-amber-800 border border-amber-300">←</button>
-    <div class="font-black tracking-wide text-sm whitespace-nowrap text-amber-900">🗓️ ATTENDANCE</div>
-  </div>
-  <div class="flex-1 overflow-y-auto px-4 py-4"><div class="max-w-3xl mx-auto space-y-3">
+  <div class="px-4 pt-4 pb-1 flex items-center gap-3"><button type="button" onclick="backUtility()" title="Back" aria-label="Back" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button><div class="font-black tracking-wide text-xl">🗓️ ATTENDANCE</div></div>
+  <div class="flex-1 overflow-y-auto p-4"><div class="max-w-3xl mx-auto space-y-3">
     <div id="attDate" class="text-center font-black"></div>
     <div class="flex gap-2">
       <button onclick="markAttendance('PRESENT')" class="flex-1 py-3.5 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:2px solid #86efac">✅ MARK PRESENT</button>
@@ -160,11 +154,8 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 
 <!-- ORDER HISTORY -->
 <div id="orderHistoryScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
-  <div class="px-4 py-3 flex items-center gap-3" style="background:#dcfce7">
-    <button onclick="backUtility()" class="w-10 h-10 text-lg rounded-full bg-white font-bold shrink-0 text-emerald-800 border border-emerald-300">←</button>
-    <div class="font-black tracking-wide text-sm whitespace-nowrap text-emerald-900">ORDER HISTORY</div>
-  </div>
-  <div class="flex-1 overflow-y-auto px-4 py-4"><div class="max-w-3xl mx-auto space-y-3">
+  <div class="px-4 pt-4 pb-1 flex items-center gap-3"><button type="button" onclick="backUtility()" title="Back" aria-label="Back" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button><div class="font-black tracking-wide text-xl">🧾 ORDER HISTORY</div></div>
+  <div class="flex-1 overflow-y-auto p-4"><div class="max-w-3xl mx-auto space-y-3">
     <div class="gseg scope-seg">
       <button id="ohScopeMy" title="My" aria-label="My" onclick="setOrderHistoryScope('my')">👤</button>
       <button id="ohScopeOthers" title="Others" aria-label="Others" onclick="setOrderHistoryScope('others')">👥</button>
@@ -175,22 +166,19 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 
 <!-- STAFF PROFILE -->
 <div id="profileScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
-  <div class="px-4 py-3 flex items-center gap-3" style="background:#ede9fe">
-    <button onclick="backHome()" class="w-10 h-10 text-lg rounded-full bg-white font-bold text-xs whitespace-nowrap shrink-0 text-violet-700 border border-violet-300">←</button>
-    <div class="font-black tracking-wide text-sm whitespace-nowrap text-violet-800">STAFF PROFILE</div>
-  </div>
-  <div class="flex-1 overflow-y-auto px-4 py-4"><div class="max-w-3xl mx-auto space-y-3">
+  <div class="px-4 pt-4 pb-1 flex items-center gap-3"><button type="button" onclick="backHome()" title="Back" aria-label="Back" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button><div class="font-black tracking-wide text-xl">👤 STAFF PROFILE</div></div>
+  <div class="flex-1 overflow-y-auto p-4"><div class="max-w-3xl mx-auto space-y-3">
     <div id="profileHome" class="space-y-3"></div>
     <div id="profileAdminQueue"></div>
     <div id="profileView" class="hidden bg-slate-800 border border-slate-700 rounded-2xl p-3">
       <div id="profileApproved" class="text-sm text-slate-300"></div>
-      <button onclick="toggleProfileEdit(true)" class="w-full mt-3 py-3 rounded-full font-black bg-sky-100 text-sky-800 border border-sky-300">EDIT PROFILE</button>
+      <button onclick="toggleProfileEdit(true)" class="w-full mt-3 py-3.5 rounded-full font-black tracking-wide bg-sky-100 text-sky-800 border border-sky-300">EDIT PROFILE</button>
     </div>
-    <div id="profileEditForm" class="hidden bg-slate-800 border border-violet-400/50 rounded-2xl p-3 space-y-1.5">
+    <div id="profileEditForm" class="hidden bg-slate-800 border border-slate-700 rounded-2xl p-3 space-y-1.5">
       <div id="profileFormTitle" class="font-black text-center tracking-wide">CREATE PROFILE</div>
       <div id="profileFields"></div>
-      <button id="profileSubmitBtn" onclick="submitProfileRequest()" class="w-full py-3 rounded-full font-black bg-emerald-100 text-emerald-800 border border-emerald-300">SEND TO APPROVAL</button>
-      <button onclick="toggleProfileEdit(false)" class="w-full py-2.5 rounded-full font-black bg-slate-700">CANCEL</button>
+      <button id="profileSubmitBtn" onclick="submitProfileRequest()" class="w-full py-3.5 rounded-full font-black tracking-wide bg-emerald-100 text-emerald-800 border border-emerald-300">SEND TO APPROVAL</button>
+      <button onclick="toggleProfileEdit(false)" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">CANCEL</button>
     </div>
   </div></div>
 </div>
@@ -749,7 +737,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261225z145"></script>
+<script src="app.js?v=20261225z146"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
