@@ -2687,7 +2687,7 @@ function toggleCashDetails(which){
   if(!box||!btn) return;
   const show=box.classList.contains('hidden');
   box.classList.toggle('hidden',!show);
-  const count=(CASH.expenses||[]).length+(CASH.tempPays||[]).length+(CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT).length;
+  const count=(CASH.expenses||[]).length+(CASH.tempPays||[]).length+(CASH.tempPays||[]).filter(e=>e.returned&&e.returnedT).length+(CASH.tempLoans||[]).length+(CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT).length;
   btn.textContent=(show?'🙈 HIDE ':'👁 VIEW ')+(which==='balance'?'OPENING BALANCE DETAILS':'PURCHASE / EXPENSE DETAILS ('+count+')');
 }
 function cashTabAllowed(t){ return HOME_EMAIL!=='sruthi@wellmartdip.com' || t==='main' || t==='counter'; }
@@ -2858,7 +2858,8 @@ function renderCash(){
   const exp=(CASH.expenses||[]).map((e,i)=>({...e,idx:i})).filter(e=>visibleCashEntry(e)).reverse();
   const inc=[...(CASH.incomes||[])].reverse();
   const row=(title,sub,amt,color)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="font-black ${color} shrink-0">${amt}</div></div>`;
-  const edb=document.getElementById('expenseDetailsBtn'); if(edb) edb.textContent=(document.getElementById('expenseDetails')?.classList.contains('hidden')?'👁 VIEW ':'🙈 HIDE ')+'PURCHASE / EXPENSE DETAILS ('+exp.length+')';
+  const edb=document.getElementById('expenseDetailsBtn'); const loanRowCount=(CASH.tempPays||[]).filter(e=>visibleCashEntry(e)).length+(CASH.tempPays||[]).filter(e=>e.returned&&e.returnedT&&visibleCashEntry(e,'return')).length+(CASH.tempLoans||[]).filter(e=>visibleCashEntry(e)).length+(CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT&&visibleCashEntry(e,'repay')).length;
+  if(edb) edb.textContent=(document.getElementById('expenseDetails')?.classList.contains('hidden')?'👁 VIEW ':'🙈 HIDE ')+'PURCHASE / EXPENSE DETAILS ('+(exp.length+loanRowCount)+')';
   const eh=document.getElementById('expenseHistory');
   if(eh) eh.innerHTML=exp.length?exp.map(e=>{
     const editable=true;
@@ -2866,9 +2867,25 @@ function renderCash(){
     const sw=auto?'':`<label class="flex flex-col items-center gap-0.5 shrink-0" title="OFF = Cash Purchase, ON = Credit Bill Payment"><span class="text-[9px] font-black ${credit?'text-sky-300':'text-slate-400'}">${credit?'CREDIT':'CASH'}</span><button type="button" role="switch" aria-checked="${credit}" aria-label="Credit Bill Payment" onclick="toggleExpenseCredit(${e.idx})" style="width:46px;height:27px;border-radius:999px;padding:2px;background:${credit?'#34c759':'#64748b'};border:1px solid ${credit?'#248a3d':'#94a3b8'};display:flex;justify-content:${credit?'flex-end':'flex-start'};align-items:center"><span style="width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)"></span></button></label>`;
     return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${escHtml(expenseTitle(e))}</div><div class="text-[11px] text-slate-400">${grp}${e.staffName?' • STAFF: '+escHtml(e.staffName):''}${e.payType?' • '+escHtml(e.payType):''}${e.remark?' • '+escHtml(e.remark):''}${e.loanName?' • CASH LOAN: '+escHtml(e.loanName)+' '+fmt(e.loanAmount):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div>${sw}<button onclick="editExpense(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteExpense(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`;
   }).join(''):'';
-  const tempRows=[...(CASH.tempPays||[]).map((e,i)=>({...e,idx:i,kind:'temppay'})).filter(e=>visibleCashEntry(e)),...(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i,kind:'loanrepay'})).filter(e=>e.repaid&&e.repaidT&&visibleCashEntry(e,'repay'))].sort((a,b)=>((b.kind==='loanrepay'?b.repaidT:b.t)||0)-((a.kind==='loanrepay'?a.repaidT:a.t)||0)).map(e=>e.kind==='temppay'
-    ? `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.returned?'opacity-50':''}"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">Give Loan - ${escHtml(loanDisplayName(e))}</div><div class="text-[11px] text-slate-400">GIVE LOAN • ${e.returned?'RETURNED'+escHtml(returnedMethodSuffix(e)):'PENDING'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-amber-400">-${fmt(e.amount)}</div><button onclick="editTempPay(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`
-    : `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">Repay Cash Loan - ${escHtml(displayCounterName(e.name))}</div><div class="text-[11px] text-slate-400">REPAY CASH LOAN • ${new Date(e.repaidT).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div><button onclick="deleteTempLoanRepay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join('');
+  // All 4 loan actions are their own record row, display only:
+  // Give Loan -, Give Back Loan + (cash or card; card is already
+  // in the Z report and is NOT added again anywhere), Get Cash
+  // Loan +, Repay Cash Loan -. A settled entry therefore shows
+  // both its original row and its return/repay row; totals and
+  // every calculation still read the same underlying entries.
+  const loanBtns=(editFn,delFn)=>`<button onclick="${editFn}" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="${delFn}" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button>`;
+  const loanRow=(title,sub,amt,color,editFn,delFn)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black ${color}">${amt}</div>${loanBtns(editFn,delFn)}</div></div>`;
+  const tempRows=[
+    ...(CASH.tempPays||[]).map((e,i)=>({...e,idx:i,kind:'give'})).filter(e=>visibleCashEntry(e)),
+    ...(CASH.tempPays||[]).map((e,i)=>({...e,idx:i,kind:'giveback'})).filter(e=>e.returned&&e.returnedT&&visibleCashEntry(e,'return')),
+    ...(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i,kind:'get'})).filter(e=>visibleCashEntry(e)),
+    ...(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i,kind:'repay'})).filter(e=>e.repaid&&e.repaidT&&visibleCashEntry(e,'repay'))
+  ].sort((a,b)=>((b.kind==='giveback'?b.returnedT:b.kind==='repay'?b.repaidT:b.t)||0)-((a.kind==='giveback'?a.returnedT:a.kind==='repay'?a.repaidT:a.t)||0)).map(e=>
+    e.kind==='give' ? loanRow('Give Loan - '+loanDisplayName(e),'GIVE LOAN • '+(e.returned?'RETURNED':'PENDING')+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-amber-400',`editTempPay(${e.idx})`,`deleteTempPay(${e.idx})`)
+    : e.kind==='giveback' ? loanRow('Give Back Loan - '+loanDisplayName(e),'GIVE BACK LOAN'+returnedMethodSuffix(e)+' • '+new Date(e.returnedT).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400',`editTempPay(${e.idx})`,`deleteGiveBack(${e.idx})`)
+    : e.kind==='get' ? loanRow('Get Cash Loan - '+displayCounterName(e.name),'GET CASH LOAN • '+(e.repaid?'REPAID':'PENDING')+' • '+new Date(e.t).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400',`editTempLoan(${e.idx})`,`deleteTempLoan(${e.idx})`)
+    : loanRow('Repay Cash Loan - '+displayCounterName(e.name),'REPAY CASH LOAN • '+new Date(e.repaidT).toLocaleString(),'-'+fmt(e.amount),'text-red-400',`editTempLoan(${e.idx})`,`deleteTempLoanRepay(${e.idx})`)
+  ).join('');
   if(eh) eh.innerHTML=(eh.innerHTML+tempRows)||'<div class="text-center text-slate-400 text-sm py-4">No payments</div>';
   const ih=document.getElementById('incomeHistory');
   if(ih) ih.innerHTML=inc.length?inc.map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.from||'Income')}</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div><button onclick="editIncome(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteIncome(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>';
@@ -3258,30 +3275,30 @@ function editLoanInPayments(kind,idx,e,supplier){
   refreshCashEditUI();
 }
 function deleteTempPay(idx){ const e=(CASH.tempPays||[])[idx]; if(!e) return;
-  const portions=(CASH.tempPays||[]).filter(x=>x.t===e.t);
-  const isReturnedPortion=!!e.returned&&(!!e.excludeAddback||portions.length>1);
-  confirmEdit(isReturnedPortion?'Delete this Give Back Loan? The pending loan amount will be restored.':'Delete this entry?',async()=>{
+  // Deleting the Give Loan record removes that loan entry (and
+  // its Give Back record with it). Deleting only the Give Back
+  // record is deleteGiveBack below, which restores pending.
+  confirmEdit(e.returned?'Delete this Give Loan? Its Give Back record will also be removed.':'Delete this entry?',async()=>{
     clearCashEditIf('giveLoan',e.t);
-    if(isReturnedPortion){
-      const pending=(CASH.tempPays||[]).find(x=>x!==e&&x.t===e.t&&!x.returned);
-      if(pending) pending.amount=Math.round((Number(pending.amount||0)+Number(e.amount||0))*100)/100;
-      else CASH.tempPays.push({name:e.name,...(e.party?{party:e.party}:{}),amount:Number(e.amount||0),returned:false,t:e.t,via:e.via||'payments',...(e.shiftStartT?{shift:e.shift,shiftStartT:e.shiftStartT}:{})});
-    }
     const at=(CASH.tempPays||[]).indexOf(e); if(at>=0) CASH.tempPays.splice(at,1);
-    await saveCash(); showToast(isReturnedPortion?'🗑 Give Back deleted - pending loan restored':'🗑 Entry deleted'); }); }
+    await saveCash(); showToast('🗑 Entry deleted'); }); }
+function deleteGiveBack(idx){ const e=(CASH.tempPays||[])[idx]; if(!e||!e.returned) return;
+  confirmEdit('Delete this Give Back Loan? The pending loan amount will be restored.',async()=>{
+    clearCashEditIf('giveLoan',e.t);
+    const pending=(CASH.tempPays||[]).find(x=>x!==e&&x.t===e.t&&!x.returned);
+    if(pending){ pending.amount=Math.round((Number(pending.amount||0)+Number(e.amount||0))*100)/100;
+      const at=(CASH.tempPays||[]).indexOf(e); if(at>=0) CASH.tempPays.splice(at,1);
+    } else { e.returned=false; delete e.returnedT; delete e.returnedMethod; delete e.returnedBy; delete e.returnedShift; delete e.returnedShiftStartT; delete e.excludeAddback; }
+    await saveCash(); showToast('🗑 Give Back deleted - pending loan restored'); }); }
 function editTempLoan(idx){ const e=(CASH.tempLoans||[])[idx]; if(!e) return; editLoanInPayments('getLoan',idx,e,'Get Cash Loan'); }
 function deleteTempLoan(idx){ const e=(CASH.tempLoans||[])[idx]; if(!e) return;
-  const portions=(CASH.tempLoans||[]).filter(x=>x.t===e.t);
-  const isRepaidPortion=!!e.repaid&&(!!e.excludeGiven||portions.length>1);
-  confirmEdit(isRepaidPortion?'Delete this Repay Cash Loan? The pending loan amount will be restored.':'Delete this entry?',async()=>{
+  // Deleting the Get Cash Loan record removes that loan entry
+  // (and its Repay record with it). Deleting only the Repay
+  // record is deleteTempLoanRepay, which restores pending.
+  confirmEdit(e.repaid?'Delete this Get Cash Loan? Its Repay record will also be removed.':'Delete this entry?',async()=>{
     clearCashEditIf('getLoan',e.t);
-    if(isRepaidPortion){
-      const pending=(CASH.tempLoans||[]).find(x=>x!==e&&x.t===e.t&&!x.repaid);
-      if(pending) pending.amount=Math.round((Number(pending.amount||0)+Number(e.amount||0))*100)/100;
-      else CASH.tempLoans.push({name:e.name,amount:Number(e.amount||0),repaid:false,t:e.t,via:e.via||'payments',...(e.shiftStartT?{shift:e.shift,shiftStartT:e.shiftStartT}:{})});
-    }
     const at=(CASH.tempLoans||[]).indexOf(e); if(at>=0) CASH.tempLoans.splice(at,1);
-    await saveCash(); showToast(isRepaidPortion?'🗑 Repay deleted - pending loan restored':'🗑 Entry deleted'); }); }
+    await saveCash(); showToast('🗑 Entry deleted'); }); }
 function editBankPay(t){ const e=(CASH.bankPayments||[]).find(x=>x.t===t); if(!e) return;
   beginCashEdit({kind:'bankPay',t:e.t});
   goCashEntry('bank','bankpay','bankPayName');
