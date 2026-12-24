@@ -18,18 +18,39 @@
 <link rel="stylesheet" href="style.css">
 <script>try{var q=new URLSearchParams(location.search);if(q.get("native")==="1"){document.documentElement.classList.add("nativeEmbed");var sec=q.get("section")||"";if(sec&&sec!=="home"){document.documentElement.classList.add("nativeSection");document.documentElement.dataset.section=sec;}}}catch(e){}</script>
 <style>
-#homeScreen button[data-tab]{background:#dcfce7!important;color:#15803d!important;border:1px solid #86efac;box-shadow:none!important}
-#homeScreen button[data-tab="manage"],#homeScreen button[data-tab="utility"]{background:#e0f2fe!important;color:#155e86!important;border-color:#7dd3fc}
-#homeScreen button[data-tab="petty"]{background:#fef3c7!important;color:#b45309!important;border-color:#fcd34d}
-#homeScreen button[data-tab="admin"]{background:#fee2e2!important;color:#b91c1c!important;border-color:#fca5a5}
-#homeScreen button[data-tab="profile"]{background:#ede9fe!important;color:#6d28d9!important;border-color:#c4b5fd}
+#homeScreen{background:#fff!important;color:#000}
+#homeScreen button[data-tab]{background:#fff!important;color:#000!important;border:1px solid #6b7280;box-shadow:none!important}
+#homeTitle>div:first-child{color:#000!important}
+#homeTitle>div:last-child{color:#4b5563!important}
+.loginGlass{background:#fff;border:1px solid #6b7280;border-radius:36px;box-shadow:0 12px 32px rgba(0,0,0,.12);color:#000}
+.loginField{background:transparent!important;box-shadow:none!important;-webkit-box-shadow:0 0 0 1000px transparent inset!important;transition:background-color 9999s ease-in-out 0s;border:0;border-bottom:1px solid #6b7280;border-radius:0;padding:10px 2px;color:#000;outline:none;width:100%}
+.loginField::placeholder{color:#6b7280}
+.loginField:focus,.loginField:focus-visible{outline:none!important;box-shadow:none!important;border-bottom-color:#000!important}
+.loginField:-webkit-autofill,.loginField:-webkit-autofill:focus{-webkit-text-fill-color:#000!important;-webkit-box-shadow:0 0 0 1000px #fff inset!important;caret-color:#000}
+#homeLoginBtn{background:#000;color:#fff;border:1px solid #000}
+#homeLoginErr{color:#b91c1c!important}
+#homeLoginMsg{color:#15803d!important}
+#homeUser{background:#fff!important;border:1px solid #6b7280!important;color:#000!important}
+#homeUser button{background:#fff!important;color:#000!important;border:1px solid #6b7280!important;box-shadow:none!important}
+.wmRefresh.wmSpinning{animation:wmRefreshSpin .7s linear infinite}
+@keyframes wmRefreshSpin{to{transform:rotate(360deg)}}
+@media (prefers-color-scheme:dark){
+#homeScreen{background:#000!important;color:#fff}
+#homeScreen button[data-tab]{background:#000!important;color:#fff!important;border-color:#9ca3af}
+#homeTitle>div:first-child{color:#fff!important}
+#homeTitle>div:last-child{color:#d1d5db!important}
+.loginGlass{background:#000;border-color:#9ca3af;box-shadow:0 12px 32px rgba(255,255,255,.08);color:#fff}
+.loginField{border-bottom-color:#9ca3af;color:#fff}
+.loginField::placeholder{color:#9ca3af}
+.loginField:focus,.loginField:focus-visible{border-bottom-color:#fff!important}
+.loginField:-webkit-autofill,.loginField:-webkit-autofill:focus{-webkit-text-fill-color:#fff!important;-webkit-box-shadow:0 0 0 1000px #000 inset!important;caret-color:#fff}
+#homeLoginBtn{background:#fff;color:#000;border-color:#fff}
+#homeLoginErr{color:#fca5a5!important}
+#homeLoginMsg{color:#86efac!important}
+#homeUser{background:#000!important;border-color:#9ca3af!important;color:#fff!important}
+#homeUser button{background:#000!important;color:#fff!important;border-color:#9ca3af!important}
+}
 button{border-radius:999px}
-#homeScreen{background:radial-gradient(circle at 85% 10%,rgba(190,40,60,.55),transparent 45%),radial-gradient(circle at 10% 90%,rgba(70,90,200,.5),transparent 50%),linear-gradient(150deg,#171233,#3b1535 45%,#1d2a5e)}
-.loginGlass{background:linear-gradient(155deg,rgba(120,60,140,.45),rgba(190,50,70,.35) 45%,rgba(90,120,230,.45));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.25);border-radius:36px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
-.loginField{background:transparent!important;box-shadow:none!important;-webkit-box-shadow:0 0 0 1000px transparent inset!important;transition:background-color 9999s ease-in-out 0s;border:0;border-bottom:1px solid rgba(255,255,255,.75);border-radius:0;padding:10px 2px;color:#fff;outline:none;width:100%}
-.loginField::placeholder{color:rgba(255,255,255,.85)}
-.loginField:focus,.loginField:focus-visible{outline:none!important;box-shadow:none!important;border-bottom-color:rgba(255,255,255,.75)!important}
-.loginField:-webkit-autofill,.loginField:-webkit-autofill:focus{-webkit-text-fill-color:#fff!important;-webkit-box-shadow:0 0 0 1000px rgba(70,40,90,.0) inset!important;caret-color:#fff}
 html.nativeEmbed #homeLogin,html.nativeEmbed #homeTitle{display:none!important}
 html.nativeEmbed .wmItemHeader{display:none!important}
 html.nativeEmbed #profileScreen>div:first-child{display:none!important}
@@ -73,30 +94,30 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <!-- HOME SCREEN -->
 <div id="homeScreen" class="fixed inset-0 z-[80] flex flex-col items-center justify-center overflow-y-auto px-6 py-8">
   <div id="homeTitle" class="text-center mb-4">
-    <div class="font-black text-4xl tracking-wide text-white">WELLMART</div>
-    <div class="text-emerald-300 text-sm">Supermarket</div>
+    <div class="font-black text-4xl tracking-wide">WELLMART</div>
+    <div class="text-sm">Supermarket</div>
   </div>
   <div id="homeLogin" class="loginGlass w-full max-w-sm p-7 mb-4">
-    <div class="flex justify-center mb-5"><img src="icon.svg" alt="Wellmart" class="w-24 h-24 rounded-full object-cover" style="background:rgba(255,255,255,.18);padding:6px"></div>
+    <div class="flex justify-center mb-5"><img src="icon.svg" alt="Wellmart" class="w-24 h-24 rounded-full object-cover" style="border:1px solid #6b7280;padding:6px"></div>
     <div class="flex items-center gap-3 mb-4"><span>✉️</span><input id="homeEmail" type="email" autocapitalize="off" autocomplete="username" placeholder="Email ID" class="loginField" oninput="homeEmailAutoDomain(this)"></div>
     <div class="flex items-center gap-3"><span>🔒</span><input id="homePass" type="password" autocapitalize="off" autocomplete="current-password" placeholder="Password" class="loginField" onkeydown="if(event.key==='Enter')homeLogin()"><button type="button" onclick="toggleHomePass(this)" class="text-lg shrink-0" aria-label="Show password">👁️</button></div>
-    <div class="flex items-center justify-between mt-4 text-[13px] text-white">
-      <label class="flex items-center gap-2"><input id="homeRemember" type="checkbox" checked class="w-4 h-4 accent-indigo-500">Remember me</label>
-      <button type="button" onclick="homeForgot()" class="text-white/90">Forgot Password?</button>
+    <div class="flex items-center justify-between mt-4 text-[13px]">
+      <label class="flex items-center gap-2"><input id="homeRemember" type="checkbox" checked class="w-4 h-4 accent-neutral-500">Remember me</label>
+      <button type="button" onclick="homeForgot()">Forgot Password?</button>
     </div>
-    <div id="homeLoginErr" class="hidden text-red-200 text-xs font-bold mt-3 text-center"></div>
-    <div id="homeLoginMsg" class="hidden text-emerald-200 text-xs font-bold mt-3 text-center"></div>
-    <button onclick="homeLogin()" class="w-full mt-6 py-3.5 rounded-2xl font-black tracking-widest text-white" style="background:linear-gradient(90deg,#4a1030,#3b4fd8)">LOGIN</button>
+    <div id="homeLoginErr" class="hidden text-xs font-bold mt-3 text-center"></div>
+    <div id="homeLoginMsg" class="hidden text-xs font-bold mt-3 text-center"></div>
+    <button id="homeLoginBtn" onclick="homeLogin()" class="w-full mt-6 py-3.5 rounded-2xl font-black tracking-widest">LOGIN</button>
   </div>
-  <div id="homeUser" class="hidden w-full max-w-sm mb-4 flex items-center justify-between bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3"><span class="font-black text-sm text-white/80">WELLMART</span><span class="flex gap-2"><button type="button" onclick="location.reload()" title="Refresh" aria-label="Refresh" class="w-11 h-11 rounded-full font-black text-xl shadow" style="background:#dcfce7;color:#155e86;border:1px solid #86efac">↻</button><button id="homeLogoutBtn" onclick="homeLogout()" title="Logout" aria-label="Logout" class="w-11 h-11 rounded-full font-black text-xl shadow" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">⏻</button></span></div>
+  <div id="homeUser" class="hidden w-full max-w-sm mb-4 flex items-center justify-between rounded-2xl px-4 py-3"><span class="font-black text-sm">WELLMART</span><span class="flex gap-2"><button type="button" onclick="this.classList.add('wmSpinning');location.reload()" title="Refresh" aria-label="Refresh" class="wmRefresh w-11 h-11 rounded-full font-black text-xl">↻</button><button id="homeLogoutBtn" onclick="homeLogout()" title="Logout" aria-label="Logout" class="w-11 h-11 rounded-full font-black text-xl">⏻</button></span></div>
   <div class="w-full max-w-sm space-y-3">
-    <button data-tab="items" onclick="openSection('items')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-transform" style="height:52px;background:linear-gradient(145deg,#10b981,#047857)">🔍 ITEM VIEW / ORDER</button>
-    <button data-tab="manage" onclick="openSection('manage')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-violet-600/30 active:scale-[0.98] transition-transform" style="height:52px;background:linear-gradient(145deg,#8b5cf6,#6d28d9)">📋 ORDER MANAGEMENT</button>
-    <button data-tab="petty" onclick="openSection('petty')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-amber-600/30 active:scale-[0.98] transition-transform" style="height:52px;background:linear-gradient(145deg,#f59e0b,#b45309)">💵 DAILY SALE AND PAYMENTS</button>
-    <button data-tab="admin" onclick="openSection('admin')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg shadow-red-600/30 active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#ef4444,#b91c1c)">🛡️ ADMIN</button>
-    <button data-tab="delivery" onclick="openSection('delivery')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:linear-gradient(145deg,#128c4b,#065f46)">🛵 DELIVERY MANAGEMENT</button>
-    <button data-tab="profile" onclick="openSection('profile')" class="w-full text-white py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">👤 STAFF PROFILE <span id="profileBadge"></span></button>
-    <button data-tab="utility" onclick="openSection('utility')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">🧰 UTILITY</button>
+    <button data-tab="items" onclick="openSection('items')" class="w-full py-4 rounded-2xl font-black tracking-widest active:scale-[0.98] transition-transform">🔍 ITEM VIEW / ORDER</button>
+    <button data-tab="manage" onclick="openSection('manage')" class="w-full py-4 rounded-2xl font-black tracking-widest active:scale-[0.98] transition-transform">📋 ORDER MANAGEMENT</button>
+    <button data-tab="petty" onclick="openSection('petty')" class="w-full py-4 rounded-2xl font-black tracking-widest active:scale-[0.98] transition-transform">💵 DAILY SALE AND PAYMENTS</button>
+    <button data-tab="admin" onclick="openSection('admin')" class="w-full py-4 rounded-2xl font-black tracking-widest active:scale-[0.98] transition-transform">🛡️ ADMIN</button>
+    <button data-tab="delivery" onclick="openSection('delivery')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">🛵 DELIVERY MANAGEMENT</button>
+    <button data-tab="profile" onclick="openSection('profile')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">👤 STAFF PROFILE <span id="profileBadge"></span></button>
+    <button data-tab="utility" onclick="openSection('utility')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">🧰 UTILITY</button>
   </div>
 </div>
 
@@ -296,19 +317,31 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <button id="adminSecPettyBtn" onclick="toggleAdminSection('petty')" class="w-full py-3.5 rounded-full font-black tracking-wide text-left px-4" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">👁 💵 DAILY SALE AND PAYMENTS</button>
       <div id="adminSecPetty" class="hidden pb-6">
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
-        <div class="font-black tracking-wide text-sm">Opening Balance (Cash Given to Counter)</div>
+        <div class="font-black tracking-wide text-sm">DAILY SALE AND PAYMENTS</div>
         <div class="text-[11px] text-slate-400 mt-1">Opening Balance (Cash Given to Counter): <b id="adminPettyCurrent" class="text-amber-400">0.00</b></div>
+        <div id="adminBankTotal" class="text-[11px] text-slate-400 mt-1">Total Bank Balance: AED 0.00</div>
+        <div class="font-black tracking-wide text-sm mt-3">ADD TO SHIFT 1</div>
+        <div id="adminShift1Note" class="text-[11px] text-slate-400 mt-1">Set cash to give to Shift 1 before it starts.</div>
         <div class="flex gap-2 mt-2">
-          <input id="adminPettyAmt" type="number" inputmode="decimal" placeholder="Previous day total cash" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
-          <button onclick="adminEditPetty()" class="px-4 rounded-full font-black text-sm shrink-0" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">➕ ADD TO COUNTER</button>
+          <input id="adminShift1Amt" type="number" inputmode="decimal" placeholder="Cash given to Shift 1" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
+          <button id="adminShift1Btn" onclick="adminAddToShift(1)" class="px-4 rounded-full font-black text-sm shrink-0" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">ADD TO SHIFT 1</button>
         </div>
-        <div class="font-black tracking-wide text-sm mt-4">Shift 2 counter cash</div>
-        <div id="adminShift2Note" class="text-[11px] text-slate-400 mt-1">Available after Shift 1 counter close.</div>
-        <div id="adminShift2Actions" class="hidden mt-2"></div>
-        <div id="adminShift2Row" class="flex gap-2 mt-2">
-          <input id="adminShift2Amt" type="number" inputmode="decimal" placeholder="Shift 1 closing cash" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
-          <button id="adminShift2Btn" onclick="addCounterShift2()" class="px-4 rounded-full font-black text-sm shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD COUNTER SHIFT 2</button>
+        <div class="flex gap-2 mt-2">
+          <input id="adminBankShift1Amt" type="number" inputmode="decimal" placeholder="Bank cash to Shift 1" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
+          <button id="adminBankShift1Btn" onclick="adminBankToShift(1)" class="px-3 py-2 rounded-full font-black text-xs leading-tight shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD FROM BANK TO SHIFT 1</button>
         </div>
+        <div id="adminBankShift1List"></div>
+        <div class="font-black tracking-wide text-sm mt-4 border-t border-slate-700 pt-3">ADD TO SHIFT 2</div>
+        <div id="adminShift2Note" class="text-[11px] text-slate-400 mt-1">Set cash to give to Shift 2 before it starts.</div>
+        <div class="flex gap-2 mt-2">
+          <input id="adminShift2Amt" type="number" inputmode="decimal" placeholder="Cash given to Shift 2" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
+          <button id="adminShift2Btn" onclick="adminAddToShift(2)" class="px-4 rounded-full font-black text-sm shrink-0" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">ADD TO SHIFT 2</button>
+        </div>
+        <div class="flex gap-2 mt-2">
+          <input id="adminBankShift2Amt" type="number" inputmode="decimal" placeholder="Bank cash to Shift 2" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
+          <button id="adminBankShift2Btn" onclick="adminBankToShift(2)" class="px-3 py-2 rounded-full font-black text-xs leading-tight shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD FROM BANK TO SHIFT 2</button>
+        </div>
+        <div id="adminBankShift2List"></div>
       </div>
       </div>
     </div>
@@ -338,7 +371,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   <div class="px-4 py-3 flex items-center gap-3 max-w-lg w-full mx-auto">
     <button onclick="backHome()" class="w-11 h-11 shrink-0 rounded-full font-black" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button>
     <div class="flex-1"><div class="font-black tracking-wide text-xl">💵 DAILY SALE AND PAYMENTS</div></div>
-    <button type="button" onclick="loadCash()" title="Refresh" aria-label="Refresh" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#155e86;border:1px solid #86efac">↻</button>
+    <button type="button" onclick="loadCash()" title="Refresh" aria-label="Refresh" class="wmRefresh w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#155e86;border:1px solid #86efac">↻</button>
     <button type="button" onclick="homeLogout()" title="Logout" aria-label="Logout" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">⏻</button>
   </div>
     <div id="dayOpenTopWrap" class="px-2 pt-2 max-w-lg w-full mx-auto hidden"><button id="dayOpenBtn" onclick="openDayPopup()" class="w-full h-12 rounded-full font-black text-sm" style="background:#dcfce7;color:#15803d;border:2px solid #22c55e">▶ DAY OPEN</button></div>
@@ -405,7 +438,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <div id="otherPanel-counter" class="mt-3 hidden">
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
           <div class="font-black text-sm mb-1">COUNTER CASH HISTORY</div>
-          <div class="text-[11px] text-slate-400">Old counter transfers - edit / delete. All cash stays in the counter now: opening cash by ADD TO COUNTER, Shift 2 give-back by Admin ADD COUNTER SHIFT 2.</div>
+          <div class="text-[11px] text-slate-400">Old counter transfers - edit / delete. All cash stays in the counter now: opening cash by Admin ADD TO SHIFT 1 / ADD TO SHIFT 2.</div>
         </div>
         <div id="transferHistory" class="mt-3 space-y-2"></div>
       </div>
@@ -443,7 +476,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <div id="otherPanel-bankmain" class="mt-3">
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
           <div class="font-black text-sm mb-2">BANK TO SHOP (CASH)</div>
-          <select id="bankMainAccount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2 font-black text-sm"><option value="magnetic">MAGNETIC ACCOUNT</option><option value="network">NETWORK ACCOUNT</option><option value="legacy">OLD BANK BALANCE</option></select>
+          <select id="bankMainAccount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2 font-black text-sm"><option value="magnetic">MAGNETIC ACCOUNT</option><option value="network">NETWORK ACCOUNT</option><option value="legacy">OLD BANK BALANCE</option><option value="total">TOTAL BANK BALANCE</option></select>
           <div class="flex gap-2">
             <input id="bankMainAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
             <button id="bankMainBtn" onclick="bankToMain()" class="px-5 rounded-xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD</button>
@@ -692,7 +725,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261224z132"></script>
+<script src="app.js?v=20261224z133"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
