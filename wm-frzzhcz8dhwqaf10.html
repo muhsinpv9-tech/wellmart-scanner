@@ -318,6 +318,8 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
       <div id="adminSecPetty" class="hidden pb-6">
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
         <div class="font-black tracking-wide text-sm">DAILY SALE AND PAYMENTS</div>
+        <button type="button" id="testModeBtn" onclick="toggleTestMode()" class="w-full mt-2 py-3 rounded-full font-black text-[13px]" style="background:#e2e8f0;color:#334155;border:1px solid #94a3b8">🧪 TEST MODE: OFF - TAP TO TURN ON</button>
+        <div id="testModeNote" class="text-[11px] text-slate-400 mt-1"></div>
         <div class="text-[11px] text-slate-400 mt-1">Opening Balance (Cash Given to Counter): <b id="adminPettyCurrent" class="text-amber-400">0.00</b></div>
         <div id="adminBankTotal" class="text-[11px] text-slate-400 mt-1">Total Bank Balance: AED 0.00</div>
         <div class="font-black tracking-wide text-sm mt-3">ADD TO SHIFT 1</div>
@@ -372,7 +374,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
 <div id="pettyScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col" style="overflow-y:auto;-webkit-overflow-scrolling:touch">
   <div class="px-4 py-3 flex items-center gap-3 max-w-lg w-full mx-auto">
     <button onclick="backHome()" class="w-11 h-11 shrink-0 rounded-full font-black" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button>
-    <div class="flex-1"><div class="font-black tracking-wide text-xl">💵 DAILY SALE AND PAYMENTS</div></div>
+    <div class="flex-1"><div class="font-black tracking-wide text-xl">💵 DAILY SALE AND PAYMENTS</div><div id="businessDateLine" class="font-black text-[13px] text-amber-300"></div></div>
     <button type="button" onclick="loadCash()" title="Refresh" aria-label="Refresh" class="wmRefresh w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#155e86;border:1px solid #86efac">↻</button>
     <button type="button" onclick="homeLogout()" title="Logout" aria-label="Logout" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">⏻</button>
   </div>
@@ -548,7 +550,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <div id="closeSummary" class="space-y-1.5 text-sm"></div>
         <label class="text-[11px] text-slate-400 font-bold block mt-4">PHYSICAL CASH (IN HAND)</label>
         <input id="physicalCash" type="number" inputmode="decimal" placeholder="Drawer cash excl. counter change" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
-        <div id="physicalCashStatus" class="mt-3 text-center font-black rounded-xl py-3 bg-slate-700">Enter physical cash</div>
+        <div id="physicalCashStatus" class="hidden"></div>
         <button id="closeDayBtn" onclick="closeDay()" class="w-full mt-4 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">CLOSE DAY</button>
       </div>
       <div class="font-black text-sm mt-4 mb-2">COUNTER CLOSE DETAILS - VIEW / EDIT</div><div id="closeShiftHistory" class="mt-3 space-y-2"></div>
@@ -726,7 +728,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261225z141"></script>
+<script src="app.js?v=20261225z142"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
