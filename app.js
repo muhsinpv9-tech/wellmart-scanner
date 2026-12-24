@@ -2648,6 +2648,7 @@ async function loadCash(){
       if(doc.exists) CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],counterAdds:[],shiftStarts:[],lastCounterCloseT:0,dayStartT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[],bankBalance:0,bankMagBalance:0,bankNetBalance:0,openingChange:0,bankPayments:[],bankToMain:0,bankMainEntries:[],adminShiftOpenings:[],...doc.data()};
       ['expenses','incomes','days','counterCloses','counterAdds','shiftStarts','transfers','customSuppliers','tempPays','tempLoans','bankPayments','bankMainEntries','adminShiftOpenings'].forEach(k=>{ if(!Array.isArray(CASH[k])) CASH[k]=[]; });
     }catch(e){ console.error(e); }
+    await loadSupplierDatabase();
     renderCash();
   } finally {
     CASH_LOAD_COUNT=Math.max(0,CASH_LOAD_COUNT-1);
@@ -3326,7 +3327,61 @@ async function addPettyCash(){ // ADD TO COUNTER: previous day total cash given 
   document.getElementById('pettyAddAmt').value='';
   await saveCash(); showToast('✅ Day open - cash given to counter');
 }
-const SUPPLIERS=["ABDULLA BIN LOOTAH FOOD STUFF TRADING", "AFRO MART GENERAL TRADING LLC", "AGRICOLE GENERAL TRADING L.L.C", "AIN AL MADINA GENERAL TRADING LLC", "AL AIN FARMS FOR LIVE STOCK PRODUCTION", "AL AIN FOOD & BEVERAGES PJSC AGITA GROUP COMPANY", "AL ANDALUS TRADING & REFG. L.L.C.", "AL ARZ AUTOMATIC BAKERY L.L.C", "AL BAHR AL HADI CO.LLC", "AL BARAKA DATES TRADING LLC", "AL BAYAN PURIFICATION & POTABLE WATER L.L.C", "AL BUHAIRA LACNOR DAIRIES CO LLC", "AL CAZAR BAKERY", "AL DOURI FOODSTUFF TRADING COMPANY LLC", "AL EDABA FOOD STUFF TRADING L.L.C", "AL FARAH FOOD STUFF LLC", "AL GHURAIR FOOD DISTRIBUTION L.L.C", "AL HIBAT ROASTERY L.L.C", "AL ISLAMI FOODS L.L.C", "AL JAZIRA POULTRY FARM LLC", "AL JUFOON PERFUMES LLC (PARIS CORNER)", "AL KARAMA MEAT TRADING LLC", "AL KHAYAM BAKERY AND SWEETS LLC", "AL MASS ROASTERY LLC", "AL MUHAMARA GENERAL TRADING CO LLC", "AL OUFOUK CO LLC", "AL QAED INTERNATIONAL GENERAL TRADING", "AL QANAA TRADERS L.L.C", "AL QOUS GOODS WHOLESALERS CO L.L.C", "AL RABAH GENERAL TRADING LLC", "AL RABIAH TRADING CO LLC", "AL RAHEEB FOOD STUFFS", "AL RAWABI DAIRY COMBANY LLC", "AL RAYYAN GENERAL TRADING LLC", "AL SAFA AL JADEEDA READYMADE GARMENTS TRDG CO.LLC", "AL SAFA STAR GENERAL TRADING LLC", "AL SAFAH GENERAL TRADING LLC", "AL SEER TRADING AGENCIES", "AL TABEER MARKET LLC", "AL TELAL MEAT TRADING", "AL WALI TRADING CO LLC", "ALI JUMA TRADING LLC", "ALMARAI EMIRATES COMPANY LLC", "SIAM TRADING CO.L.L.C", "ANKARA GENERAL TRADING LLC", "ANNACHAMB MOHIDEEN GENERAL TRADING L.L.C", "AQUA BLUE ICE PRODUCTION L.L.C", "ARAB & INDIA SPICES LLC", "ARABIAN OASIS FOOD CO L.L.C", "ARLA FOODS L.L.C", "AROGYA GRAINS PACKAGING L.L.C", "ARYAA GRAINS PACKAGING L.L.C", "AYBOOS GENERAL TRADING LLC", "BADIUL ALAM VEGETABLE SUPPLIERS", "BAGASON MIDDLE EAST GENERAL TRADING LLC", "BAKE STORY BAKERY", "BAQER MOHEBI ENTRPRISES", "BEE SMART TRADINF LLC", "BEST FOOD COMPANY LLC", "BIDAYAT TOMOOH FOODSTUFF TRADING L.L.C", "BISMI INTERNATIONAL GENERAL TRADING L.L.C", "BITS IMPEX GENERAL TRADING LLC", "BRANO GENERAL TRADING LLC", "CAPRICON BAKERY L.L.C", "CHOICE INTERNATIONAL GENERAL TRADING LLC", "CHUNILAL PURSHOTTAM CO L.L.C", "CITY STAR GENERAL TRADING LLC", "CKM FOOSTUFF TRADING LLC", "COCOA MELTS CHOCOLATE LLC", "COTTON FIELD TRADING L.L.C", "COTTON WORLD BLANKETS TOWELS", "DAILY FRESH MEAT TRADING L.L.C", "DAR AL ASEEL COAL AND FIRE WOOD TRADING LLC", "DEYAA ALAFIYA DAIRY PRODUCTS TRADING CO. L.L.C", "DUBAI REFRESHMENTS PJSC", "DUBAI TRADING & CONFECTIONERY CO LLC", "EASA SALEH AL GURG TOBACCO L.L.C", "EMERGING WORLD FZC", "EMIRATES INDIA FOODS L.L.C", "EMIRATES SNACK FOOD LLC", "ERSHADI FOODSTUFF TRADING L.L.C", "EXCELLENT OASIS GENERAL TRADING LLC", "EXCLUSIVE FAMILY L.L.C", "FALCON INTERNATIONAL GENERAL TRADING CO.L.L.C BR.", "FASS TRADING LLC", "FIMCO STAR GENERAL TRADING L.L.C", "FINE FAIR (AL SEER TRADING AGENCIES)", "FINEWAY INTERNATIONAL TRADING LLC", "FOOD ENERGY FOOD STUFF PACKAGING LLC", "FRESH FRUITS COMPANY", "FRESH ICE FACTORY L.L.C", "GAJS FOODSTUFF TRADING LLC", "GLOBEL FOOD IND TR.BR L.L.C", "GOLDEN CLASSIC FOODS LLC", "GULF EVER GREEN FOODSTUFF TRADING LLC", "GULF ICE FACTORY & COLD STORAGE", "GULF INTERNATIONAL LLC", "GULFCO GULF TRADING AND REFRIGERATING CO LLC", "GYMA FOOD INTUSTRY LLC (BAYARA)", "HABIB GENERAL TRADING LLC", "HAQQANI FOOD STUFF TRADING LLC", "HASSANI TRADING CO", "HEARTLAND GENERAL TRADING LLC", "IDEAL SWEET AND PASTRY LLC", "IKRAM SHABAN FOOD STUFF TRADING CO L.L.C", "INTERNATIONAL FOOD COMPANY SEARA LLC", "INTRAGEO GENERAL TRADING L.L.C", "IQBAL KHAN FISH TRADING LLC", "ISLAND GENERAL TRADING LLC BRACH", "JALEEL DISTRIBUTION LLC", "JALEEL TRADERS LLC", "JUMANA FOOD STUFF TRADING LLC", "KASCO STAR FOODSTUFF TRADING L.L.C", "KP INTERNATIONAL GENERAL TRADING LLC", "LAHAL FOOD STUFF TRADING CO LLC", "LIFCO INTL TRADING LLC", "LIFCO LEBANESE FRUITS CO LLC", "LOZET GENERAL TRADING LLC", "LUCKY GENERAL TRADING FZCO", "LULU GALLERY TRADING LLC", "MADINA FISH TRADING L.L.C", "MAHARJAN GENERAL TRADING LLC", "MAI BLUE PUEIFICATION OF POTABLE WATER LLC", "MAI DUBAI LLC", "MALABAR STAR FOOD STUFF TR.LLC (K MART ONE)", "MARHABA ROASTERY LLC", "MASAFI CO LLC", "MERICH GLOBEL", "MIDDLE EAST TRADING LLC", "MODERN BAKERY", "MODERN GENERAL TRADING CO", "MUHAMMED HANIF FISH TRADING L.L.C", "MUHAMMED NAWAZ MALIK FOOD STUFF TRADING LLC", "MUSFIRA SALTED ORE SEA FOOD LLC", "MUZAFFAR KOLA ENTERPRISES L.L.C", "NAADAN FOOD STUFF IND L.L.C", "NAIRAD FOOD STUFF TRADING CO L.L.C", "NATIONAL DAIRY LLC (HAYATNA)", "NATIONAL FOOD INDUSTRIES", "NATIONAL IMPORT EXPORTLLC", "NATIONAL REFRESHMENTS COMPANY LLC", "NATWAR & COMPANY", "NEW TALAL ROASTERS", "NFPC STERLLAC DAIRY CO.L.L.C", "NOOR AL ABRAJ TRADING L.L.C", "NOSTALGIA SWEETS", "NOWA GENERAL TRADING LLC", "NUTSCO TRADING CO LLC", "OASIS CUISINES LLC", "OFFER PURCHASES", "ORBEX GENERAL TRADING LLC", "ORGANIC FOR ALL FOODSTUFF TRADING LLC", "ORLANDO PLASTIC WARE TRDG [SHOP]", "PEPSICO SAUDI SNACK FOOD LLC", "PERFUMERY PARIS CORNER LLC BR", "POPULAR PAPPADAM", "QASR MUSHRIF GENERAL TRADING L.L.C", "QUAL PRO DISTRIBUTION LLC", "DRINKS MARKET", "RAOZAN DARBAR FOODSTUFF TRADING CO.L.L.C", "REAL CHOICE FOODSTUFF TRADING LLC", "RITA CANNED SOFT DRINK FACTORY", "ROMANA WATER INDUSTRIES LLC", "ROYAL FOOD CENTRE L.L.C", "ROYAL GOODS GENERAL TRADING L.L.C", "SANDS GENERAL TRADING L.L.C", "SARAYA GENERAL TRADING LLC", "SEVAN TRADING L.L.C", "SHAH ALAM VEGETABLE SUPPLY", "SHANKAR TRADING CO LLC", "SHASHWAT GENERAL TRADING LLC", "SHREE GOPAL TRADING LLC", "SIDCO FOOD TRADING LLC", "SMART VILLAGE TRADING LLC", "SOUTH LAGOON FOOD PRODUCTS LLC", "SPRING VALLEY GENERAL TRADING LLC", "SSJ GENERAL TRADING LLC", "STOCK CART BY CAPITAL GENERAL TRADING L.L.C", "SUMMER STAR TRADING L.L.C", "SUN FLOWER INTERNATIONAL GOODS WHOLESALESRS LLC", "SWEET APPLE LUGGAGE TRADING L.L.C", "SWEET GARDEN GENERAL TRADING LLC", "SWITZ UAE LLC SOLE PROPRIETORSHIP", "TALAL EGG TRADING & DISTRIBUTION", "TASTY BITE FOODSTUFF TRADING LLC", "THAMAR SWEETS TRADING LLC", "TRANSMED OVERSEAS INCORPORATED S.A", "UNION FLOUR MILL", "UNITED SALES PARNERS LLC", "UNIVERSAL ISLAMIC MEAT FZCO.", "VNK GENERAL TRADING LLC", "W.J.TOWELL CO. LLC", "WADI AL HILAL GENERAL TRADING LLC", "WESTERN INTERNATIONAL L.L.C", "WHITE PIGEON TRADING L.L.C", "YAUMI INTERNATIONAL BAKERIES L.L.C", "GULF ARK INTERNATIONAL LLC", "AL MADINA DISTRIBUTION CENTRE L.L.C", "SEASONS GENERAL TRADING LLC", "CRIST FOODSTUFF TRADING L.L.C", "TALAL SOUQ GENERAL TRADING LLC", "ABER INTERNATIONAL TRADING LLC", "RIAZ SARWAR FISH TRADING", "AL KHATTAL & MOHIDEEN TRADING LLC", "KANZ ALMADAM POULTRY SALE", "ANABTAWI FOOD INDUSTRIES LLC", "LAZIZ ROASTERY LLC", "AAL MIR TRADING CO LLC", "ABDULWAHED BIN SHABIB DISTRIBUTION", "AL ANHAR FOOD STUFF TRADING L.L.C", "AL GURG UNILEVER LLC", "AL IMAN STATIONERY LLC", "AL MAYA TRADING LLC", "AL NEDAA PLASTIC PRODUCT TR", "AL SAIEE SPICES TRADING L.L.C", "ALENE AZIZI TRADING LLC", "ALOKOZAY GENERAL TRADING LLC", "BEST WAY FOOD STUFF TRADING LLC", "BISBELLUK TRADING LLC", "CHOCOMIRA CHOCLATES L.L.C", "COTTON HOUSE GENERAL TRADING", "CRYSTAL GENERAL TRADING L.L.C", "DITRA GENERAL TRADING LLC", "FARM FRESH LLC", "HAMBURG GENERAL TRADING LLC", "HOTPACK PACKAGING LLC", "IFFCO DISTRIBUTION SERVICES FZCO", "JAMEEL INTERNATIONAL FOODSTUFF TRADING L.L.C", "M.H. ENTERPRISES LLC", "NAJEEB KADIRI TRDG.CO.L.L.C", "NASMAT AL SABAH GENERAL TRADING LLC", "NAZ STAR TRADING L.L.C", "NEW ERA GULF GENERAL TRADING LLC", "NILA FOODSTUFF TRADING LLC", "PURE ICE CREAM CO.LLC", "RAG FOOD STUFF TRADING LLC", "SARA GROUP HOLDINGS L.L.C.", "SBM GENERAL TRADING LLC", "SERVICE FIRST GENERAL TRADING LLC", "SMART LINE FOODSTUFF TRADING L.L.C", "STAREX MIDDLE EAST LLC", "T.CHOITHRAM & SONS L.L.C", "THE ICELAB MANUFACTURING LLC", "TOP GROCER GENERAL TRADING LLC", "UNITED FOODS CO PSC", "VISILEX TRADING LLC", "WHITE WINGS GENERAL TRADING LLC", "ROSE FLOWER GENERAL TRADING LLC", "FEDERAL FOODS LLC", "ALPHAMED GENERAL TRADING LLC", "NATIONAL FOOD PRODUCTS LLC", "AFLAH BAKERY LLC", "SEA SHOAL FOODSTUFF TRADING LLC", "AL OTHMAN AGRI. PROD. & PROC. CO (NADA)", "QAMAR AL BARKAH EGGS TRADING LLC", "COCA COLA ALAHLIA BEVERAGES COMPANY LLC", "UNINUTS MILL LLC", "TEAM ENVIRO CLEANING SERVICES (DUBAI)", "SAFA CIGARATTE", "SHOP EXPENSE & PAYMENTS", "MESS EXPENSE & PAYMENTS", "STAFF EXPENSE & PAYMENTS"];
+// Supplier list + indirect expense categories live OUTSIDE the app in
+// Firestore pettycash/supplier-database (suppliersJson / indirectJson).
+// The app loads it on Daily Sale load (loadCash) and caches it in
+// localStorage, so suggestions work from cache if the fetch fails.
+// Fixed loan names stay hardcoded (FIXED_PAYMENT_SUPPLIERS) and loan /
+// customer names are never added to the supplier database.
+let SUPPLIERS=[];
+let SUPPLIER_INDIRECT=null;
+try{
+  const cachedSup=JSON.parse(localStorage.getItem('wmSupplierDatabase')||'null');
+  if(cachedSup&&Array.isArray(cachedSup.suppliers)) SUPPLIERS=cachedSup.suppliers.filter(n=>typeof n==='string'&&n.trim());
+  if(cachedSup&&cachedSup.indirect&&Array.isArray(cachedSup.indirect.categories)&&cachedSup.indirect.categories.length){
+    SUPPLIER_INDIRECT=cachedSup.indirect;
+    CATEGORY_SUPPLIERS.length=0; cachedSup.indirect.categories.forEach(c=>CATEGORY_SUPPLIERS.push(c));
+  }
+}catch(e){}
+function cacheSupplierDatabase(){
+  try{ localStorage.setItem('wmSupplierDatabase',JSON.stringify({suppliers:SUPPLIERS,indirect:SUPPLIER_INDIRECT})); }catch(e){}
+}
+async function loadSupplierDatabase(){
+  try{
+    if(!initFirebase()) return;
+    const doc=await DB.collection('pettycash').doc('supplier-database').get();
+    if(!doc.exists) return;
+    const data=doc.data()||{};
+    const list=JSON.parse(data.suppliersJson||'[]');
+    if(Array.isArray(list)&&list.length) SUPPLIERS=list.filter(n=>typeof n==='string'&&n.trim());
+    const indirect=JSON.parse(data.indirectJson||'null');
+    if(indirect&&Array.isArray(indirect.categories)&&indirect.categories.length){
+      SUPPLIER_INDIRECT=indirect;
+      CATEGORY_SUPPLIERS.length=0; indirect.categories.forEach(c=>CATEGORY_SUPPLIERS.push(c));
+    }
+    cacheSupplierDatabase();
+  }catch(e){ console.error(e); }
+}
+// A new supplier typed on a payment is added to the supplier database
+// (read-modify-write, case-insensitive dedupe), not to cash-ledger.
+async function addSupplierToDatabase(name){
+  const clean=String(name||'').trim().replace(/\s+/g,' ').toUpperCase();
+  if(!clean||isCategorySupplier(clean)||supplierAutoAddExcluded(clean)||/TEAM ENVIRO/i.test(clean)) return;
+  if(SUPPLIERS.some(n=>normalizeSupplierName(n).toLowerCase()===normalizeSupplierName(clean).toLowerCase())) return;
+  SUPPLIERS=[...SUPPLIERS,clean]; cacheSupplierDatabase();
+  try{
+    if(!initFirebase()) return;
+    const ref=DB.collection('pettycash').doc('supplier-database');
+    const doc=await ref.get();
+    const data=doc.exists?(doc.data()||{}):{};
+    let list=[]; try{ list=JSON.parse(data.suppliersJson||'[]'); }catch(e){}
+    if(!Array.isArray(list)) list=[];
+    if(!list.some(n=>String(n).trim().toUpperCase()===clean)) list.push(clean);
+    SUPPLIERS=list; cacheSupplierDatabase();
+    const now=Date.now();
+    await ref.set({suppliersJson:JSON.stringify(list),version:now,updatedAt:now},{merge:true});
+  }catch(e){ console.error(e); }
+}
 function supplierFocus(){
   const el=document.getElementById('expSupplier');
   setTimeout(()=>el.scrollIntoView({block:'start',behavior:'smooth'}),80);
@@ -3340,7 +3395,7 @@ function supplierInput(){
   if(!q){ dd.classList.add('hidden'); return; }
   const words=q.split(/\s+/);
   const seenSup=new Set();
-  const hits=[...FIXED_PAYMENT_SUPPLIERS,...SUPPLIERS,...(CASH.customSuppliers||[])].map(normalizeSupplierName).filter(n=>{ const k=n.toUpperCase(); if(seenSup.has(k)) return false; seenSup.add(k); return true; }).filter(n=>!supplierSuggestionExcluded(n)&&(FIXED_PAYMENT_SUPPLIERS.includes(n)||!/loan/i.test(n))&&words.every(w=>n.toLowerCase().includes(w))).slice(0,30);
+  const hits=[...FIXED_PAYMENT_SUPPLIERS,...SUPPLIERS,...CATEGORY_SUPPLIERS].map(normalizeSupplierName).filter(n=>{ const k=n.toUpperCase(); if(seenSup.has(k)) return false; seenSup.add(k); return true; }).filter(n=>!supplierSuggestionExcluded(n)&&(FIXED_PAYMENT_SUPPLIERS.includes(n)||!/loan/i.test(n))&&words.every(w=>n.toLowerCase().includes(w))).slice(0,30);
   dd.innerHTML=hits.length?hits.map(n=>`<button type="button" onmousedown="pickSupplier(this.dataset.n)" data-n="${escHtml(n)}" class="w-full text-left px-3 py-2.5 text-sm font-bold border-b border-slate-700 last:border-0">${escHtml(n)}</button>`).join('')
     :'<div class="px-3 py-2.5 text-sm text-slate-400">No supplier found</div>';
   dd.classList.remove('hidden');
@@ -3435,7 +3490,7 @@ function openGiveLoanPopup(amt){
         showToast('✅ Loan updated - '+loanDisplayName(e));
         return '';
       }
-      // Loan/customer names are never added to customSuppliers.
+      // Loan/customer names are never added to the supplier database.
       CASH.tempPays=[...(CASH.tempPays||[]),{name,party,amount:amt,returned:false,t:Date.now(),via:'payments',...activeShiftTag()}];
       showToast('✅ Loan given - '+loanDisplayName({name,party}));
       return '';
@@ -3749,6 +3804,7 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
         const e=cashEditEntry();
         if(!e){ err.textContent='Entry not found'; return; }
         updateExpenseEntry(e,supplier,amt,staffName,extra,source,loanName,loanAmt);
+        await addSupplierToDatabase(supplier);
         finishCashEdit();
         ov.style.display='none';
         await saveCash(); showToast(source==='loan'?'✅ Cash loan and expense updated':'✅ Expense updated');
@@ -3766,9 +3822,7 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
       if(staffName){ entry.staffName=staffName; entry.group=STAFF_CAT; }
       if(source==='loan'){entry.loanName=loanName;entry.loanAmount=loanAmt;entry.loanT=loanT;}
       CASH.expenses=[...(CASH.expenses||[]),entry];
-      const allSup=[...FIXED_PAYMENT_SUPPLIERS,...SUPPLIERS,...(CASH.customSuppliers||[])];
-      if(supplier&&!supplierAutoAddExcluded(supplier)&&!allSup.some(n=>normalizeSupplierName(n).toLowerCase()===normalizeSupplierName(supplier).toLowerCase()))
-        CASH.customSuppliers=[...(CASH.customSuppliers||[]),supplier.toUpperCase()];
+      await addSupplierToDatabase(supplier);
       document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; updateExpStaffField();
       ov.style.display='none';
       await saveCash(); showToast(source==='loan'?'✅ Cash loan added to counter and expense saved':'✅ Expense saved');
