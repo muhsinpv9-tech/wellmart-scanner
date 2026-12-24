@@ -1348,7 +1348,7 @@ function toggleAddStaff(){
 let ADMIN_OPEN_SECTION='staff', ADMIN_CUSTOMERS=[], ADMIN_SHOW_CUSTOMERS=false;
 function toggleAdminSection(key){
   ADMIN_OPEN_SECTION=(ADMIN_OPEN_SECTION===key?'':key);
-  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],requests:['adminSecRequests','adminSecRequestsBtn','📝 UPDATE REQUEST'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],petty:['adminSecPetty','adminSecPettyBtn','💵 DAILY SALE AND PAYMENTS']};
+  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],requests:['adminSecRequests','adminSecRequestsBtn','📝 UPDATE REQUEST'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],supplier:['adminSecSupplier','adminSecSupplierBtn','🏪 SUPPLIER MASTER'],petty:['adminSecPetty','adminSecPettyBtn','💵 DAILY SALE AND PAYMENTS']};
   Object.keys(defs).forEach(k=>{
     const body=document.getElementById(defs[k][0]),btn=document.getElementById(defs[k][1]);
     const open=ADMIN_OPEN_SECTION===k;
@@ -1357,6 +1357,7 @@ function toggleAdminSection(key){
   });
   if(ADMIN_OPEN_SECTION==='customer') loadAdminCustomers();
   if(ADMIN_OPEN_SECTION==='requests') loadProfileRequests('adminProfileQueue');
+  if(ADMIN_OPEN_SECTION==='supplier') loadSupplierMaster();
   if(ADMIN_OPEN_SECTION==='petty') loadCash();
 }
 function custMobileKey(m){let d=String(m||'').replace(/\D/g,'');if(d.indexOf('00971')===0)d=d.slice(5);else if(d.indexOf('971')===0&&d.length>=12)d=d.slice(3);if(d.length===10&&d[0]==='0')d=d.slice(1);return d;}
@@ -2303,8 +2304,19 @@ const EXP_GROUPS=['CASH PURCHASES','CREDIT BILL PAYMENTS',SHOP_CAT,MESS_CAT,STAF
 // Direct expenses buy stock (Cash/Credit); Shop/Mess/Staff are indirect.
 // Labelling only: group totals, expense total and final match are unchanged.
 function expenseGroupLabel(name){ return name+' ('+((name==='CASH PURCHASES'||name==='CREDIT BILL PAYMENTS')?'DIRECT EXPENSE':'INDIRECT EXPENSE')+')'; }
-function expenseDirectTotal(R){ return (R.groups||[]).filter(g=>g.name==='CASH PURCHASES'||g.name==='CREDIT BILL PAYMENTS').reduce((a,g)=>a+Number(g.total||0),0); }
-function expenseIndirectTotal(R){ return (R.groups||[]).filter(g=>g.name===SHOP_CAT||g.name===MESS_CAT||g.name===STAFF_CAT).reduce((a,g)=>a+Number(g.total||0),0); }
+// Supplier Master group (groupsJson NAME->DIRECT / INDIRECT:RENT|SALARY|
+// UTILITY|MESS|MAINTENANCE): an INDIRECT supplier counts in the report
+// INDIRECT total even when the entry sits in a direct group (Cash/Credit
+// Purchases); Shop/Mess/Staff category entries (incl. TEAM ENVIRO via
+// expenseAutoGroup) stay indirect as before. Grouping/list placement and
+// every other total are unchanged; DIRECT+INDIRECT still = expense total.
+function expenseIsIndirect(e){
+  const g=expenseGroup(e);
+  if(g===SHOP_CAT||g===MESS_CAT||g===STAFF_CAT) return true;
+  return /^INDIRECT\b/.test(supplierExpenseGroup(e&&e.supplier));
+}
+function expenseDirectTotal(R){ return (R.groups||[]).reduce((a,g)=>a+((g.list&&g.list.length)?g.list.filter(e=>!expenseIsIndirect(e)).reduce((x,e)=>x+Number(e.amount||0),0):((g.name==='CASH PURCHASES'||g.name==='CREDIT BILL PAYMENTS')?Number(g.total||0):0)),0); }
+function expenseIndirectTotal(R){ return (R.groups||[]).reduce((a,g)=>a+((g.list&&g.list.length)?g.list.filter(e=>expenseIsIndirect(e)).reduce((x,e)=>x+Number(e.amount||0),0):((g.name===SHOP_CAT||g.name===MESS_CAT||g.name===STAFF_CAT)?Number(g.total||0):0)),0); }
 // Staff payments were previously entered as "ADVANCE SALARY" under the group
 // "SALARY ADVANCES". Old entries keep their stored supplier/group untouched and
 // are mapped to STAFF EXPENSE & PAYMENTS here, so they stay in the same group/report.
@@ -3488,6 +3500,15 @@ async function addPettyCash(){ // ADD TO COUNTER: previous day total cash given 
 // customer names are never added to the supplier database.
 let SUPPLIERS=[];
 let SUPPLIER_INDIRECT=null;
+let SUPPLIER_GROUPS={}; // groupsJson: exact supplier NAME -> 'DIRECT' | 'INDIRECT:RENT' etc.
+function supplierExpenseGroup(name){
+  const key=supplierNameKey(name||'');
+  if(!key) return '';
+  for(const k of Object.keys(SUPPLIER_GROUPS||{})){
+    if(supplierNameKey(k)===key) return String(SUPPLIER_GROUPS[k]||'').trim().toUpperCase();
+  }
+  return '';
+}
 try{
   const cachedSup=JSON.parse(localStorage.getItem('wmSupplierDatabase')||'null');
   if(cachedSup&&Array.isArray(cachedSup.suppliers)) SUPPLIERS=cachedSup.suppliers.filter(n=>typeof n==='string'&&n.trim());
@@ -3495,9 +3516,10 @@ try{
     SUPPLIER_INDIRECT=cachedSup.indirect;
     CATEGORY_SUPPLIERS.length=0; cachedSup.indirect.categories.forEach(c=>CATEGORY_SUPPLIERS.push(c));
   }
+  if(cachedSup&&cachedSup.groups&&typeof cachedSup.groups==='object'&&!Array.isArray(cachedSup.groups)) SUPPLIER_GROUPS=cachedSup.groups;
 }catch(e){}
 function cacheSupplierDatabase(){
-  try{ localStorage.setItem('wmSupplierDatabase',JSON.stringify({suppliers:SUPPLIERS,indirect:SUPPLIER_INDIRECT})); }catch(e){}
+  try{ localStorage.setItem('wmSupplierDatabase',JSON.stringify({suppliers:SUPPLIERS,indirect:SUPPLIER_INDIRECT,groups:SUPPLIER_GROUPS})); }catch(e){}
 }
 async function loadSupplierDatabase(){
   try{
@@ -3507,6 +3529,9 @@ async function loadSupplierDatabase(){
     const data=doc.data()||{};
     const list=JSON.parse(data.suppliersJson||'[]');
     if(Array.isArray(list)&&list.length) SUPPLIERS=list.filter(n=>typeof n==='string'&&n.trim());
+    if('groupsJson' in data){
+      try{ const g=JSON.parse(data.groupsJson||'{}'); SUPPLIER_GROUPS=(g&&typeof g==='object'&&!Array.isArray(g))?g:{}; }catch(e){ SUPPLIER_GROUPS={}; }
+    }
     const indirect=JSON.parse(data.indirectJson||'null');
     if(indirect&&Array.isArray(indirect.categories)&&indirect.categories.length){
       SUPPLIER_INDIRECT=indirect;
@@ -3532,6 +3557,119 @@ function newSupplierDecision(name){
   if((CASH.customSuppliers||[]).some(n=>supplierNameKey(n)===key)) return {action:'already-custom',clean};
   return {action:'new',clean};
 }
+
+// ===== NOTIFICATION APPEND (pettycash/notifications) =====
+// Every append is one Firestore transaction (same pattern as the
+// original new-supplier note). Prune keeps the last ~200 entries total
+// and never prunes a NEW (not DONE) entry. TEST MODE never writes a
+// real notification (test entries restore with the snapshot instead).
+function notifId(prefix){ return prefix+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function pruneNotifEntries(entries){
+  const list=Array.isArray(entries)?entries.slice():[];
+  if(list.length<=200) return list;
+  const newCount=list.filter(x=>x&&x.status!=='DONE').length;
+  const doneKeep=Math.max(0,200-newCount);
+  const doneIdx=list.map((x,i)=>({x,i})).filter(o=>o.x&&o.x.status==='DONE')
+    .sort((a,b)=>(Number(b.x.t||0)-Number(a.x.t||0))||(b.i-a.i)).slice(0,doneKeep).map(o=>o.i);
+  const keep=new Set(doneIdx);
+  return list.filter((x,i)=>(x&&x.status!=='DONE')||keep.has(i));
+}
+async function appendNotification(entry){
+  if(TEST_MODE.on) return false;
+  try{
+    if(!initFirebase()) return false;
+    const ref=DB.collection('pettycash').doc('notifications');
+    await DB.runTransaction(async tx=>{
+      const doc=await tx.get(ref);
+      const data=doc.exists?(doc.data()||{}):{};
+      const entries=Array.isArray(data.entries)?data.entries.slice():[];
+      entries.push(entry);
+      tx.set(ref,{entries:pruneNotifEntries(entries)},{merge:true});
+    });
+    refreshNotifBadge();
+    return true;
+  }catch(e){ console.error(e); return false; }
+}
+// Mark matching NEW new-supplier notifications DONE (Supplier Master
+// add/merge/delete). Skipped in TEST MODE so a test action never
+// touches real notifications.
+async function markSupplierNotifsDone(names){
+  if(TEST_MODE.on) return;
+  const keys=new Set((Array.isArray(names)?names:[names]).map(n=>supplierNameKey(n||'')).filter(Boolean));
+  if(!keys.size) return;
+  try{
+    if(!initFirebase()) return;
+    const ref=DB.collection('pettycash').doc('notifications');
+    await DB.runTransaction(async tx=>{
+      const doc=await tx.get(ref);
+      const data=doc.exists?(doc.data()||{}):{};
+      const entries=Array.isArray(data.entries)?data.entries.slice():[];
+      let changed=false;
+      const next=entries.map(x=>{
+        if(x&&x.status!=='DONE'&&(!x.type||x.type==='new-supplier')&&keys.has(supplierNameKey(x.supplier||''))){
+          changed=true; return {...x,status:'DONE'};
+        }
+        return x;
+      });
+      if(changed) tx.set(ref,{entries:pruneNotifEntries(next)},{merge:true});
+    });
+    refreshNotifBadge();
+  }catch(e){ console.error(e); }
+}
+async function renameSupplierNotifs(oldName,newName){
+  if(TEST_MODE.on) return;
+  const key=supplierNameKey(oldName||''); if(!key) return;
+  try{
+    if(!initFirebase()) return;
+    const ref=DB.collection('pettycash').doc('notifications');
+    await DB.runTransaction(async tx=>{
+      const doc=await tx.get(ref);
+      const data=doc.exists?(doc.data()||{}):{};
+      const entries=Array.isArray(data.entries)?data.entries.slice():[];
+      let changed=false;
+      const next=entries.map(x=>{
+        if(x&&x.status!=='DONE'&&(!x.type||x.type==='new-supplier')&&supplierNameKey(x.supplier||'')===key){
+          changed=true; return {...x,supplier:newName};
+        }
+        return x;
+      });
+      if(changed) tx.set(ref,{entries:next},{merge:true});
+    });
+  }catch(e){ console.error(e); }
+}
+function loanMethodLabel(m){ return m==='magnetic'?'Card - Magnetic':m==='network'?'Card - Network':'Cash'; }
+// Loan event notification. Call ONLY after the loan entry's saveCash
+// has succeeded (never on edit/delete). Partial repay/give-back each
+// notify with the partial amount. DISMISS only (status DONE).
+async function notifyLoanEvent(event,name,amount,opts){
+  opts=opts||{};
+  const titles={'get-cash-loan':'Get Cash Loan','repay-cash-loan':'Repay Cash Loan','give-loan':'Give Loan','give-back-loan':'Give Back Loan',get:'Get Cash Loan',repay:'Repay Cash Loan',give:'Give Loan',giveback:'Give Back Loan'};
+  const method=opts.method||'cash';
+  return appendNotification({id:notifId('ln'),t:Date.now(),type:'loan',event,
+    title:titles[event]||event,name:String(name||''),party:String(opts.party||''),
+    amount:Number(amount||0),method,methodLabel:loanMethodLabel(method),
+    ...(opts.supplier?{supplier:String(opts.supplier)}:{}),
+    ...(opts.via?{via:String(opts.via)}:{}),
+    by:CURRENT_STAFF||'',status:'NEW'});
+}
+// Pending loans at a close: tempLoans not repaid (Loan To Give) and
+// tempPays not returned (Loan To Get), with separate + combined totals.
+function pendingLoansSnapshot(){
+  const get=(CASH.tempLoans||[]).filter(e=>!e.repaid)
+    .map(e=>({kind:'get',label:'Get Cash Loan',name:displayCounterName(e.name)||'Get Cash Loan',amount:Number(e.amount||0),t:e.t||0}));
+  const give=(CASH.tempPays||[]).filter(e=>!e.returned)
+    .map(e=>({kind:'give',label:'Give Loan',name:loanDisplayName(e)||'Give Loan',amount:Number(e.amount||0),t:e.t||0}));
+  const pendingGetTotal=get.reduce((a,e)=>a+e.amount,0);
+  const pendingGiveTotal=give.reduce((a,e)=>a+e.amount,0);
+  return {pendingLoans:[...get,...give],pendingGetTotal,pendingGiveTotal,
+    pendingTotal:pendingGetTotal+pendingGiveTotal};
+}
+let PENDING_LOAN_NOTIF=null; // set by a loan popup onSave, flushed after saveCash
+async function flushPendingLoanNotif(){
+  const n=PENDING_LOAN_NOTIF; PENDING_LOAN_NOTIF=null;
+  if(n) await notifyLoanEvent(n.event,n.name,n.amount,n.opts||{});
+}
+
 async function noteNewSupplier(name,amount,group){
   if(TEST_MODE.on&&!testModeAdmin()) return;
   const d=newSupplierDecision(name);
@@ -3541,19 +3679,7 @@ async function noteNewSupplier(name,amount,group){
   // TEST MODE: the custom name restores with the cash-ledger snapshot
   // when test mode is turned OFF; no real notification is written.
   if(TEST_MODE.on) return;
-  try{
-    if(!initFirebase()) return;
-    const entry={id:'ns-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),t:Date.now(),type:'new-supplier',supplier:d.clean,amount:Number(amount||0),group:String(group||''),by:CURRENT_STAFF||'',status:'NEW'};
-    const ref=DB.collection('pettycash').doc('notifications');
-    await DB.runTransaction(async tx=>{
-      const doc=await tx.get(ref);
-      const data=doc.exists?(doc.data()||{}):{};
-      const entries=Array.isArray(data.entries)?data.entries.slice():[];
-      entries.push(entry);
-      tx.set(ref,{entries},{merge:true});
-    });
-    refreshNotifBadge();
-  }catch(e){ console.error(e); }
+  await appendNotification({id:notifId('ns'),t:Date.now(),type:'new-supplier',supplier:d.clean,amount:Number(amount||0),group:String(group||''),by:CURRENT_STAFF||'',status:'NEW'});
 }
 function supplierFocus(){
   const el=document.getElementById('expSupplier');
@@ -3612,16 +3738,65 @@ async function refreshNotifBadge(){
   finally{ NOTIF_BADGE_BUSY=false; }
 }
 function notifWhen(t){ return t?new Date(t).toLocaleString():''; }
+function notifPendingHtml(x){
+  const items=(Array.isArray(x.pendingLoans)?x.pendingLoans:(Array.isArray(x.pending)?x.pending:[]));
+  if(!items.length) return '';
+  const getT=x.pendingGetTotal!=null?Number(x.pendingGetTotal):items.filter(e=>e.kind==='get').reduce((a,e)=>a+Number(e.amount||0),0);
+  const giveT=x.pendingGiveTotal!=null?Number(x.pendingGiveTotal):items.filter(e=>e.kind==='give').reduce((a,e)=>a+Number(e.amount||0),0);
+  const total=x.pendingTotal!=null?Number(x.pendingTotal):getT+giveT;
+  return '<div class="mt-2 rounded-xl p-2" style="background:#451a03;border:1px solid #b45309">'
+    +'<div class="font-black text-xs" style="color:#fcd34d">⚠️ PENDING LOANS AT CLOSE - TOTAL AED '+escHtml(fmt(total))+'</div>'
+    +items.map(e=>'<div class="flex justify-between gap-2 text-[12px] font-bold text-amber-100 mt-1"><span>'+escHtml(e.label||e.kind||'')+(e.name?' - '+escHtml(e.name):'')+'</span><span class="shrink-0">AED '+escHtml(fmt(e.amount))+'</span></div>').join('')
+    +'<div class="text-[11px] font-bold mt-1" style="color:#fcd34d">Loan To Give (Get Cash Loan) AED '+escHtml(fmt(getT))+' • Loan To Get (Give Loan) AED '+escHtml(fmt(giveT))+'</div></div>';
+}
 function notifCardHtml(x){
   const enc=encodeURIComponent(String(x.id||'')).replace(/'/g,'%27');
-  const btn='<button type="button" onclick="markNotifDone(\''+x._kind+'\',\''+enc+'\',this)" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">✅ MARK DONE</button>';
-  if(x._kind==='supplier'){
+  const type=String(x.type||'').replace(/_/g,'-');
+  const dismiss=type==='loan'||type==='shift-close'||type==='day-close'||(x._kind==='supplier'&&type&&type!=='new-supplier');
+  const btn='<button type="button" onclick="markNotifDone(\''+x._kind+'\',\''+enc+'\',this)" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">'+(dismiss?'✖ DISMISS':'✅ MARK DONE')+'</button>';
+  const when='<div class="text-[11px] text-slate-400 mt-1">'+(x.by?'By '+escHtml(x.by)+' • ':'')+escHtml(notifWhen(x.t))+'</div>';
+  if(x._kind==='supplier'&&(!type||type==='new-supplier')){
+    const encSup=encodeURIComponent(String(x.supplier||'')).replace(/'/g,'%27');
     return '<div class="bg-slate-800 border border-amber-500/50 rounded-2xl p-3">'
       +'<div class="font-black text-sm">🆕 NEW SUPPLIER</div>'
       +'<div class="font-black mt-1">'+escHtml(x.supplier||'')+'</div>'
       +'<div class="text-sm font-bold text-slate-300">AED '+escHtml(fmt(x.amount))+(x.group?' • '+escHtml(x.group):'')+'</div>'
-      +'<div class="text-[11px] text-slate-400 mt-1">'+(x.by?'By '+escHtml(x.by)+' • ':'')+escHtml(notifWhen(x.t))+'</div>'
+      +when
+      +'<button type="button" onclick="openSupplierMaster(\''+encSup+'\')" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">🏪 OPEN SUPPLIER MASTER</button>'
       +btn+'</div>';
+  }
+  if(x._kind==='supplier'&&type==='loan'){
+    const titles={'get-cash-loan':'Get Cash Loan','repay-cash-loan':'Repay Cash Loan','give-loan':'Give Loan','give-back-loan':'Give Back Loan',get:'Get Cash Loan',repay:'Repay Cash Loan',give:'Give Loan',giveback:'Give Back Loan'};
+    const title=x.title||titles[x.event]||'Loan';
+    const method=x.methodLabel||loanMethodLabel(x.method||'cash');
+    return '<div class="bg-slate-800 border border-violet-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">💸 '+escHtml(String(title).toUpperCase())+'</div>'
+      +'<div class="font-black mt-1">'+escHtml(x.name||'')+'</div>'
+      +'<div class="text-sm font-bold text-slate-300">AED '+escHtml(fmt(x.amount))+' • '+escHtml(method)+(x.supplier?' • Supplier payment: '+escHtml(x.supplier):'')+'</div>'
+      +(x.detail?'<div class="text-[12px] font-bold text-slate-400 mt-1" style="white-space:pre-wrap">'+escHtml(x.detail)+'</div>':'')+when+btn+'</div>';
+  }
+  if(x._kind==='supplier'&&type==='shift-close'){
+    return '<div class="bg-slate-800 border border-emerald-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">🔒 SHIFT '+escHtml(x.shift!=null?x.shift:'')+' CLOSED</div>'
+      +'<div class="text-sm font-bold text-slate-300 mt-1">Cashier: '+escHtml(x.cashier||'-')+(x.closedBy?' • Closed by: '+escHtml(x.closedBy):'')+'</div>'
+      +'<div class="text-sm font-bold text-slate-300">Closing Cash AED '+escHtml(fmt(x.closing!=null?x.closing:x.closingCash))+(x.card!=null?' • Card AED '+escHtml(fmt(x.card)):'')+(x.system!=null?' • System AED '+escHtml(fmt(x.system)):'')+'</div>'
+      +((x.diff!=null||x.closeStatus)?'<div class="text-sm font-black mt-1" style="color:'+(Math.abs(Number(x.diff||0))<0.005?'#4ade80':'#fca5a5')+'">Difference AED '+escHtml(fmt(x.diff))+(x.closeStatus?' • '+escHtml(x.closeStatus):'')+'</div>':'')
+      +notifPendingHtml(x)+when+btn+'</div>';
+  }
+  if(x._kind==='supplier'&&type==='day-close'){
+    return '<div class="bg-slate-800 border border-sky-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">🌙 DAY CLOSED'+(x.businessDate?' - '+escHtml(x.date||x.businessDate):'')+'</div>'
+      +'<div class="text-sm font-bold text-slate-300 mt-1">Physical Cash AED '+escHtml(fmt(x.physicalCash))+' • Final Cash in Hand AED '+escHtml(fmt(x.finalCash!=null?x.finalCash:x.cashInHand))+'</div>'
+      +((x.finalMatch!=null||x.diff!=null)?'<div class="text-sm font-bold text-slate-300">Final Match AED '+escHtml(fmt(x.finalMatch))+(x.diff!=null?' • Difference AED '+escHtml(fmt(x.diff)):'')+(x.closeStatus?' • '+escHtml(x.closeStatus):'')+'</div>':'')
+      +notifPendingHtml(x)+when+btn+'</div>';
+  }
+  if(x._kind==='supplier'){
+    return '<div class="bg-slate-800 border border-slate-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">🔔 '+escHtml(String(x.title||type||'NOTIFICATION').toUpperCase())+'</div>'
+      +((x.name||x.supplier)?'<div class="font-black mt-1">'+escHtml(x.name||x.supplier)+'</div>':'')
+      +(x.amount!=null?'<div class="text-sm font-bold text-slate-300">AED '+escHtml(fmt(x.amount))+'</div>':'')
+      +(x.message?'<div class="text-sm font-bold text-slate-300 mt-1" style="white-space:pre-wrap">'+escHtml(x.message)+'</div>':'')
+      +notifPendingHtml(x)+when+btn+'</div>';
   }
   const kind=String(x.kind||'FEEDBACK').toUpperCase()==='SUGGESTION'?'💡 SUGGESTION':'💬 FEEDBACK';
   return '<div class="bg-slate-800 border border-sky-500/50 rounded-2xl p-3">'
@@ -3659,9 +3834,9 @@ async function markNotifDone(kind,encId,btn){
         if(x&&String(x.id||'')===id&&x.status!=='DONE'){ changed=true; return {...x,status:'DONE'}; }
         return x;
       });
-      if(changed) tx.set(ref,{entries:next},{merge:true});
+      if(changed) tx.set(ref,{entries:kind==='supplier'?pruneNotifEntries(next):next},{merge:true});
     });
-    showToast('✅ MARKED DONE');
+    showToast(btn&&/DISMISS/.test(btn.textContent)?'✖ DISMISSED':'✅ MARKED DONE');
   }catch(e){
     console.error(e);
     showToast('⚠️ Could not mark done - try again');
@@ -3669,6 +3844,254 @@ async function markNotifDone(kind,encId,btn){
     return;
   }
   await loadNotifications();
+}
+
+
+// ===== SUPPLIER MASTER (Admin) =====
+// Pending custom suppliers (CASH.customSuppliers) + fixed database
+// (pettycash/supplier-database suppliersJson + groupsJson NAME->group).
+// Past expense entries are never rewritten by rename/merge/delete.
+const SUPPLIER_GROUP_OPTIONS=['DIRECT','INDIRECT:RENT','INDIRECT:SALARY','INDIRECT:UTILITY','INDIRECT:MESS','INDIRECT:MAINTENANCE'];
+let SUPPLIER_MASTER_BUSY=false;
+function supEnc(name){ return encodeURIComponent(String(name||'')).replace(/'/g,'%27'); }
+function supDec(enc){ try{ return decodeURIComponent(enc||''); }catch(e){ return String(enc||''); } }
+function cleanSupplierMasterName(name){ return String(name||'').trim().replace(/\s+/g,' ').toUpperCase(); }
+async function loadSupplierMaster(){
+  try{ await loadCash(); }catch(e){ console.error(e); }
+  renderSupplierMaster();
+}
+function openSupplierMaster(encName){
+  const name=supDec(encName);
+  openSection('admin');
+  const adm=document.getElementById('adminScreen');
+  if(!adm||adm.classList.contains('hidden')) return;
+  ADMIN_OPEN_SECTION='';
+  toggleAdminSection('supplier');
+  const search=document.getElementById('supplierMasterSearch');
+  if(search) search.value=name;
+  renderSupplierFixed();
+  const sec=document.getElementById('adminSecSupplierBtn');
+  if(sec) setTimeout(()=>sec.scrollIntoView({behavior:'smooth',block:'start'}),80);
+}
+function renderSupplierMaster(){ renderSupplierCustom(); renderSupplierFixed(); }
+function renderSupplierCustom(){
+  const el=document.getElementById('supplierCustomList'); if(!el) return;
+  const list=(CASH.customSuppliers||[]).filter(n=>String(n||'').trim());
+  const cnt=document.getElementById('supplierCustomCount'); if(cnt) cnt.textContent='('+list.length+')';
+  el.innerHTML=list.length?list.map(name=>{
+    const enc=supEnc(name);
+    return '<div class="bg-slate-800 border border-amber-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">🆕 '+escHtml(name)+'</div>'
+      +'<input data-custom-input="'+enc+'" value="'+escHtml(name)+'" autocomplete="off" class="w-full mt-2 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold">'
+      +'<select data-custom-group="'+enc+'" class="w-full mt-2 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold">'
+      +SUPPLIER_GROUP_OPTIONS.map(g=>'<option value="'+g+'">'+g.replace(':',' - ')+'</option>').join('')+'</select>'
+      +'<button type="button" onclick="supplierCustomAdd(\''+enc+'\')" class="w-full mt-2 py-2.5 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">➕ ADD TO DATABASE</button>'
+      +'<div class="grid grid-cols-3 gap-2 mt-2">'
+      +'<button type="button" onclick="supplierCustomRename(\''+enc+'\')" class="py-2.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">RENAME</button>'
+      +'<button type="button" onclick="supplierCustomMerge(\''+enc+'\')" class="py-2.5 rounded-full font-black text-[11px]" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d">MERGE</button>'
+      +'<button type="button" onclick="supplierCustomDelete(\''+enc+'\')" class="py-2.5 rounded-full font-black text-[11px]" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">DELETE</button>'
+      +'</div></div>';
+  }).join(''):'<div class="text-center text-sm text-slate-400 py-3">No pending new suppliers</div>';
+}
+function renderSupplierFixed(){
+  const el=document.getElementById('supplierFixedList'); if(!el) return;
+  const all=[...SUPPLIERS].filter(n=>String(n||'').trim()).sort((a,b)=>String(a).localeCompare(String(b)));
+  const cnt=document.getElementById('supplierFixedCount'); if(cnt) cnt.textContent='('+all.length+')';
+  const q=(document.getElementById('supplierMasterSearch')?.value||'').trim().toLowerCase();
+  const words=q?q.split(/\s+/):[];
+  const hits=all.filter(n=>words.every(w=>String(n).toLowerCase().includes(w)));
+  const shown=hits.slice(0,100);
+  el.innerHTML=(shown.length?shown.map(name=>{
+    const enc=supEnc(name), grp=supplierExpenseGroup(name);
+    return '<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex items-center gap-2">'
+      +'<div class="flex-1 min-w-0"><div class="font-bold text-sm truncate">'+escHtml(name)+'</div>'
+      +'<div class="text-[11px] font-black" style="color:'+(grp.indexOf('INDIRECT')===0?'#fcd34d':'#94a3b8')+'">'+escHtml(grp?grp.replace(':',' - '):'NO GROUP SET')+'</div></div>'
+      +'<button type="button" onclick="supplierFixedRename(\''+enc+'\')" class="px-3 py-1.5 rounded-full font-black text-[11px] shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">RENAME</button>'
+      +'<button type="button" onclick="supplierFixedDelete(\''+enc+'\')" class="px-3 py-1.5 rounded-full font-black text-[11px] shrink-0" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">DELETE</button>'
+      +'</div>';
+  }).join(''):'<div class="text-center text-sm text-slate-400 py-3">No fixed supplier found</div>')
+    +(hits.length>shown.length?'<div class="text-center text-[11px] text-slate-400 py-2">Showing '+shown.length+' of '+hits.length+' - search to narrow</div>':'');
+}
+// One transaction on supplier-database; mutator(list,groups) edits in
+// place or throws Error(message) to abort with that message shown.
+// indirectJson and any other fields are preserved (merge).
+async function writeSupplierDatabase(mutator){
+  if(!initFirebase()) throw new Error('No connection');
+  const ref=DB.collection('pettycash').doc('supplier-database');
+  let result=null;
+  await DB.runTransaction(async tx=>{
+    const doc=await tx.get(ref);
+    const data=doc.exists?(doc.data()||{}):{};
+    let list=[]; try{ list=JSON.parse(data.suppliersJson||'[]'); }catch(e){ list=[]; }
+    if(!Array.isArray(list)) list=[];
+    list=list.filter(n=>typeof n==='string'&&n.trim());
+    // Never wipe the database from an empty/missing doc when this
+    // device already holds the loaded list: seed from it instead.
+    if(!list.length&&SUPPLIERS.length) list=[...SUPPLIERS];
+    let groups={};
+    if('groupsJson' in data){ try{ groups=JSON.parse(data.groupsJson||'{}'); }catch(e){ groups={}; } }
+    else groups={...SUPPLIER_GROUPS};
+    if(!groups||typeof groups!=='object'||Array.isArray(groups)) groups={};
+    mutator(list,groups);
+    result={list:[...list],groups:{...groups}};
+    tx.set(ref,{suppliersJson:JSON.stringify(list),groupsJson:JSON.stringify(groups)},{merge:true});
+  });
+  SUPPLIERS=result.list; SUPPLIER_GROUPS=result.groups; cacheSupplierDatabase();
+  return result;
+}
+function supplierMasterInput(enc,attr){
+  const el=document.querySelector('['+attr+'="'+enc+'"]');
+  return el?el.value:'';
+}
+async function supplierMasterGuard(fn){
+  if(SUPPLIER_MASTER_BUSY){ showToast('Please wait…'); return; }
+  SUPPLIER_MASTER_BUSY=true;
+  try{ await fn(); }
+  catch(e){ console.error(e); showToast('⚠️ '+(e&&e.message?e.message:'Supplier change failed - try again')); }
+  finally{ SUPPLIER_MASTER_BUSY=false; }
+}
+function removeCustomSupplier(name){
+  const key=supplierNameKey(name);
+  CASH.customSuppliers=(CASH.customSuppliers||[]).filter(n=>supplierNameKey(n)!==key);
+}
+async function supplierCustomAdd(enc){
+  const original=supDec(enc);
+  const clean=cleanSupplierMasterName(supplierMasterInput(enc,'data-custom-input'));
+  const group=supplierMasterInput(enc,'data-custom-group')||'DIRECT';
+  if(!clean){ showToast('Enter supplier name'); return; }
+  if(isCategorySupplier(clean)||supplierAutoAddExcluded(clean)||/TEAM ENVIRO/i.test(clean)){
+    showToast('This name cannot be added to the supplier database'); return;
+  }
+  await supplierMasterGuard(async()=>{
+    await writeSupplierDatabase((list,groups)=>{
+      if(list.some(n=>supplierNameKey(n)===supplierNameKey(clean)))
+        throw new Error(clean+' is already in the database - use MERGE');
+      list.push(clean);
+      Object.keys(groups).forEach(k=>{ if(supplierNameKey(k)===supplierNameKey(clean)) delete groups[k]; });
+      groups[clean]=group;
+    });
+    removeCustomSupplier(original);
+    try{ await saveCash(); }
+    catch(e){
+      await loadSupplierDatabase(); renderSupplierMaster();
+      throw new Error('Added to database, but custom list save failed - DELETE or MERGE the pending name');
+    }
+    await markSupplierNotifsDone([original,clean]);
+    await loadSupplierDatabase();
+    renderSupplierMaster(); refreshNotifBadge();
+    showToast('✅ '+clean+' added to supplier database ('+group.replace(':',' - ')+')');
+  });
+}
+async function supplierCustomRename(enc){
+  const original=supDec(enc);
+  const clean=cleanSupplierMasterName(supplierMasterInput(enc,'data-custom-input'));
+  if(!clean){ showToast('Enter supplier name'); return; }
+  if(supplierNameKey(clean)===supplierNameKey(original)){ showToast('Name unchanged'); return; }
+  if(SUPPLIERS.some(n=>supplierNameKey(n)===supplierNameKey(clean))){
+    showToast(clean+' is already in the database - use MERGE'); return;
+  }
+  if((CASH.customSuppliers||[]).some(n=>supplierNameKey(n)===supplierNameKey(clean))){
+    showToast(clean+' is already in the pending list'); return;
+  }
+  await supplierMasterGuard(async()=>{
+    CASH.customSuppliers=(CASH.customSuppliers||[]).map(n=>supplierNameKey(n)===supplierNameKey(original)?clean:n);
+    await saveCash();
+    await renameSupplierNotifs(original,clean);
+    renderSupplierMaster();
+    showToast('✅ Renamed to '+clean);
+  });
+}
+function supplierCustomDelete(enc){
+  const original=supDec(enc);
+  openEdit('Delete pending supplier '+original+'? Past entries keep this name.',[],async()=>{
+    await supplierMasterGuard(async()=>{
+      removeCustomSupplier(original);
+      await saveCash();
+      await markSupplierNotifsDone([original]);
+      renderSupplierMaster(); refreshNotifBadge();
+      showToast('🗑 Pending supplier deleted');
+    });
+  },'DELETE');
+}
+let MERGE_CUSTOM_NAME='', MERGE_TARGET_NAME='';
+function supplierCustomMerge(enc){
+  MERGE_CUSTOM_NAME=supDec(enc); MERGE_TARGET_NAME='';
+  const ov=paymentPopup('MERGE SUPPLIER','Merge '+escHtml(MERGE_CUSTOM_NAME)+' into an existing fixed supplier. Past entries keep the old name.',
+    '<input id="mergeSupplierSearch" placeholder="Search fixed supplier..." autocomplete="off" oninput="mergeSupplierSearchInput(this.value)" style="width:100%;box-sizing:border-box;background:#334155;border:1px solid #64748b;border-radius:14px;padding:12px;color:#fff;outline:none">'
+    +'<div id="mergeSupplierList" style="margin-top:10px"></div>');
+  document.getElementById('payPopupSave').textContent='MERGE';
+  mergeSupplierSearchInput('');
+  setTimeout(()=>document.getElementById('mergeSupplierSearch')?.focus(),60);
+  document.getElementById('payPopupSave').onclick=async()=>{
+    if(!MERGE_TARGET_NAME){
+      document.getElementById('payPopupErr').textContent='Select the fixed supplier to merge into'; return;
+    }
+    const original=MERGE_CUSTOM_NAME, target=MERGE_TARGET_NAME;
+    ov.style.display='none';
+    await supplierMasterGuard(async()=>{
+      removeCustomSupplier(original);
+      await saveCash();
+      await markSupplierNotifsDone([original]);
+      renderSupplierMaster(); refreshNotifBadge();
+      showToast('✅ '+original+' merged into '+target);
+    });
+  };
+}
+function mergeSupplierSearchInput(q){
+  const el=document.getElementById('mergeSupplierList'); if(!el) return;
+  const words=String(q||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hits=[...SUPPLIERS].filter(n=>words.every(w=>String(n).toLowerCase().includes(w)))
+    .sort((a,b)=>String(a).localeCompare(String(b))).slice(0,30);
+  el.innerHTML=hits.length?hits.map(name=>{
+    const sel=MERGE_TARGET_NAME===name;
+    return '<button type="button" onclick="mergeSupplierPick(\''+supEnc(name)+'\')" style="width:100%;text-align:left;margin-bottom:8px;border-radius:16px;padding:12px;font-weight:800;background:'+(sel?'#dcfce7':'#334155')+';color:'+(sel?'#14532d':'#f8fafc')+';border:'+(sel?'2px solid #22c55e':'1px solid #64748b')+'">'+escHtml(name)+'</button>';
+  }).join(''):'<div style="text-align:center;color:#94a3b8;font-weight:700;padding:10px">No fixed supplier found</div>';
+}
+function mergeSupplierPick(enc){
+  MERGE_TARGET_NAME=supDec(enc);
+  mergeSupplierSearchInput(document.getElementById('mergeSupplierSearch')?.value||'');
+}
+function supplierFixedRename(enc){
+  const original=supDec(enc);
+  const curGroup=supplierExpenseGroup(original)||'DIRECT';
+  openEdit('RENAME SUPPLIER',[
+    {key:'name',label:'Supplier name (past entries keep old name)',value:original,type:'text'},
+    {key:'group',label:'Expense group',value:SUPPLIER_GROUP_OPTIONS.includes(curGroup)?curGroup:'DIRECT',type:'select',options:SUPPLIER_GROUP_OPTIONS}
+  ],async v=>{
+    const clean=cleanSupplierMasterName(v.name);
+    if(!clean){ showToast('Enter supplier name'); return; }
+    await supplierMasterGuard(async()=>{
+      await writeSupplierDatabase((list,groups)=>{
+        const idx=list.findIndex(n=>supplierNameKey(n)===supplierNameKey(original));
+        if(idx<0) throw new Error(original+' not found in database - reload and try again');
+        if(supplierNameKey(clean)!==supplierNameKey(original)
+          &&list.some((n,i)=>i!==idx&&supplierNameKey(n)===supplierNameKey(clean)))
+          throw new Error(clean+' already exists in the database');
+        list[idx]=clean;
+        Object.keys(groups).forEach(k=>{ if(supplierNameKey(k)===supplierNameKey(original)||supplierNameKey(k)===supplierNameKey(clean)) delete groups[k]; });
+        groups[clean]=v.group||'DIRECT';
+      });
+      await loadSupplierDatabase();
+      renderSupplierMaster();
+      showToast('✅ Supplier renamed to '+clean);
+    });
+  },'SAVE');
+}
+function supplierFixedDelete(enc){
+  const original=supDec(enc);
+  openEdit('Delete fixed supplier '+original+' from the database? Past entries keep this name.',[],async()=>{
+    await supplierMasterGuard(async()=>{
+      await writeSupplierDatabase((list,groups)=>{
+        const idx=list.findIndex(n=>supplierNameKey(n)===supplierNameKey(original));
+        if(idx<0) throw new Error(original+' not found in database - reload and try again');
+        list.splice(idx,1);
+        Object.keys(groups).forEach(k=>{ if(supplierNameKey(k)===supplierNameKey(original)) delete groups[k]; });
+      });
+      await loadSupplierDatabase();
+      renderSupplierMaster();
+      showToast('🗑 Supplier deleted from database');
+    });
+  },'DELETE');
 }
 
 function paymentPopup(title,sub,bodyHtml){
@@ -3716,15 +4139,20 @@ function openLoanPersonPopup(title,amt,fromLabel,note,onSave,thirdLabel,prefillN
     };
   }
   document.getElementById('payPopupSave').onclick=async()=>{
+    const saveBtn=document.getElementById('payPopupSave');
+    if(saveBtn.disabled) return;
     const err=document.getElementById('payPopupErr');
     const name=to==='Person'?document.getElementById('loanPersonName').value.trim():to;
     if(!name){err.textContent='Enter '+thirdLabel.toLowerCase()+' name';return;}
     const party=to==='Person'?(thirdLabel==='Customer'?'customer':'person'):to==='Tea Counter'?'tea':'mobile';
+    saveBtn.disabled=true;
+    PENDING_LOAN_NOTIF=null;
     const msg=await onSave(name,party);
-    if(msg){err.textContent=msg;return;}
+    if(msg){PENDING_LOAN_NOTIF=null;saveBtn.disabled=false;err.textContent=msg;return;}
     if(editingLoan) finishCashEdit(); else clearPaymentInputs();
     ov.style.display='none';
-    await saveCash();
+    try{ await saveCash(); }catch(e){ PENDING_LOAN_NOTIF=null; throw e; }
+    await flushPendingLoanNotif();
   };
 }
 function openGetCashLoanPopup(amt){
@@ -3739,6 +4167,7 @@ function openGetCashLoanPopup(amt){
         return '';
       }
       CASH.tempLoans=[...(CASH.tempLoans||[]),{name,amount:amt,repaid:false,t:Date.now(),via:'payments',...activeShiftTag()}];
+      PENDING_LOAN_NOTIF={event:'get-cash-loan',name:displayCounterName(name),amount:amt,opts:{party:loanPartyForName(name)==='customer'?'person':loanPartyForName(name),method:'cash',via:'payments'}};
       showToast('✅ Cash loan taken - '+name);
       return '';
     },'Person',editing?CASH_EDIT.draftName:'');
@@ -3756,6 +4185,7 @@ function openGiveLoanPopup(amt){
       }
       // Loan/customer names are never added to the supplier database.
       CASH.tempPays=[...(CASH.tempPays||[]),{name,party,amount:amt,returned:false,t:Date.now(),via:'payments',...activeShiftTag()}];
+      PENDING_LOAN_NOTIF={event:'give-loan',name:loanDisplayName({name,party}),amount:amt,opts:{party,method:'cash',via:'payments'}};
       showToast('✅ Loan given - '+loanDisplayName({name,party}));
       return '';
     },'Customer',editing?CASH_EDIT.draftName:'');
@@ -3785,11 +4215,16 @@ function openSelectPendingPopup(title,amt,list,emptyMsg,onSave,opts){
   ov.querySelectorAll('[data-retmethod]').forEach(b=>b.onclick=()=>{method=b.dataset.retmethod;paint();});
   paint();
   document.getElementById('payPopupSave').onclick=async()=>{
+    const saveBtn=document.getElementById('payPopupSave');
+    if(saveBtn.disabled) return;
+    saveBtn.disabled=true;
     const err=document.getElementById('payPopupErr');
+    PENDING_LOAN_NOTIF=null;
     const msg=await onSave(sel,method);
-    if(msg){err.textContent=msg;return;}
+    if(msg){PENDING_LOAN_NOTIF=null;saveBtn.disabled=false;err.textContent=msg;return;}
     clearPaymentInputs(); ov.style.display='none';
-    await saveCash();
+    try{ await saveCash(); }catch(e){ PENDING_LOAN_NOTIF=null; throw e; }
+    await flushPendingLoanNotif();
   };
 }
 function openRepayCashLoanPopup(amt){
@@ -3807,6 +4242,7 @@ function openRepayCashLoanPopup(amt){
         ...(e.shiftStartT?{shift:e.shift,shiftStartT:e.shiftStartT}:{}),
         repaidBy:CURRENT_STAFF||'',...(tag.shiftStartT?{repaidShift:tag.shift,repaidShiftStartT:tag.shiftStartT}:{})});
     }
+    PENDING_LOAN_NOTIF={event:'repay-cash-loan',name:displayCounterName(e.name),amount:amt,opts:{party:loanPartyForName(e.name)==='customer'?'person':loanPartyForName(e.name),method:'cash',via:'payments'}};
     showToast('✅ Cash loan repaid');
     return '';
   });
@@ -3827,6 +4263,7 @@ function openGiveBackLoanPopup(amt){
         ...(e.shiftStartT?{shift:e.shift,shiftStartT:e.shiftStartT}:{}),
         returnedBy:CURRENT_STAFF||'',...(tag.shiftStartT?{returnedShift:tag.shift,returnedShiftStartT:tag.shiftStartT}:{})});
     }
+    PENDING_LOAN_NOTIF={event:'give-back-loan',name:loanDisplayName(e),amount:amt,opts:{party:loanPartyOf(e),method:returnedMethod,via:'payments'}};
     showToast('✅ Loan given back - '+loanDisplayName(e)+' \u2022 '+returnedMethodLabel(returnedMethod));
     return '';
   },{customerName:true,returnMethod:true});
@@ -4090,7 +4527,9 @@ function openCashSourcePopup(supplier,amt,staffName,extra){
       await noteNewSupplier(supplier,amt,entry.group);
       document.getElementById('expSupplier').value=''; document.getElementById('expAmount').value=''; updateExpStaffField();
       ov.style.display='none';
-      await saveCash(); showToast(source==='loan'?'✅ Cash loan added to counter and expense saved':'✅ Expense saved');
+      await saveCash();
+      if(source==='loan') await notifyLoanEvent('get-cash-loan',displayCounterName(loanName),loanAmt,{party:loanPartyForName(loanName)==='customer'?'person':loanPartyForName(loanName),method:'cash',via:'supplier-payment',supplier});
+      showToast(source==='loan'?'✅ Cash loan added to counter and expense saved':'✅ Expense saved');
     }finally{ EXP_SAVE_BUSY=false; saveBtn.disabled=false; saveBtn.textContent=(CASH_EDIT&&CASH_EDIT.kind==='expense')?'💾 UPDATE':'SAVE'; }
   };
 }
@@ -4160,7 +4599,9 @@ async function saveTempPay(){
   const party=loanPartyForName(name);
   CASH.tempPays=[...(CASH.tempPays||[]),{name,party,amount:amt,returned:false,t:Date.now(),...activeShiftTag()}];
   document.getElementById('tempPayName').value=''; document.getElementById('tempPayAmount').value='';
-  await saveCash(); showToast('✅ Loan given - '+loanDisplayName({name,party}));
+  await saveCash();
+  await notifyLoanEvent('give-loan',loanDisplayName({name,party}),amt,{party,method:'cash',via:'legacy'});
+  showToast('✅ Loan given - '+loanDisplayName({name,party}));
 }
 function returnTempPay(idx){
   const e=(CASH.tempPays||[])[idx]; if(!e||e.returned) return;
@@ -4183,7 +4624,9 @@ function returnTempPay(idx){
       cur.returned=true; cur.returnedT=Date.now(); cur.returnedBy=CURRENT_STAFF||''; cur.returnedMethod=method;
       const tag=activeShiftTag(); if(tag.shiftStartT){ cur.returnedShift=tag.shift; cur.returnedShiftStartT=tag.shiftStartT; }
       ov.style.display='none';
-      await saveCash(); showToast('✅ Loan given back - '+loanDisplayName(cur)+' \u2022 '+returnedMethodLabel(method));
+      await saveCash();
+      await notifyLoanEvent('give-back-loan',loanDisplayName(cur),Number(cur.amount||0),{party:loanPartyOf(cur),method,via:'legacy'});
+      showToast('✅ Loan given back - '+loanDisplayName(cur)+' \u2022 '+returnedMethodLabel(method));
     }finally{ btn.disabled=false; }
   };
 }
@@ -4194,13 +4637,17 @@ async function saveTempLoan(){
   if(!(amt>0)){ showToast('Enter amount'); return; }
   CASH.tempLoans=[...(CASH.tempLoans||[]),{name,amount:amt,repaid:false,t:Date.now(),...activeShiftTag()}];
   document.getElementById('tempLoanName').value=''; document.getElementById('tempLoanAmount').value='';
-  await saveCash(); showToast('✅ Cash loan taken');
+  await saveCash();
+  await notifyLoanEvent('get-cash-loan',displayCounterName(name),amt,{party:loanPartyForName(name)==='customer'?'person':loanPartyForName(name),method:'cash',via:'legacy'});
+  showToast('✅ Cash loan taken');
 }
 async function repayTempLoan(idx){
   const e=(CASH.tempLoans||[])[idx]; if(!e||e.repaid) return;
   e.repaid=true; e.repaidT=Date.now(); e.repaidBy=CURRENT_STAFF||'';
   const tag=activeShiftTag(); if(tag.shiftStartT){ e.repaidShift=tag.shift; e.repaidShiftStartT=tag.shiftStartT; }
-  await saveCash(); showToast('✅ Cash loan repaid');
+  await saveCash();
+  await notifyLoanEvent('repay-cash-loan',displayCounterName(e.name),Number(e.amount||0),{party:loanPartyForName(e.name)==='customer'?'person':loanPartyForName(e.name),method:'cash',via:'legacy'});
+  showToast('✅ Cash loan repaid');
 }
 function setOtherPanel(k){
   ['income','counter','bankpay','bankmain','bankbal','maincash'].forEach(x=>{
@@ -4423,7 +4870,12 @@ async function closeCounterInner(){
   const changeEl=document.getElementById('ccChange');
   if(changeEl){ changeEl.readOnly=true; changeEl.classList.add('opacity-70'); changeEl.value=fmt(counterChange); }
   const cc=document.getElementById('closeCounterCard'); if(cc) delete cc.dataset.prefilledFor;
-  await saveCash(); showToast('✅ Counter closed Shift '+rec.shift+' - '+status+' • Cashier: '+rec.name);
+  await saveCash();
+  await appendNotification({id:notifId('sc'),t:Date.now(),type:'shift-close',
+    shift:Number(rec.shift),cashier:rec.name,closedBy:CURRENT_STAFF||'',
+    closing:cash,counterChange,card,cardMag,cardNet,system:sys,total,diff,closeStatus:status,
+    ...pendingLoansSnapshot(),by:CURRENT_STAFF||'',status:'NEW'});
+  showToast('✅ Counter closed Shift '+rec.shift+' - '+status+' • Cashier: '+rec.name);
 }
 function closeDay(){
   if(!CASH.dayOpen){ showToast('Day is not open'); return; }
@@ -4436,12 +4888,21 @@ function closeDay(){
   const dayCardMag=closedShifts.reduce((a,d)=>a+Number(d.cardMag||0),0);
   const dayCardNet=closedShifts.reduce((a,d)=>a+Number(d.cardNet||0),0);
   const R=pettyReport();
+  const dayNotif={id:notifId('dc'),t:Date.now(),type:'day-close',
+    businessDate:businessDateStr(),date:fmtBusinessDate(),
+    physicalCash:pst.phys,finalCash:R.cashTotal,cashInHand:R.cashOffice,
+    finalMatch:R.reportTotal,expected:R.expected,diff:R.diff,
+    closeStatus:Math.abs(R.diff)<0.005?'MATCHED':(R.diff<0?'SHORT':'EXCESS'),
+    totalExp,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,
+    ...pendingLoansSnapshot(),by:CURRENT_STAFF||'',status:'NEW'};
   CASH.bankMagBalance=(CASH.bankMagBalance||0)+dayCardMag;
   CASH.bankNetBalance=(CASH.bankNetBalance||0)+dayCardNet;
   CASH.days=[...(CASH.days||[]),{date:fmtBusinessDate(),businessDate:businessDateStr(),businessDayT:businessDayT(),petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,bankMagBalance:CASH.bankMagBalance,bankNetBalance:CASH.bankNetBalance,bankBalance:bankTotal(),openingChange:CASH.openingChange||0,counterChange:finalChange(),loanDetails:R.loanDetails,report:{grand:R.grand,totalExp:R.totalExp,cashOffice:R.cashOffice,cashTotal:R.cashTotal,system:R.system,reportTotal:R.reportTotal,expected:R.expected,diff:R.diff,tempCR:R.tempCR,tempDB:R.tempDB,crossDayReturnAddback:R.crossDayReturnAddback,tempCreditTotal:R.tempCreditTotal},t:Date.now(),snapshot:{petty:CASH.petty||0,income:CASH.income||0,counter:CASH.counter||0,expenses:CASH.expenses||[],incomes:CASH.incomes||[],transfers:CASH.transfers||[],bankToMain:CASH.bankToMain||0,bankMainEntries:CASH.bankMainEntries||[],openingChange:CASH.openingChange||0,counterAdds:CASH.counterAdds||[],shiftStarts:CASH.shiftStarts||[],adminShiftOpenings:CASH.adminShiftOpenings||[],businessDate:businessDateStr(),dayStartT:CASH.dayStartT||0,lastCounterCloseT:CASH.lastCounterCloseT||0}}];
   CASH.petty=0; CASH.openingChange=0; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.counterAdds=[]; CASH.shiftStarts=[]; CASH.adminShiftOpenings=[]; CASH.businessDate=''; CASH.lastCounterCloseT=Date.now();
   const pe=document.getElementById('physicalCash'); if(pe) pe.value='';
-  await saveCash(); showToast('✅ Day closed'); },'CLOSE DAY');
+  await saveCash();
+  await appendNotification(dayNotif);
+  showToast('✅ Day closed'); },'CLOSE DAY');
 }
 
 window.handleSearch=handleSearch;
