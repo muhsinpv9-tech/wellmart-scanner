@@ -1143,9 +1143,23 @@ async function staffEmailLogin(email,password,remember=true){
   CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
   return {mapped,mustChange};
 }
+/* Typing "name@" auto-completes the shop domain; only when text grows,
+   so deleting back to "name@" does not re-add it. */
+function homeEmailAutoDomain(el){
+  const v=el.value, prev=el.dataset.prevLen?+el.dataset.prevLen:0;
+  el.dataset.prevLen=v.length;
+  if(v.length>prev && v.length>1 && v.endsWith('@') && v.indexOf('@')===v.length-1){
+    el.value=v+'wellmartdip.com'; el.dataset.prevLen=el.value.length;
+    try{ el.setSelectionRange(el.value.length,el.value.length); }catch(e){}
+  }
+}
+function homeEmailFull(){
+  const v=(document.getElementById('homeEmail')?.value||'').trim().toLowerCase();
+  return (v && !v.includes('@')) ? v+'@wellmartdip.com' : v;
+}
 function toggleHomePass(btn){ const i=document.getElementById('homePass'); if(!i) return; const show=i.type==='password'; i.type=show?'text':'password'; btn.textContent=show?'🙈':'👁️'; }
 async function homeForgot(){
-  const email=(document.getElementById('homeEmail')?.value||'').trim().toLowerCase();
+  const email=homeEmailFull();
   const err=document.getElementById('homeLoginErr'), msg=document.getElementById('homeLoginMsg');
   if(msg) msg.classList.add('hidden');
   if(!email){ if(err){err.textContent='Enter your Email ID first, then tap Forgot Password.';err.classList.remove('hidden');} return; }
@@ -1155,7 +1169,7 @@ async function homeForgot(){
   }catch(e){ if(err){err.textContent='Could not send reset email. Check the Email ID.';err.classList.remove('hidden');} }
 }
 async function homeLogin(){
-  const email=(document.getElementById('homeEmail')?.value||'').trim().toLowerCase();
+  const email=homeEmailFull();
   const pass=document.getElementById('homePass')?.value||'';
   const remember=document.getElementById('homeRemember')?.checked!==false;
   const err=document.getElementById('homeLoginErr');

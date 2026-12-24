@@ -78,7 +78,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
   <div id="homeLogin" class="loginGlass w-full max-w-sm p-7 mb-4">
     <div class="flex justify-center mb-5"><img src="icon.svg" alt="Wellmart" class="w-24 h-24 rounded-full object-cover" style="background:rgba(255,255,255,.18);padding:6px"></div>
-    <div class="flex items-center gap-3 mb-4"><span>✉️</span><input id="homeEmail" type="email" autocapitalize="off" autocomplete="username" placeholder="Email ID" class="loginField"></div>
+    <div class="flex items-center gap-3 mb-4"><span>✉️</span><input id="homeEmail" type="email" autocapitalize="off" autocomplete="username" placeholder="Email ID" class="loginField" oninput="homeEmailAutoDomain(this)"></div>
     <div class="flex items-center gap-3"><span>🔒</span><input id="homePass" type="password" autocapitalize="off" autocomplete="current-password" placeholder="Password" class="loginField" onkeydown="if(event.key==='Enter')homeLogin()"><button type="button" onclick="toggleHomePass(this)" class="text-lg shrink-0" aria-label="Show password">👁️</button></div>
     <div class="flex items-center justify-between mt-4 text-[13px] text-white">
       <label class="flex items-center gap-2"><input id="homeRemember" type="checkbox" checked class="w-4 h-4 accent-indigo-500">Remember me</label>
