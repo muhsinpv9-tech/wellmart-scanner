@@ -333,6 +333,8 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <div class="font-black tracking-wide text-sm">DAILY SALE AND PAYMENTS</div>
         <button type="button" id="testModeBtn" onclick="toggleTestMode()" class="w-full mt-2 py-3 rounded-full font-black text-[13px]" style="background:#e2e8f0;color:#334155;border:1px solid #94a3b8">🧪 TEST MODE: OFF - TAP TO TURN ON</button>
         <div id="testModeNote" class="text-[11px] text-slate-400 mt-1"></div>
+        <button type="button" id="shiftOpenEditableBtn" onclick="toggleShiftOpenEditable()" class="w-full mt-2 py-3 rounded-full font-black text-[13px]" style="background:#dcfce7;color:#15803d;border:2px solid #22c55e">✏️ SHIFT OPEN EDITABLE: ON - TAP TO TURN OFF</button>
+        <div class="text-[11px] text-slate-400 mt-1">OFF: staff cannot edit counter change / given cash at shift open (prefilled carryover stays). Admin can still edit.</div>
         <div class="text-[11px] text-slate-400 mt-1">Opening Balance (Cash Given to Counter): <b id="adminPettyCurrent" class="text-amber-400">0.00</b></div>
         <div id="adminBankTotal" class="text-[11px] text-slate-400 mt-1">Total Bank Balance: AED 0.00</div>
         <div class="font-black tracking-wide text-sm mt-3">ADD TO SHIFT 1</div>
@@ -566,6 +568,36 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
         <div class="font-black text-sm mb-1">DAILY REPORT</div><div id="businessDayLine" class="font-black text-[13px] text-amber-300 mb-3"></div>
         <div class="flex gap-2 mb-3"><button onclick="printDailyReport()" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🖨 PRINT REPORT</button><button onclick="shareDailyReport()" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">↗ SHARE REPORT</button></div>
         <div id="closeSummary" class="space-y-1.5 text-sm"></div>
+        <div id="dayCloseAddExpenses" class="hidden mt-4 border-t border-slate-700 pt-3">
+          <div class="font-black text-sm">ADD EXPENSES (DAY CLOSE)</div>
+          <div class="text-[11px] text-slate-400 mt-1">Admin only. Extra expenses paid from drawer cash at day close.</div>
+          <div class="relative mt-2">
+            <input id="dcExpSupplier" placeholder="Supplier / category name" autocomplete="off" oninput="dcExpSupplierInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <div id="dcSupplierDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-44 overflow-y-auto"></div>
+          </div>
+          <div id="dcExpStaffBox" class="hidden mt-2">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">STAFF MEMBER</label>
+            <select id="dcExpStaff" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"><option value="">Select staff member</option></select>
+          </div>
+          <input id="dcExpAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <div id="dcExpPayTypeBox" class="hidden mt-2">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">PAYMENT TYPE</label>
+            <select id="dcExpPayType" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"><option value="SHOP BILL">SHOP BILL</option><option value="CASH PAY">CASH PAY</option></select>
+          </div>
+          <input id="dcExpRemark" placeholder="Remark (mandatory for CASH PAY)" autocomplete="off" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <label class="block text-[11px] font-bold text-slate-400 mt-3 mb-1">DIRECT / INDIRECT</label>
+          <select id="dcExpClass" onchange="dcExpClassChanged()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <option value="DIRECT">DIRECT</option>
+            <option value="INDIRECT:RENT">INDIRECT:RENT</option>
+            <option value="INDIRECT:SALARY">INDIRECT:SALARY</option>
+            <option value="INDIRECT:UTILITY">INDIRECT:UTILITY</option>
+            <option value="INDIRECT:MESS">INDIRECT:MESS</option>
+            <option value="INDIRECT:MAINTENANCE">INDIRECT:MAINTENANCE</option>
+          </select>
+          <button type="button" id="dcExpSaveBtn" onclick="saveDayCloseExpense()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">ADD EXPENSE</button>
+          <button type="button" id="dcExpCancelBtn" onclick="cancelDcExpEdit()" class="hidden w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">✖ CANCEL EDIT</button>
+          <div id="dcExpList"></div>
+        </div>
         <label class="text-[11px] text-slate-400 font-bold block mt-4">PHYSICAL CASH (IN HAND)</label>
         <input id="physicalCash" type="number" inputmode="decimal" placeholder="Drawer cash excl. counter change" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <div id="physicalCashStatus" class="hidden"></div>
@@ -746,7 +778,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261225z149"></script>
+<script src="app.js?v=20261225z150"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
