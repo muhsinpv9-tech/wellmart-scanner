@@ -3715,24 +3715,134 @@ function pickSupplier(name){
 // ===== NOTIFICATIONS (admin only) =====
 // Aggregates pettycash/notifications (new-supplier entries) and
 // pettycash/crm-feedback (customer FEEDBACK / SUGGESTION), status!=='DONE',
-// newest first. Badge = total of both. Fetched only when the logged-in
+// newest first. Badge = total. Fetched only when the logged-in
 // account is admin-permitted (TAB_PERM notifications:'admin').
+// Derived types (no stored entries, no writes, read-only - they also show
+// in TEST MODE as real state): delivery complaints / order not received
+// (pettycash/customer-orders), pending staff profile update requests
+// (pettycash/staff-profile-request-index + each request doc), offers
+// expiring within 24h and live items without a photo (grouped, one card
+// each, from the three shop-offers docs + item index docs), and app
+// update available (app-version.json). Each clears automatically when
+// the source issue is resolved. Every source is failure-isolated: one
+// failing fetch never kills the rest.
+const WM_VERSION='2.23'; // bump with releases; compared with app-version.json
+const NOTIF_SHOP_BIZS=[
+  {label:'Market',doc:'shop-offers',index:'shop-items-index'},
+  {label:'Cafe',doc:'shop-offers-cafe',index:'shop-cafe-items-index'},
+  {label:'Gadgets',doc:'shop-offers-mobile',index:'shop-mobile-items-index'}
+];
 function notifAdminAllowed(){ return !!HOME_EMAIL&&permAllowed('admin',mappedForEmail(HOME_EMAIL)); }
 function paintNotifBadge(n){
   const b=document.getElementById('notifBadge'); if(!b) return;
   b.textContent=n>0?String(n):'';
   b.style.display=n>0?'':'none';
 }
+function notifVersionNewer(a,b){
+  const pa=String(a||'').split('.'),pb=String(b||'').split('.');
+  for(let i=0;i<Math.max(pa.length,pb.length);i++){
+    const na=parseInt(pa[i],10)||0,nb=parseInt(pb[i],10)||0;
+    if(na!==nb) return na>nb;
+  }
+  return false;
+}
+async function fetchAppUpdateNotif(){
+  try{
+    const r=await fetch('app-version.json?t='+Date.now());
+    if(!r||!r.ok) return null;
+    const j=await r.json();
+    const v=String((j&&j.android)||'').trim();
+    if(v&&notifVersionNewer(v,WM_VERSION)) return {_kind:'app-update',id:'app-update',version:v,t:0};
+  }catch(e){ /* no card on failure */ }
+  return null;
+}
 async function fetchNotificationItems(){
-  if(!initFirebase()) return [];
-  const docs=await Promise.all([
-    DB.collection('pettycash').doc('notifications').get(),
-    DB.collection('pettycash').doc('crm-feedback').get()
-  ]);
-  const entriesOf=doc=>(doc.exists&&doc.data()&&Array.isArray(doc.data().entries))?doc.data().entries:[];
-  const sup=entriesOf(docs[0]).filter(x=>x&&x.status!=='DONE').map(x=>({...x,_kind:'supplier'}));
-  const fb=entriesOf(docs[1]).filter(x=>x&&x.status!=='DONE').map(x=>({...x,_kind:'feedback'}));
-  return [...sup,...fb].sort((a,b)=>Number(b.t||0)-Number(a.t||0));
+  const dbOk=!!initFirebase();
+  const getDoc=id=>dbOk?DB.collection('pettycash').doc(id).get():Promise.reject(new Error('No connection'));
+  const docIds=['notifications','crm-feedback','customer-orders','staff-profile-request-index',
+    ...NOTIF_SHOP_BIZS.map(b=>b.doc),...NOTIF_SHOP_BIZS.map(b=>b.index)];
+  const settled=await Promise.allSettled([...docIds.map(getDoc),fetchAppUpdateNotif()]);
+  const dataOf=i=>{
+    const r=settled[i];
+    if(!r||r.status!=='fulfilled'||!r.value||!r.value.exists) return {};
+    return r.value.data()||{};
+  };
+  const entriesOf=i=>Array.isArray(dataOf(i).entries)?dataOf(i).entries:[];
+  const sup=entriesOf(0).filter(x=>x&&x.status!=='DONE').map(x=>({...x,_kind:'supplier'}));
+  const fb=entriesOf(1).filter(x=>x&&x.status!=='DONE').map(x=>({...x,_kind:'feedback'}));
+
+  // 1) Delivery complaints / order not received, one card per order.
+  const orders=(dataOf(2).orders&&typeof dataOf(2).orders==='object')?dataOf(2).orders:{};
+  const complaints=Object.keys(orders).map(key=>{
+    const o=orders[key]||{};
+    const ofb=(o.feedback&&typeof o.feedback==='object')?o.feedback:null;
+    if(o.crmComplaintStatus==='DELETED'||o.crmComplaintStatus==='DONE') return null;
+    if(ofb&&(ofb.status==='resolved'||ofb.status==='deleted')) return null;
+    const issue=o.status==='NOT_DELIVERED'
+      ||(o.status==='DONE'&&ofb&&ofb.status!=='resolved'&&ofb.status!=='deleted');
+    if(!issue) return null;
+    return {_kind:'complaint',id:o.id||key,status:o.status,name:o.name||'',
+      phone:o.phone||o.mobile||'',total:o.total,
+      fbType:(ofb&&ofb.type)||'',fbText:(ofb&&ofb.text)||'',
+      t:Number((ofb&&ofb.time)||o.notDeliveredAt||o.time||0)};
+  }).filter(Boolean);
+
+  // 2) Pending staff profile update requests, one card per request.
+  let profileReqs=[];
+  try{
+    const ids=Array.isArray(dataOf(3).ids)?dataOf(3).ids.filter(id=>typeof id==='string'&&id):[];
+    const reqDocs=await Promise.allSettled(ids.map(getDoc));
+    profileReqs=reqDocs.map((r,i)=>{
+      if(r.status!=='fulfilled'||!r.value||!r.value.exists) return null;
+      const req=r.value.data()||{};
+      if(req.status!=='pending') return null;
+      return {_kind:'profile-request',id:ids[i],
+        name:req.name||(req.profile&&req.profile.fullName)||'',
+        email:req.email||'',t:Number(req.submittedAt||0)};
+    }).filter(Boolean);
+  }catch(e){ console.error(e); }
+
+  // 3) Offers expiring within 24h + 4) live items without a photo,
+  //    one grouped card each across Market / Cafe / Gadgets.
+  const now=Date.now(),expiring=[],noPhoto=[];
+  NOTIF_SHOP_BIZS.forEach((biz,i)=>{
+    const shop=dataOf(4+i),indexItems=(dataOf(7+i).items&&typeof dataOf(7+i).items==='object')?dataOf(7+i).items:{};
+    const hidden=shop.hidden||{},pausedItems=shop.pausedItems||{},ends=shop.ends||{};
+    (Array.isArray(shop.added)?shop.added:[]).forEach(item=>{
+      if(!item||!item.id||hidden[item.id]||pausedItems[item.id]) return;
+      const name=item.appName||item.name||item.masterName||item.id;
+      const offer=Number(item.offerPrice)>0?Number(item.offerPrice)
+        :(Number(item.sellingPrice)<=0?(Number(item.price)||0):0);
+      const endsAt=Number(ends[item.id]||item.endsAt||0);
+      if(offer>0&&endsAt>now&&endsAt<=now+24*3600000)
+        expiring.push({name:name,biz:biz.label,endsAt:endsAt});
+      const hasPhoto=!!(item.img&&String(item.img).trim())
+        ||!!(item.libraryId&&indexItems[item.libraryId]&&indexItems[item.libraryId].hasImg)
+        ||!!(item.masterId&&indexItems[item.masterId]&&indexItems[item.masterId].hasImg);
+      if(!hasPhoto) noPhoto.push({name:name,biz:biz.label});
+    });
+  });
+  expiring.sort((a,b)=>a.endsAt-b.endsAt);
+  const grouped=[];
+  if(expiring.length) grouped.push({_kind:'offer-expiring',id:'offer-expiring',items:expiring,t:0});
+  if(noPhoto.length) grouped.push({_kind:'no-photo',id:'no-photo',items:noPhoto,t:0});
+  const appUpdate=(settled[settled.length-1].status==='fulfilled')?settled[settled.length-1].value:null;
+  if(appUpdate) grouped.push(appUpdate);
+
+  // Complaints / profile requests sort by time desc mixed with the
+  // stored types; grouped + app-update cards stay at the end.
+  const endRank=x=>x._kind==='offer-expiring'?1:x._kind==='no-photo'?2:x._kind==='app-update'?3:0;
+  return [...sup,...fb,...complaints,...profileReqs,...grouped]
+    .sort((a,b)=>(endRank(a)-endRank(b))||(Number(b.t||0)-Number(a.t||0)));
+}
+function openNotifProfileRequests(){
+  openSection('admin');
+  const adm=document.getElementById('adminScreen');
+  if(!adm||adm.classList.contains('hidden')) return;
+  ADMIN_OPEN_SECTION='';
+  toggleAdminSection('requests');
+  const sec=document.getElementById('adminSecRequestsBtn');
+  if(sec) setTimeout(()=>sec.scrollIntoView({behavior:'smooth',block:'start'}),80);
 }
 let NOTIF_BADGE_BUSY=false;
 async function refreshNotifBadge(){
@@ -3761,6 +3871,57 @@ function notifCardHtml(x){
   const dismiss=type==='loan'||type==='shift-close'||type==='day-close'||(x._kind==='supplier'&&type&&type!=='new-supplier');
   const btn='<button type="button" onclick="markNotifDone(\''+x._kind+'\',\''+enc+'\',this)" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">'+(dismiss?'✖ DISMISS':'✅ MARK DONE')+'</button>';
   const when='<div class="text-[11px] text-slate-400 mt-1">'+(x.by?'By '+escHtml(x.by)+' • ':'')+escHtml(notifWhen(x.t))+'</div>';
+  const deliveryBtn='<button type="button" onclick="openSection(\'delivery\')" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">🚚 OPEN DELIVERY MANAGEMENT</button>';
+  const clearsNote=text=>'<div class="text-[11px] font-bold text-slate-400 mt-2">'+text+'</div>';
+  if(x._kind==='complaint'){
+    const notReceived=x.status==='NOT_DELIVERED';
+    return '<div class="bg-slate-800 border '+(notReceived?'border-red-500/50':'border-amber-500/50')+' rounded-2xl p-3">'
+      +'<div class="font-black text-sm">⚠️ '+(notReceived?'ORDER NOT RECEIVED':'DELIVERY COMPLAINT')+'</div>'
+      +'<div class="font-black mt-1">'+escHtml(x.name||'Customer')+(x.phone?' • '+escHtml(x.phone):'')+'</div>'
+      +(x.fbType?'<div class="text-sm font-black text-amber-300 mt-1">'+escHtml(x.fbType)+'</div>':'')
+      +(x.fbText?'<div class="text-sm font-bold text-slate-300 mt-1" style="white-space:pre-wrap">'+escHtml(x.fbText)+'</div>':'')
+      +(x.total!=null?'<div class="text-sm font-bold text-slate-300 mt-1">Total AED '+escHtml(fmt(x.total))+'</div>':'')
+      +when+deliveryBtn
+      +clearsNote('Resolve it in Delivery Management / CRM - this card clears automatically.')
+      +'</div>';
+  }
+  if(x._kind==='profile-request'){
+    return '<div class="bg-slate-800 border border-amber-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">📝 STAFF PROFILE UPDATE REQUEST</div>'
+      +'<div class="font-black mt-1">'+escHtml(x.name||x.email||'Staff')+'</div>'
+      +(x.email?'<div class="text-sm font-bold text-slate-300">'+escHtml(x.email)+'</div>':'')
+      +when
+      +'<button type="button" onclick="openNotifProfileRequests()" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">📝 OPEN UPDATE REQUEST</button>'
+      +clearsNote('Approve or reject the request - this card clears automatically.')
+      +'</div>';
+  }
+  if(x._kind==='offer-expiring'){
+    const list=Array.isArray(x.items)?x.items:[];
+    return '<div class="bg-slate-800 border border-orange-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">⏰ OFFER EXPIRING SOON ('+list.length+')</div>'
+      +list.slice(0,15).map(o=>'<div class="flex justify-between gap-2 text-[12px] font-bold text-slate-300 mt-1"><span class="min-w-0">'+escHtml(o.name)+' <span class="text-slate-500">('+escHtml(o.biz)+')</span></span><span class="shrink-0 text-orange-300">Ends '+escHtml(notifWhen(o.endsAt))+'</span></div>').join('')
+      +(list.length>15?'<div class="text-[11px] font-bold text-slate-400 mt-1">+'+(list.length-15)+' more</div>':'')
+      +deliveryBtn
+      +clearsNote('Extend or end the offer in Delivery Management - this card clears automatically.')
+      +'</div>';
+  }
+  if(x._kind==='no-photo'){
+    const list=Array.isArray(x.items)?x.items:[];
+    return '<div class="bg-slate-800 border border-pink-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">🖼️ LIVE WITHOUT PHOTO ('+list.length+')</div>'
+      +'<div class="text-sm font-bold text-slate-300 mt-1">'+list.slice(0,20).map(o=>escHtml(o.name)+' <span class="text-slate-500">('+escHtml(o.biz)+')</span>').join(', ')+'</div>'
+      +(list.length>20?'<div class="text-[11px] font-bold text-slate-400 mt-1">+'+(list.length-20)+' more</div>':'')
+      +deliveryBtn
+      +clearsNote('Add a photo or pause the item in Delivery Management - this card clears automatically.')
+      +'</div>';
+  }
+  if(x._kind==='app-update'){
+    return '<div class="bg-slate-800 border border-sky-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">📲 APP UPDATE AVAILABLE v'+escHtml(x.version)+'</div>'
+      +'<div class="text-sm font-bold text-slate-300 mt-1">Current version v'+escHtml(WM_VERSION)+' • New version v'+escHtml(x.version)+' is available.</div>'
+      +'<button type="button" onclick="location.reload()" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">🔄 RELOAD PAGE</button>'
+      +'</div>';
+  }
   if(x._kind==='supplier'&&(!type||type==='new-supplier')){
     const encSup=encodeURIComponent(String(x.supplier||'')).replace(/'/g,'%27');
     return '<div class="bg-slate-800 border border-amber-500/50 rounded-2xl p-3">'
