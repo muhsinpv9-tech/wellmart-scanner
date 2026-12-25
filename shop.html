@@ -13,7 +13,7 @@
 <title>WELL MART SUPERMARKET - Order Online</title><meta name="theme-color" content="#0F7AB9">
 <script>
 /* Force phones off cached old shop.html */
-(function(){var V='20261225z3';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
+(function(){var V='20261225z4';try{var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}}catch(e){}})();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -270,7 +270,40 @@ body.admin .fs-rail-btn.sel{background:#dcfce7;color:#15803d;border-left-color:#
 .crm-cart-btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-width:0;white-space:nowrap;min-height:50px;border-radius:999px;border:2px solid #bae6fd;color:#155e86;font-weight:900;font-size:12px;line-height:1.2;padding:8px 4px;box-shadow:0 2px 8px rgba(15,122,185,.12)}
 .crm-kind-btn{flex:1;min-height:48px;border-radius:999px;border:2px solid #bae6fd;background:#e0f2fe;color:#155e86;font-weight:900;font-size:13px;padding:8px 4px}
 .crm-kind-btn.active{background:#dcfce7;color:#15803d;border-color:#86efac}
-</style><style>body.admin button:not(.tab-btn){background:#e0f2fe!important;color:#155e86!important;border:1px solid #bae6fd!important;border-radius:999px!important;box-shadow:none!important}</style></head>
+</style><style>
+/* ===== Android Manage parity: Delivery Management (body.admin only; customer body.cust untouched) ===== */
+body.admin{background:#f1f7fb;color:#1e293b}
+body.admin #appHeader{background:#f1f7fb!important;color:#1e293b!important;box-shadow:none;border-bottom:1px solid #d7e3ec}
+body.admin #appHeader .text-white,body.admin #headerName,body.admin #headerSub{color:#1e293b!important}
+body.admin #mainNav{background:#ffffff!important;border-top:1px solid #d7e3ec}
+body.admin .tab-btn{color:#64748b}
+body.admin .tab-btn.active{color:#0f7ab9;border-bottom-color:#0f7ab9}
+body.admin button{border-radius:999px;box-shadow:none;-webkit-tap-highlight-color:transparent}
+body.admin button:active{transform:scale(.97);filter:brightness(.96)}
+body.admin input,body.admin select,body.admin textarea{background-color:#ffffff;color:#1e293b;border:1px solid #d7e3ec}
+@media (min-width:1024px){body.admin .max-w-3xl{max-width:none!important}body.admin main.max-w-3xl{padding-left:24px;padding-right:24px}}
+@media (prefers-color-scheme:dark){
+body.admin{background:#101418;color:#dde3e8}
+body.admin #appHeader{background:#101418!important;color:#dde3e8!important;border-bottom-color:#2c353e}
+body.admin #appHeader .text-white,body.admin #headerName,body.admin #headerSub{color:#dde3e8!important}
+body.admin #mainNav{background:#1a2027!important;border-top-color:#2c353e}
+body.admin .tab-btn{color:#8b96a1}
+body.admin .tab-btn.active{color:#7fa8b8;border-bottom-color:#7fa8b8}
+body.admin .bg-white{background-color:#1a2027!important;color:#dde3e8}
+body.admin .text-slate-800,body.admin .text-slate-700,body.admin .text-slate-600{color:#dde3e8!important}
+body.admin .text-slate-500,body.admin .text-slate-400{color:#8b96a1!important}
+body.admin input,body.admin select,body.admin textarea{background-color:#1a2027!important;color:#dde3e8!important;border-color:#2c353e!important}
+body.admin [style*="background:#dcfce7"]{background:#1e2e24!important;color:#a9c7b2!important}
+body.admin [style*="background:#e0f2fe"]{background:#1e2a31!important;color:#a9c3cf!important}
+body.admin [style*="background:#fee2e2"]{background:#2e2124!important;color:#d0a8a8!important}
+body.admin [style*="background:#fef3c7"]{background:#2e2a20!important;color:#d3be93!important}
+body.admin .crm-subtab,body.admin .hist-subtab,body.admin .crm-kind-btn{background:#1e2a31;color:#a9c3cf;border-color:#2c353e}
+body.admin .crm-subtab.active,body.admin .hist-subtab.active,body.admin .crm-kind-btn.active{background:#1e2e24;color:#a9c7b2;border-color:#3f5d4a}
+body.admin .manage-biz-tab{background:#1a2027;color:#a9c3cf;border-color:#2c353e}
+body.admin .manage-biz-tab.active{background:#1e2a31;color:#dde3e8;border-color:#7fa8b8;box-shadow:inset 0 0 0 2px #7fa8b8}
+body.admin button:active{filter:brightness(1.25)}
+}
+</style></head>
 <body class="text-slate-800">
 <header id="appHeader" class="text-white" style="background:linear-gradient(135deg,#0F7AB9,#0a5c8c)">
  <div class="max-w-3xl mx-auto px-3 py-2.5 flex items-center gap-2.5">
@@ -1087,7 +1120,7 @@ if(ADMIN){
  const hs=document.getElementById('headerSub');if(hs)hs.textContent='🛵 DELIVERY MANAGEMENT';const _rb=document.getElementById('shopRefreshBtn');if(_rb)_rb.classList.remove('hidden');const _lb=document.getElementById('shopLogoutBtn');if(_lb)_lb.classList.remove('hidden');
  const wa=document.getElementById('headerWhatsApp');if(wa)wa.classList.add('hidden');
  const st=document.getElementById('shopTabBtn');if(st)st.textContent='📦 ITEMS';
- const hn=document.getElementById('headerName');if(hn){hn.innerHTML='<button type="button" title="Back" aria-label="Back" onclick="location.href=\'wm-frzzhcz8dhwqaf10.html?v=20261225z145\'" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:900;border-radius:999px;font-size:20px">←</button>';}const _hl2=document.getElementById('headerLogo');if(_hl2)_hl2.classList.add('hidden');
+ const hn=document.getElementById('headerName');if(hn){hn.innerHTML='<button type="button" title="Back" aria-label="Back" onclick="location.href=\'wm-frzzhcz8dhwqaf10.html?v=20261225z151\'" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:900;border-radius:999px;font-size:20px">←</button>';}const _hl2=document.getElementById('headerLogo');if(_hl2)_hl2.classList.add('hidden');
  const hl=document.getElementById('headerLogo');if(hl){hl.classList.remove('w-12','h-12');hl.classList.add('w-10','h-10');}
  const os=document.getElementById('offerSearch');if(os)os.placeholder='🔍 Search item...';
  const lo=document.getElementById('shopLogoutBtn');if(lo)lo.classList.remove('hidden');
@@ -4471,4 +4504,4 @@ if(ADMIN){loadOrders();loadCrm();notifyStateText();const _ns=document.getElement
 startShopSync();startItemsSync();if(ADMIN){loadMaster();startBannerAdminSync();}
 updateCustomerUI();updateBadge();setPayment('CASH');startTracking();
 if(WELLMART_PREVIEW)setTab('offers');else if(!ADMIN&&!CUSTOMER)setTab('login');
-</script><script>if(WELLMART_PREVIEW){document.addEventListener('DOMContentLoaded',function(){var d=document.createElement('div');d.style.cssText='position:sticky;top:0;z-index:999;background:#0f172a;color:#fff;text-align:center;font-weight:900;padding:8px;font-size:13px;display:flex;align-items:center;gap:10px';if(!window.WMNative){var b=document.createElement('button');b.type='button';b.textContent='←';b.title='Back';b.setAttribute('aria-label','Back');b.style.cssText='width:44px;height:44px;flex:0 0 auto;border-radius:999px;background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:900;font-size:20px';b.onclick=function(){location.href='wm-frzzhcz8dhwqaf10.html?open=utility&v=20261225z145';};d.appendChild(b);}var s=document.createElement('span');s.textContent='👁️ CUSTOMER PREVIEW — DUMMY TEST';s.style.cssText='flex:1;text-align:center';d.appendChild(s);if(!window.WMNative){var sp=document.createElement('span');sp.style.cssText='width:44px;flex:0 0 auto';d.appendChild(sp);}document.body.prepend(d);});}</script></body></html>
+</script><script>if(WELLMART_PREVIEW){document.addEventListener('DOMContentLoaded',function(){var d=document.createElement('div');d.style.cssText='position:sticky;top:0;z-index:999;background:#0f172a;color:#fff;text-align:center;font-weight:900;padding:8px;font-size:13px;display:flex;align-items:center;gap:10px';if(!window.WMNative){var b=document.createElement('button');b.type='button';b.textContent='←';b.title='Back';b.setAttribute('aria-label','Back');b.style.cssText='width:44px;height:44px;flex:0 0 auto;border-radius:999px;background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:900;font-size:20px';b.onclick=function(){location.href='wm-frzzhcz8dhwqaf10.html?open=utility&v=20261225z151';};d.appendChild(b);}var s=document.createElement('span');s.textContent='👁️ CUSTOMER PREVIEW — DUMMY TEST';s.style.cssText='flex:1;text-align:center';d.appendChild(s);if(!window.WMNative){var sp=document.createElement('span');sp.style.cssText='width:44px;flex:0 0 auto';d.appendChild(sp);}document.body.prepend(d);});}</script></body></html>

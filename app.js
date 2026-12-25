@@ -1216,7 +1216,7 @@ async function homeLogout(){
 function hideNativeLoading(){ const el=document.getElementById('nativeLoading'); if(el) el.style.display='none'; document.documentElement.classList.remove('nativeSection'); }
 function proceedSection(target){
   hideNativeLoading();
-  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261225z3'; return; }
+  if(target==='delivery'){ location.href='shop.html?admin=1&v=20261225z4'; return; }
   if(target==='customer'){ location.href='index.html?preview=1&v=20261225z3'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); loadAdminCustomers(); }
   else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); startOrders(); }
