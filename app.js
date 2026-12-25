@@ -64,9 +64,17 @@ async function saveMyListCloud(notify){
   }catch(e){ if(notify) showToast('Save failed. Check internet'); }
 }
 function openExportShare(){
+  if(!(typeof CURRENT_ROLE!=='undefined'&&CURRENT_ROLE==='admin')){ showToast('Export / Share is for admin only'); return; }
   if(!LIST.length){ showToast('List is empty'); return; }
-  openExport('export');
-  const t=document.getElementById('exportTitle'); if(t) t.textContent='EXPORT / SHARE';
+  showExportMain();
+  const m=document.getElementById('exportModal');
+  if(m){ m.classList.remove('hidden'); m.classList.add('flex'); }
+}
+function showExportMain(){
+  const t=document.getElementById('exportTitle'); if(t) t.textContent='EXPORT / SHARE / COPY';
+  const main=document.getElementById('exportMain'), fmt=document.getElementById('exportFormats');
+  if(main) main.classList.remove('hidden');
+  if(fmt) fmt.classList.add('hidden');
 }
 let UNDO_STACK = [];
 let lastListState = JSON.stringify(LIST);
@@ -938,9 +946,14 @@ async function doExportAction(type){
   if(!(typeof CURRENT_ROLE!=='undefined'&&CURRENT_ROLE==='admin')){ showToast('Export / Share is for admin only'); return; }
   if(!LIST.length){ showToast('List is empty'); return; }
   let blob, name;
-  if(type === 'excel'){ blob = makeExcelBlob(); name = exportFileName('xlsx'); }
-  else if(type === 'pdf'){ blob = makePdfBlob(); if(!blob) return; name = exportFileName('pdf'); }
-  else { blob = new Blob([listTextLines().join('\n') + '\n'], {type:'text/plain;charset=utf-8'}); name = exportFileName('txt'); }
+  try{
+    if(type === 'excel'){
+      if(!window.XLSX){ showToast('Excel failed to load. Check internet'); return; }
+      blob = makeExcelBlob(); name = exportFileName('xlsx');
+    }
+    else if(type === 'pdf'){ blob = makePdfBlob(); if(!blob) return; name = exportFileName('pdf'); }
+    else { blob = new Blob([listTextLines().join('\n') + '\n'], {type:'text/plain;charset=utf-8'}); name = exportFileName('txt'); }
+  }catch(e){ showToast('Could not create file. Try again'); return; }
   if(EXPORT_MODE === 'share') await shareBlob(blob, name);
   else downloadBlob(blob, name);
 }
@@ -948,6 +961,8 @@ async function doExportAction(type){
 function applyExportVisibility(){
   const admin=(typeof CURRENT_ROLE!=='undefined'&&CURRENT_ROLE==='admin');
   ['exportBtn','shareBtn'].forEach(id=>{const b=document.getElementById(id);if(b)b.style.display=admin?'':'none';});
+  const b=document.getElementById('exportShareBtn');
+  if(b) b.classList.toggle('hidden', !admin);
 }
 function openExport(mode){
   if(!(typeof CURRENT_ROLE!=='undefined'&&CURRENT_ROLE==='admin')){ showToast('Export / Share is for admin only'); return; }
@@ -955,14 +970,16 @@ function openExport(mode){
   EXPORT_MODE = mode === 'share' ? 'share' : 'export';
   const t = document.getElementById('exportTitle');
   if(t) t.textContent = EXPORT_MODE === 'share' ? 'SHARE' : 'EXPORT';
-  const cb=document.getElementById('exportCopyBtn');
-  if(cb) cb.classList.toggle('hidden', EXPORT_MODE!=='share');
+  const main=document.getElementById('exportMain'), fmt=document.getElementById('exportFormats');
+  if(main) main.classList.add('hidden');
+  if(fmt) fmt.classList.remove('hidden');
   const m = document.getElementById('exportModal');
   m.classList.remove('hidden'); m.classList.add('flex');
 }
 function closeExport(){
   const m = document.getElementById('exportModal');
   m.classList.add('hidden'); m.classList.remove('flex');
+  showExportMain();
 }
 function listItemCost(it){
   const p = PRODUCTS.find(x=>x.barcode===it.barcode);
@@ -979,13 +996,22 @@ function listTextLines(){
   });
 }
 async function copyListText(){
+  if(!(typeof CURRENT_ROLE!=='undefined'&&CURRENT_ROLE==='admin')){ showToast('Export / Share is for admin only'); return; }
   if(!LIST.length){ showToast('List is empty'); return; }
   const text = listTextLines().join('\n');
-  let copied = false;
-  try{
-    await navigator.clipboard.writeText(text);
-    copied = true;
-  }catch(e){
+  /* Start the clipboard write and open the share screen together, in the
+     same tap, so neither waits on (or loses the tap gesture to) the other. */
+  let copyPromise=null;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    copyPromise=navigator.clipboard.writeText(text).then(()=>true).catch(()=>false);
+  }
+  let shared=false;
+  if(navigator.share){
+    try{ await navigator.share({text}); shared=true; }
+    catch(e){ /* user closed share sheet; copy still runs */ }
+  }
+  let copied = copyPromise ? await copyPromise : false;
+  if(!copied){
     const ta = document.createElement('textarea');
     ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
     document.body.appendChild(ta); ta.select();
@@ -993,12 +1019,7 @@ async function copyListText(){
     ta.remove();
   }
   if(copied) showToast('Copied!');
-  if(navigator.share){
-    try{ await navigator.share({text}); }
-    catch(e){ /* user closed share sheet; copy already done */ }
-  } else if(!copied){
-    showToast('Copy failed');
-  }
+  else if(!shared) showToast('Copy failed');
 }
 function exportText(){
   if(!LIST.length){ showToast('List is empty'); return; }
@@ -1102,7 +1123,10 @@ function mappedForEmail(email,access){
   const role=(access&&access.role)||'staff';
   return {role:role,staff:name,itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:role==='admin',customerPreview:true,staffProfile:true};
 }
-const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',utility:'utility',viewonly:'itemViewOnly',notifications:'admin'};
+const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'admin',utility:'utility',viewonly:'itemViewOnly',notifications:'admin'};
+/* STAFF PROFILE lives inside Admin only: anyone who can open Admin can open
+   it, nobody else can reach it by home tab, deep link or native section. */
+function canOpenStaffProfile(mapped){ return !!HOME_EMAIL&&(CURRENT_ROLE==='admin'||permAllowed('admin',mapped||mappedForEmail(HOME_EMAIL))); }
 function permAllowed(key,mapped){ if(HOME_EMAIL==='sruthi@wellmartdip.com'&&(key==='manageStatusOrder'||key==='utility')) return false; if(key==='itemViewOnly') return true; if(key==='utility'){ const u=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS.utility; return u!==undefined?u===true:true; } const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
 function applyHomePermissions(){
   const mapped=mappedForEmail(HOME_EMAIL);
@@ -1196,7 +1220,10 @@ function proceedSection(target){
   if(target==='customer'){ location.href='index.html?preview=1&v=20261225z3'; return; }
   if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); loadAdminCustomers(); }
   else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); startOrders(); }
-  else if(target==='profile'){ showScreen('profileScreen'); loadMyProfile(); }
+  else if(target==='profile'){
+    if(!canOpenStaffProfile()){ showToast('Access is not allowed for this account.'); showScreen('homeScreen'); return; }
+    showScreen('profileScreen'); loadMyProfile();
+  }
   else if(target==='notifications'){ showScreen('notificationsScreen'); loadNotifications(); }
   else if(target==='items'){ VIEW_ONLY=false; applyViewOnly(); showScreen(null); applyExportVisibility(); startOrders(); renderOrderStatus(); focusSearch(); }
   else if(target==='viewonly'){ VIEW_ONLY=true; applyViewOnly(); showScreen(null); focusSearch(); }
@@ -1209,6 +1236,7 @@ function proceedSection(target){
 const OPEN_SECTION=(()=>{try{return new URLSearchParams(location.search).get('open')||'';}catch(e){return '';}})();
 function maybeOpenRequestedSection(mapped){
   if(OPEN_SECTION==='utility'&&HOME_EMAIL&&permAllowed(TAB_PERM.utility,mapped)) proceedSection('utility');
+  else if(OPEN_SECTION==='profile'&&canOpenStaffProfile(mapped)) proceedSection('profile');
 }
 /* Native app bridge: token is verified with Firebase, never taken from URL. */
 const NATIVE_SECTION=(()=>{try{const q=new URLSearchParams(location.search);return q.get('native')==='1'?(q.get('section')||'home'):'';}catch(e){return '';}})();
@@ -1234,7 +1262,7 @@ window.__wellmartNativeAuth=async function(token,email,section){
     applyHomePermissions(); refreshNotifBadge();
     const target=section||'home';
     if(target==='home'){ showScreen('homeScreen'); window.__wmNativeDone=true; return; }
-    if(!permAllowed(TAB_PERM[target],mapped)){ hideNativeLoading(); showScreen('homeScreen'); return; }
+    if(target==='profile'?!canOpenStaffProfile(mapped):!permAllowed(TAB_PERM[target],mapped)){ hideNativeLoading(); showScreen('homeScreen'); return; }
     proceedSection(target); window.__wmNativeDone=true;
   }catch(e){}
 };
@@ -1258,7 +1286,7 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
     }catch(e){}
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
     const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();maybeOpenRequestedSection(mapped);
-      if(NATIVE_SECTION&&NATIVE_SECTION!=='home'&&permAllowed(TAB_PERM[NATIVE_SECTION],mapped)){window.__wmNativeDone=true;proceedSection(NATIVE_SECTION);}};
+      if(NATIVE_SECTION&&NATIVE_SECTION!=='home'&&(NATIVE_SECTION==='profile'?canOpenStaffProfile(mapped):permAllowed(TAB_PERM[NATIVE_SECTION],mapped))){window.__wmNativeDone=true;proceedSection(NATIVE_SECTION);}};
     if(mustChange) showForceChangePassword(done); else done();
   }); }catch(e){}
 });
@@ -1282,8 +1310,16 @@ function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); re
 function backUtility(){ if(HOME_EMAIL==='sruthi@wellmartdip.com'){ backHome(); return; } VIEW_ONLY=false; applyViewOnly(); if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
 function openSection(name){
   if(!HOME_EMAIL){ showToast('Login first'); const e=document.getElementById('homeEmail'); if(e)e.focus(); return; }
-  if(!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
+  if(name==='profile'?!canOpenStaffProfile():!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
   proceedSection(name);
+}
+function openStaffProfileFromAdmin(){
+  if(!canOpenStaffProfile()){ showToast('Access is not allowed for this account.'); return; }
+  proceedSection('profile');
+}
+function backFromProfile(){
+  if(window.WMNative&&WMNative.goAdmin){ WMNative.goAdmin(); return; }
+  hideNativeLoading(); showScreen('adminScreen'); loadProfileRequests('adminProfileQueue');
 }
 function enterManage(){
   if(!HOME_EMAIL||!permAllowed('manageStatusOrder',mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
@@ -1354,7 +1390,7 @@ function toggleAddStaff(){
 let ADMIN_OPEN_SECTION='staff', ADMIN_CUSTOMERS=[], ADMIN_SHOW_CUSTOMERS=false;
 function toggleAdminSection(key){
   ADMIN_OPEN_SECTION=(ADMIN_OPEN_SECTION===key?'':key);
-  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],requests:['adminSecRequests','adminSecRequestsBtn','📝 UPDATE REQUEST'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],supplier:['adminSecSupplier','adminSecSupplierBtn','🏪 SUPPLIER MASTER'],petty:['adminSecPetty','adminSecPettyBtn','💵 DAILY SALE AND PAYMENTS']};
+  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],profile:['adminSecProfile','adminSecProfileBtn','👤 STAFF PROFILE'],requests:['adminSecRequests','adminSecRequestsBtn','📝 UPDATE REQUEST'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],supplier:['adminSecSupplier','adminSecSupplierBtn','🏪 SUPPLIER MASTER'],petty:['adminSecPetty','adminSecPettyBtn','💵 DAILY SALE AND PAYMENTS']};
   Object.keys(defs).forEach(k=>{
     const body=document.getElementById(defs[k][0]),btn=document.getElementById(defs[k][1]);
     const open=ADMIN_OPEN_SECTION===k;
@@ -1586,12 +1622,12 @@ function renderProfileHome(){
   const req=MY_PROFILE_REQUEST, pending=req&&req.status==='pending';
   const created=profileHasData(MY_APPROVED_PROFILE)||profileHasData(req&&req.profile);
   let status='';
-  if(pending)status='<button class="w-full py-3.5 rounded-full font-black bg-amber-100 text-amber-800 border border-amber-300">⏳ PENDING APPROVAL</button>';
-  else if(req&&req.status==='approved')status='<button class="w-full py-3.5 rounded-full font-black bg-emerald-100 text-emerald-800 border border-emerald-300">✅ APPROVED</button>';
-  else if(req&&req.status==='rejected')status='<button class="w-full py-3.5 rounded-full font-black bg-red-100 text-red-800 border border-red-300">❌ REJECTED</button>';
+  if(pending)status='<button class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d">⏳ PENDING APPROVAL</button>';
+  else if(req&&req.status==='approved')status='<button class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">✅ APPROVED</button>';
+  else if(req&&req.status==='rejected')status='<button class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">❌ REJECTED</button>';
   home.innerHTML=created
-    ? '<button onclick="toggleProfileView()" class="w-full py-3.5 rounded-full font-black tracking-wide bg-violet-100 text-violet-800 border border-violet-300">👤 VIEW PROFILE</button>'+status
-    : '<button onclick="toggleProfileEdit(true)" class="w-full py-3.5 rounded-full font-black tracking-wide bg-violet-100 text-violet-800 border border-violet-300">➕ CREATE PROFILE</button>';
+    ? '<button onclick="toggleProfileView()" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">👤 VIEW PROFILE</button>'+status
+    : '<button onclick="toggleProfileEdit(true)" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">➕ CREATE PROFILE</button>';
 }
 function toggleProfileView(){
   const v=document.getElementById('profileView'); if(!v)return;
@@ -1604,6 +1640,7 @@ function toggleProfileView(){
   v.classList.toggle('hidden',!show);
 }
 async function loadMyProfile(){
+  if(!canOpenStaffProfile()) return;
   try{
     if(!DB) initFirebase();
     await loadStaffConfig();
@@ -1628,7 +1665,7 @@ function toggleProfileEdit(force){
   }else form.classList.add('hidden');
 }
 async function submitProfileRequest(){
-  if(PROFILE_BUSY)return;
+  if(PROFILE_BUSY||!canOpenStaffProfile())return;
   const profile={}; PROFILE_KEYS.forEach(k=>profile[k]=(document.getElementById('sp_'+k)?.value||'').trim());
   if(!profile.fullName){showToast('Enter Full Name');return;}
   const uae=profile.uaeMobile.replace(/\s/g,'');
@@ -2683,9 +2720,30 @@ function physicalCashState(){
 }
 function fmt(n){ return Number(n||0).toFixed(2); }
 let CASH_LOAD_COUNT=0;
+/* Refresh spin: rotate smoothly while loading, and when loading ends let
+   the current turn finish at 360deg before stopping - removing the class
+   mid-turn snapped the icon back (jump / partial turn). */
+function startRefreshSpin(b){
+  if(!b) return;
+  if(b._wmSpinStopTimer){ clearTimeout(b._wmSpinStopTimer); b._wmSpinStopTimer=null; }
+  b.classList.add('wmSpinning');
+}
+function stopRefreshSpin(b){
+  if(!b||!b.classList.contains('wmSpinning')||b._wmSpinStopTimer) return;
+  let remain=0;
+  try{
+    const anim=b.getAnimations&&b.getAnimations().find(a=>a.animationName==='wmRefreshSpin');
+    if(anim&&anim.currentTime!=null) remain=700-(anim.currentTime%700);
+  }catch(e){}
+  if(remain<20){ b.classList.remove('wmSpinning'); return; }
+  b._wmSpinStopTimer=setTimeout(()=>{ b._wmSpinStopTimer=null; b.classList.remove('wmSpinning'); },remain);
+}
+function setRefreshSpinning(on){
+  document.querySelectorAll('.wmRefresh').forEach(b=>{ if(on) startRefreshSpin(b); else stopRefreshSpin(b); });
+}
 async function loadCash(){
   CASH_LOAD_COUNT++;
-  document.querySelectorAll('.wmRefresh').forEach(b=>b.classList.add('wmSpinning'));
+  setRefreshSpinning(true);
   try{
     if(!initFirebase()) return;
     try{
@@ -2698,7 +2756,7 @@ async function loadCash(){
     renderCash();
   } finally {
     CASH_LOAD_COUNT=Math.max(0,CASH_LOAD_COUNT-1);
-    if(!CASH_LOAD_COUNT) document.querySelectorAll('.wmRefresh').forEach(b=>b.classList.remove('wmSpinning'));
+    if(!CASH_LOAD_COUNT) setRefreshSpinning(false);
   }
 }
 function recomputeShifts(){
