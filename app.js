@@ -1165,7 +1165,7 @@ async function staffEmailLogin(email,password,remember=true){
       try{ await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).set({mustChangePassword:false},{merge:true}); }catch(e2){} }
   }catch(e){ if(e.message==='inactive') throw e; }
   if(HOME_EMAIL&&HOME_EMAIL!==email&&typeof clearCcSessionState==='function') clearCcSessionState();
-  CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
+  CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; CURRENT_DESIGNATIONS=mapped.designations||[]; HOME_EMAIL=email; initMyList();
   return {mapped,mustChange};
 }
 /* Typing "name@" auto-completes the shop domain; only when text grows,
@@ -1210,7 +1210,7 @@ async function homeLogin(){
   }
 }
 async function homeLogout(){
-  HOME_EMAIL=''; CURRENT_UID=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={};
+  HOME_EMAIL=''; CURRENT_UID=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; CURRENT_DESIGNATIONS=[];
   if(typeof ADMIN_WORK!=='undefined') ADMIN_WORK=null;
   if(typeof clearCcSessionState==='function') clearCcSessionState(); // draft/view/open form die with the session
   try{ if(AUTH) await AUTH.signOut(); }catch(e){}
@@ -1262,7 +1262,7 @@ window.__wellmartNativeAuth=async function(token,email,section){
       CURRENT_PERMISSIONS=parseDesignations(ad.exists&&ad.data().designations).length?designationRights(ad.data().designations):((ad.exists&&ad.data().permissions)||{});
     }catch(e){}
     if(HOME_EMAIL&&HOME_EMAIL!==email&&typeof clearCcSessionState==='function') clearCcSessionState();
-    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
+    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; CURRENT_DESIGNATIONS=mapped.designations||[]; HOME_EMAIL=email; initMyList();
     applyHomePermissions(); refreshNotifBadge();
     const target=section||'home';
     if(target==='home'){ showScreen('homeScreen'); window.__wmNativeDone=true; return; }
@@ -1289,13 +1289,14 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
       if(mapped.role==='admin') mustChange=false;
     }catch(e){}
     if(HOME_EMAIL&&HOME_EMAIL!==email&&typeof clearCcSessionState==='function') clearCcSessionState();
-    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
+    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; CURRENT_DESIGNATIONS=mapped.designations||[]; HOME_EMAIL=email; initMyList();
     const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();maybeOpenRequestedSection(mapped);
       if(NATIVE_SECTION&&NATIVE_SECTION!=='home'&&(NATIVE_SECTION==='profile'?canOpenStaffProfile(mapped):permAllowed(TAB_PERM[NATIVE_SECTION],mapped))){window.__wmNativeDone=true;proceedSection(NATIVE_SECTION);}};
     if(mustChange) showForceChangePassword(done); else done();
   }); }catch(e){}
 });
 let CURRENT_PERMISSIONS={};
+let CURRENT_DESIGNATIONS=[];
 let AUTH=null;
 function isAdminLike(){ return CURRENT_ROLE==='admin'; } // new user permissions only: admin = Muhsin login
 function showScreen(id){
@@ -1777,6 +1778,7 @@ function showForceChangePassword(onDone){
 // ===== PETTY CASH =====
 let CASH={petty:0,income:0,counter:0,expenses:[],incomes:[],days:[],dayOpen:false,counterCloses:[],counterAdds:[],shiftStarts:[],lastCounterCloseT:0,dayStartT:0,transfers:[],customSuppliers:[],tempPays:[],tempLoans:[],bankBalance:0,bankMagBalance:0,bankNetBalance:0,openingChange:0,bankPayments:[],bankToMain:0,bankMainEntries:[],adminShiftOpenings:[],businessDate:'',shiftOpenEditable:true,carryMismatch:null};
 let CASH_TAB='main';
+let CASH_TAB_FORCE=false; // EDIT SHIFT OPENING admin route to Close Counter
 // ADMIN SHIFT WORK (z154): local UI context only, never a normal open
 // shift. {shift,userName,startT,wasClosed,wasNotOpen}. A not-open shift
 // opened for admin work carries adminWork:true on its shiftStart rec so
@@ -1889,6 +1891,83 @@ function adminDayShiftMode(){
 function adminEditingPayment(){
   return !!(CASH_EDIT&&['adminPayCash','adminPayBank'].includes(CASH_EDIT.kind));
 }
+// z162 user-shift parity: VIEW / EDIT / OPEN on a user shift shows
+// exactly that user's Daily Sale tabs (designation/data rights;
+// Cashier / Sruthi / Faroon = Payments + Close Counter only unless
+// their staff data says otherwise), the normal Payments supplier
+// form, and Other/Bank/Close for the selected shift only. Admin
+// Payments belong to ADMIN DAY SHIFT and never appear in the user
+// shift list. A temporary admin-open shift is an existing user
+// shift for admin (VIEW/EDIT), not NOT OPEN.
+function staffRecordForName(name){
+  const n=String(name||'').trim().toLowerCase(); if(!n) return null;
+  return (STAFF_CONFIG||[]).find(x=>String(x.name||'').trim().toLowerCase()===n)||null;
+}
+function designationsForName(name){
+  const rec=staffRecordForName(name); if(!rec) return [];
+  const d=parseDesignations(rec.designations);
+  return d.length?d:parseDesignations(rec.profile&&rec.profile.position);
+}
+const CASH_TABS_ALL=['main','income','bank','counter','close'];
+function dailySaleTabsForUser(name,designations){
+  const rec=staffRecordForName(name);
+  const explicit=rec&&(rec.dailySaleTabs||rec.cashTabs);
+  if(Array.isArray(explicit)){
+    const tabs=CASH_TABS_ALL.filter(t=>explicit.includes(t));
+    if(tabs.length) return tabs;
+  }
+  const perms=rec&&rec.permissions;
+  if(perms&&['cashMain','cashOther','cashBank','cashCounter','cashClose'].some(k=>perms[k]!==undefined)){
+    const map={main:'cashMain',income:'cashOther',bank:'cashBank',counter:'cashCounter',close:'cashClose'};
+    const tabs=CASH_TABS_ALL.filter(t=>perms[map[t]]===true);
+    if(tabs.length) return tabs;
+  }
+  const desig=designations&&designations.length?designations:designationsForName(name);
+  if(desig.some(d=>['Admin','Manager','Accountant'].includes(d))) return [...CASH_TABS_ALL];
+  if(desig.includes('Cashier')) return ['main','counter'];
+  const n=String(name||'').trim().toLowerCase();
+  if(n==='sruthi'||n==='faroon') return ['main','counter'];
+  if(desig.length) return ['main','counter'];
+  return [...CASH_TABS_ALL];
+}
+function adminShiftContext(){
+  if(!isAdminLike()) return null;
+  const view=adminViewRec();
+  if(view) return {mode:'view',shift:Number(view.shift),name:view.name||'',rec:view};
+  const aw=adminWorkRec();
+  if(aw&&ADMIN_WORK) return {mode:ADMIN_WORK.wasNotOpen?'open':'edit',shift:Number(aw.shift),name:ADMIN_WORK.userName||aw.name||'',rec:aw};
+  if(ADMIN_OPEN_FORM) return {mode:'openForm',shift:Number(ADMIN_OPEN_FORM.shift),name:ADMIN_OPEN_FORM.user||'',rec:null};
+  return null;
+}
+function adminShiftHeading(ctx){
+  return 'SHIFT '+Number(ctx.shift)+' \u2014 '+String(ctx.name||'').trim().toUpperCase();
+}
+function inAdminShiftContext(e,tVal,kind){
+  const ctx=adminShiftContext(); if(!ctx) return true;
+  if(!ctx.rec) return false;
+  if(e&&e.shift!=null&&e.shiftStartT==null&&!kind) return Number(e.shift)===Number(ctx.shift);
+  const close=shiftCloseRec(ctx.rec);
+  return inShiftCtx(e,tVal==null?e.t:tVal,ctxForRec(ctx.rec,close?close.t:null),kind);
+}
+function adminOpenPendingBlocked(){
+  if(isAdminLike()&&ADMIN_OPEN_FORM&&!ADMIN_WORK){
+    showToast('Open the user shift first, or EXIT to return to ADMIN DAY SHIFT'); return true;
+  }
+  return false;
+}
+function editShiftOpening(){
+  const ctx=adminShiftContext(); if(!ctx) return;
+  if(ctx.mode==='view'){ showToast('VIEW ONLY - exit VIEW to edit opening'); return; }
+  showScreen('pettyScreen');
+  CASH_TAB='counter'; CASH_TAB_FORCE=true; // opening edit is the admin route, even outside user tab rights
+  applyCashTabPermissions(); renderCash();
+  const target=ctx.mode==='openForm'
+    ?(['ccAdminOpenPetty'+ctx.shift,'adminOpenPetty'+ctx.shift].map(id=>document.getElementById(id)).find(e=>e&&e.offsetParent!==null))
+    :document.getElementById('ccOpeningGroup');
+  if(target) target.scrollIntoView({behavior:'smooth',block:'start'});
+  const focusEl=ctx.mode==='openForm'?target:document.getElementById('ccOpenChange');
+  if(focusEl) setTimeout(()=>{ try{ focusEl.focus({preventScroll:true}); }catch(e){} },80);
+}
 // Payments tab form switch: ADMIN DAY SHIFT (or editing an existing
 // Admin Payment) shows the Admin Payments form; a user shift
 // (VIEW read-only / EDIT / OPEN) and staff show the normal form.
@@ -1896,12 +1975,12 @@ function adminEditingPayment(){
 function paintAdminDayShiftUI(){
   const panel=document.getElementById('adminDayShiftPanel');
   const normal=document.getElementById('normalPaymentsCard');
-  const showAdmin=isAdminLike()&&(adminDayShiftMode()||adminEditingPayment());
+  const showAdmin=isAdminLike()&&!adminShiftContext()&&(adminDayShiftMode()||adminEditingPayment());
   const editingNormal=!!(CASH_EDIT&&['expense','giveLoan','getLoan'].includes(CASH_EDIT.kind));
   if(panel) panel.classList.toggle('hidden',!showAdmin||editingNormal);
   if(normal) normal.classList.toggle('hidden',showAdmin&&!editingNormal);
   const cdb=document.getElementById('closeDayAdminPayBtn');
-  if(cdb) cdb.style.display=isAdminLike()?'':'none';
+  if(cdb) cdb.style.display=(isAdminLike()&&!adminShiftContext())?'':'none';
 }
 // VIEW ONLY (and OPEN-form pending) lock: every Daily Sale tab's
 // inputs/buttons disabled except tab navigation, the Admin Shift
@@ -1930,7 +2009,7 @@ function openAdminDayPayments(){
 }
 function adminOpenFormInput(n,field,value){
   if(ADMIN_OPEN_FORM&&Number(ADMIN_OPEN_FORM.shift)===Number(n)) ADMIN_OPEN_FORM[field]=value;
-  if(field==='user') ADMIN_WORK_USER[Number(n)]=value;
+  if(field==='user'){ ADMIN_WORK_USER[Number(n)]=value; renderCash(); }
 }
 let EDIT_SHIFT_T=null; // closed shift edited in same Close Counter window
 let CLOSE_COUNTER_BUSY=false;
@@ -2235,10 +2314,11 @@ function startedShifts(){ return isAdminLike()?todayShiftStarts():normalShiftSta
 function renderBankMainShiftOptions(){
   const sel=document.getElementById('bankMainShift'); if(!sel) return;
   const editing=(CASH_EDIT&&CASH_EDIT.kind==='bankMain')?cashEditEntry():null;
-  const recs=startedShifts();
+  const bankCtx=adminShiftContext();
+  const recs=bankCtx?(bankCtx.rec?[bankCtx.rec]:[]):startedShifts();
   const cur=sel.value;
   // B: shift choice shows ONLY open/closed (started) shifts.
-  sel.innerHTML=recs.length?recs.map(r=>`<option value="${Number(r.shift)}">${escHtml(shiftStatusLine(r.shift,r))}</option>`).join('')
+  sel.innerHTML=recs.length?recs.map(r=>`<option value="${Number(r.shift)}">${escHtml(bankCtx?adminShiftHeading(bankCtx):shiftStatusLine(r.shift,r))}</option>`).join('')
     :'<option value="">No live / closed shift - start live shift first</option>';
   const vals=recs.map(r=>String(Number(r.shift)));
   if(sel.dataset.touched&&vals.includes(cur)) sel.value=cur;
@@ -2313,7 +2393,8 @@ function renderAdminShiftControls(){
   const box=document.getElementById('adminShiftControls');
   const ccBox=document.getElementById('adminCounterShiftControls');
   const ccCard=document.getElementById('adminCounterShiftCard');
-  if(ccCard) ccCard.classList.toggle('hidden',!isAdminLike()||!CASH.dayOpen);
+  const shiftCtx=adminShiftContext();
+  if(ccCard) ccCard.classList.toggle('hidden',!isAdminLike()||!CASH.dayOpen||!!(shiftCtx&&shiftCtx.mode!=='openForm'));
   if(!box&&!ccBox) return;
   if(!isAdminLike()){ if(box) box.innerHTML=''; if(ccBox) ccBox.innerHTML=''; return; }
   if(STAFF_CONFIG===null&&!window.__wmAdminStaffLoading){
@@ -2335,23 +2416,23 @@ function renderAdminShiftControls(){
   // reveals them (admin only, prefilled separate, editable), then
   // OPEN SHIFT creates the temporary admin open. Staff never sees
   // this section or these fields.
-  const adminRowsHtml=prefix=>[1,2].map(n=>{
+  const adminRowsHtml=prefix=>(shiftCtx?[shiftCtx.shift]:[1,2]).map(n=>{
     const rec=shiftStartRec(n);
     const kind=shiftStatusKind(rec);
     const inWork=!!(rec&&ADMIN_WORK&&Number(ADMIN_WORK.shift)===n&&Number(ADMIN_WORK.startT)===Number(rec.t));
     const closeRec=rec&&isShiftClosed(rec)?shiftCloseRec(rec):null;
     const diff=rec&&rec.startDiff!=null?Number(rec.startDiff):null;
-    const detail=!rec?(CASH.dayOpen?'Not opened yet. OPEN selects the shift user and opens it temporarily for admin work - staff cannot see it.':'Open the day first, then OPEN this shift for admin work.')
+    const detail=shiftCtx?'':!rec?(CASH.dayOpen?'Not opened yet. OPEN selects the shift user and opens it temporarily for admin work - staff cannot see it.':'Open the day first, then OPEN this shift for admin work.')
       :escHtml(new Date(rec.t).toLocaleString())+(closeRec&&closeRec.closedBy?' • Closed By: '+escHtml(closeRec.closedBy):'')
         +(rec.adminWork&&kind==='notopen'?' • Temporary admin open - staff cannot see it':'')
         +'<br>Counter Change Carry Forward IN AED '+fmt(rec.counterChange)+' • Petty Main Cash (Given Cash) AED '+fmt(rec.givenCash)
         +(diff!=null&&Math.abs(diff)>=0.005?' • <b class="'+(diff<0?'text-red-300':'text-amber-300')+'">Difference AED '+fmt(Math.abs(diff))+' '+(diff<0?'SHORT':'EXCESS')+'</b>':diff!=null?' • Difference MATCHED':'')
         +(inWork?' • <b>ADMIN WORKING</b>':'');
-    const buttons=kind==='notopen'
+    const buttons=shiftCtx?'':!rec
       ?`<button type="button" ${CASH.dayOpen?'':'disabled'} onclick="revealAdminOpenForm(${n})" class="px-5 py-2.5 rounded-full font-black text-[12px] shrink-0 ${CASH.dayOpen?'':'opacity-40'}" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">OPEN</button>`
       :`<button type="button" onclick="viewAdminShift(${n})" class="px-4 py-2.5 rounded-full font-black text-[12px] shrink-0" style="background:#e2e8f0;color:#334155;border:1px solid #94a3b8">VIEW</button>
         <button type="button" onclick="editAdminShift(${n})" class="px-4 py-2.5 rounded-full font-black text-[12px] shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button>`;
-    const openForm=(kind==='notopen'&&CASH.dayOpen&&ADMIN_OPEN_FORM&&Number(ADMIN_OPEN_FORM.shift)===n)
+    const openForm=(!rec&&CASH.dayOpen&&ADMIN_OPEN_FORM&&Number(ADMIN_OPEN_FORM.shift)===n)
       ?`<div class="mt-3 border-t border-slate-600 pt-3">
         <label class="text-[11px] text-slate-300 font-bold block">SELECT USER</label>
         <select id="${prefix}OpenUser${n}" onchange="adminOpenFormInput(${n},'user',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">${allStaffNames().map(nm=>`<option value="${escHtml(nm)}" ${nm===ADMIN_OPEN_FORM.user?'selected':''}>${escHtml(nm.toUpperCase())}</option>`).join('')}</select>
@@ -2367,8 +2448,8 @@ function renderAdminShiftControls(){
       </div>`:'';
     return `<div class="bg-slate-700/60 rounded-2xl px-3 py-3">
       <div class="flex justify-between gap-2 items-center">
-        <div class="min-w-0"><div class="font-black text-sm">${escHtml(shiftStatusLine(n,rec))}</div>
-        <div class="text-[11px] text-slate-300 mt-0.5">${detail}</div></div>
+        <div class="min-w-0"><div class="font-black text-sm">${escHtml(shiftCtx?adminShiftHeading(shiftCtx):shiftStatusLine(n,rec))}</div>
+        ${detail?`<div class="text-[11px] text-slate-300 mt-0.5">${detail}</div>`:''}</div>
         <div class="flex gap-1.5 shrink-0">${buttons}</div>
       </div>${openForm}
     </div>`;
@@ -2754,6 +2835,7 @@ async function openAdminWorkShift(n){
   }
   exitAdminView(false); ADMIN_OPEN_FORM=null; // EDIT: ADMIN WORKING immediately, editable
   if(CASH_EDIT) cancelCashEdit();
+  await loadStaffConfig().catch(()=>{});
   await loadCash();
   if(!CASH.dayOpen){ showToast('Open the day first, then OPEN the shift for admin work'); return; }
   const rec=shiftStartRec(n);
@@ -2792,7 +2874,7 @@ async function revealAdminOpenForm(n){
   }
   await loadCash();
   if(!CASH.dayOpen){ showToast('Open the day first, then OPEN the shift for admin work'); return; }
-  if(shiftStartRec(n)){ showToast(shiftStatusLine(n,shiftStartRec(n))); renderCash(); return; }
+  if(shiftStartRec(n)) return openAdminWorkShift(n); // existing/temp-open user shift: EDIT it
   await loadStaffConfig().catch(()=>{});
   const names=allStaffNames();
   const pre=adminWorkPrefill(n);
@@ -2804,7 +2886,7 @@ async function revealAdminOpenForm(n){
     .map(id=>document.getElementById(id)).find(e=>e&&e.offsetParent!==null);
   if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
 }
-function cancelAdminOpenForm(){ ADMIN_OPEN_FORM=null; renderCash(); }
+function cancelAdminOpenForm(){ ADMIN_OPEN_FORM=null; CASH_TAB_FORCE=false; renderCash(); showToast('ADMIN DAY SHIFT'); }
 async function confirmAdminOpenShift(n,prefix){
   n=Number(n);
   if(!isAdminLike()){ showToast('Admin only'); return; }
@@ -2858,7 +2940,7 @@ function editAdminShift(n){ return openAdminWorkShift(n); }
 // never saves; Close Temporary / close button / pencil are hidden or
 // disabled in renderCash while ADMIN_VIEW is set. Unsaved draft
 // values for that shift/user show read-only (overlay in renderCash).
-function viewAdminShift(n){
+async function viewAdminShift(n){
   n=Number(n);
   if(!isAdminLike()){ showToast('Admin only'); return; }
   const rec=shiftStartRec(n);
@@ -2868,6 +2950,7 @@ function viewAdminShift(n){
   ADMIN_OPEN_FORM=null;
   ADMIN_WORK=null; EDIT_SHIFT_T=null; // VIEW / EDIT / OPEN are exclusive; EXIT VIEW returns to ADMIN DAY SHIFT
   ADMIN_VIEW={shift:n,startT:rec.t};
+  await loadStaffConfig().catch(()=>{});
   goAdminWorkCounter();
   showToast('👁 VIEW ONLY - Shift '+n+' ('+(rec.name||'')+')');
 }
@@ -2937,20 +3020,21 @@ function exitAdminWork(){
 function paintAdminWorkBanners(){
   const awEl=document.getElementById('adminWorkBanner');
   if(awEl){
-    const rec=validateAdminWork();
-    const viewRec=adminViewRec();
-    if(viewRec){
+    validateAdminWork();
+    const ctx=adminShiftContext();
+    if(ctx){
       awEl.classList.remove('hidden');
-      awEl.style.cssText='background:#e2e8f0;color:#334155;border:1px solid #94a3b8';
-      awEl.innerHTML='<div class="flex items-center gap-2"><div class="flex-1 min-w-0 font-black text-[13px]">👁 VIEW ONLY — Shift '
-        +Number(viewRec.shift)+' ('+escHtml(viewRec.name||'')+') - all tabs read-only</div>'
-        +'<button type="button" onclick="exitAdminView()" class="shrink-0 px-3 py-2 rounded-full font-black text-[11px]" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">EXIT VIEW</button></div>';
-    } else if(rec&&ADMIN_WORK){
-      awEl.classList.remove('hidden');
-      awEl.innerHTML='<div class="flex items-center gap-2"><div class="flex-1 min-w-0 font-black text-[13px]">🛠️ ADMIN WORKING — Shift '
-        +Number(ADMIN_WORK.shift)+' ('+escHtml(ADMIN_WORK.userName||rec.name||'')+')</div>'
-        +'<button type="button" onclick="exitAdminWork()" class="shrink-0 px-3 py-2 rounded-full font-black text-[11px]" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">EXIT ADMIN WORK</button></div>';
-      awEl.style.cssText='background:#fef3c7;color:#92400e;border:1px solid #f59e0b';
+      awEl.style.cssText=ctx.mode==='view'
+        ?'background:#e2e8f0;color:#334155;border:1px solid #94a3b8'
+        :'background:#fef3c7;color:#92400e;border:1px solid #f59e0b';
+      const exitFn=ctx.mode==='view'?'exitAdminView()':ctx.mode==='openForm'?'cancelAdminOpenForm()':'exitAdminWork()';
+      const exitLabel=ctx.mode==='view'?'EXIT VIEW':'EXIT ADMIN WORK';
+      awEl.innerHTML='<div class="flex items-center gap-2 flex-wrap"><div class="flex-1 min-w-0 font-black text-[14px]">'
+        +escHtml(adminShiftHeading(ctx))
+        +(ctx.mode==='view'?' <span class="text-[10px] font-black align-middle">VIEW ONLY</span>':'')
+        +'</div>'
+        +(ctx.mode==='view'?'':'<button type="button" onclick="editShiftOpening()" class="shrink-0 px-3 py-2 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT SHIFT OPENING</button>')
+        +'<button type="button" onclick="'+exitFn+'" class="shrink-0 px-3 py-2 rounded-full font-black text-[11px]" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">'+exitLabel+'</button></div>';
     } else if(adminDayShiftMode()){
       awEl.classList.remove('hidden');
       awEl.style.cssText='background:#fee2e2;color:#991b1b;border:1px solid #fca5a5';
@@ -3882,25 +3966,32 @@ function toggleCashDetails(which){
   const count=(CASH.expenses||[]).length+(CASH.tempPays||[]).length+(CASH.tempPays||[]).filter(e=>e.returned&&e.returnedT).length+(CASH.tempLoans||[]).length+(CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT).length;
   btn.textContent=(show?'🙈 HIDE ':'👁 VIEW ')+(which==='balance'?'OPENING BALANCE DETAILS':'PURCHASE / EXPENSE DETAILS ('+count+')');
 }
-function cashTabAllowed(t){ return HOME_EMAIL!=='sruthi@wellmartdip.com' || t==='main' || t==='counter'; }
+function cashTabAllowed(t){
+  const ctx=adminShiftContext();
+  if(ctx) return dailySaleTabsForUser(ctx.name).includes(t);
+  if(isAdminLike()) return true;
+  if(HOME_EMAIL==='sruthi@wellmartdip.com') return t==='main'||t==='counter';
+  return dailySaleTabsForUser(CURRENT_STAFF,CURRENT_DESIGNATIONS).includes(t);
+}
 function applyCashTabPermissions(){
   const tabs=document.getElementById('cashTabs'); if(!tabs) return;
   let visible=0;
   tabs.querySelectorAll('button').forEach(b=>{ const ok=cashTabAllowed(b.dataset.t); b.style.display=ok?'':'none'; if(ok) visible++; });
   tabs.style.gridTemplateColumns='repeat('+Math.max(visible,1)+',minmax(0,1fr))';
-  if(!cashTabAllowed(CASH_TAB)) CASH_TAB='main';
+  if(!cashTabAllowed(CASH_TAB)&&!CASH_TAB_FORCE) CASH_TAB='main';
+  if(cashTabAllowed(CASH_TAB)) CASH_TAB_FORCE=false;
+  tabs.querySelectorAll('button').forEach(b=>{
+    b.className='h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center';
+    b.style.cssText=(b.style.display==='none'?'display:none;':'')
+      +(b.dataset.t===CASH_TAB?'background:#fde68a;color:#92400e;border:2px solid #d97706':'background:#fef3c7;color:#b45309;border:1px solid #fcd34d');
+  });
   ['main','income','bank','counter','close'].forEach(x=>{const el=document.getElementById('cashTab-'+x); if(el) el.classList.toggle('hidden',x!==CASH_TAB);});
 }
 function setCashTab(t){
+  CASH_TAB_FORCE=false;
   if(!cashTabAllowed(t)) t='main';
   CASH_TAB=t;
   applyCashTabPermissions();
-  document.querySelectorAll('#cashTabs button').forEach(b=>{
-    b.className='h-11 px-1 rounded-full font-black text-[10px] leading-tight flex items-center justify-center text-center'; b.style.cssText=b.dataset.t===t?'background:#fde68a;color:#92400e;border:2px solid #d97706':'background:#fef3c7;color:#b45309;border:1px solid #fcd34d';
-  });
-  ['main','income','bank','counter','close'].forEach(x=>{
-    document.getElementById('cashTab-'+x).classList.toggle('hidden',x!==t);
-  });
   renderCash();
 }
 function openLoanDetails(kind){
@@ -4050,27 +4141,31 @@ function renderCash(){
   captureCcDraft(); // typed Close Counter values survive tab/back/re-render
   paintTestMode();
   paintAdminWorkBanners();
+  applyCashTabPermissions();
+  const adminCtx=adminShiftContext();
   updateCashDateTime();
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=v;};
   ensureCashLayout();
   const openTxt='AED '+fmt(CASH.petty); set('mainCashTotal',openTxt); set('mainCashTotal2',openTxt);
-  set('loanToGiveAmt',fmt(tempIn())); set('loanToGetAmt',fmt(tempOut()));
+  set('loanToGiveAmt',fmt(adminCtx?(CASH.tempLoans||[]).filter(e=>!e.repaid&&inAdminShiftContext(e)).reduce((a,e)=>a+Number(e.amount||0),0):tempIn()));
+  set('loanToGetAmt',fmt(adminCtx?(CASH.tempPays||[]).filter(e=>!e.returned&&inAdminShiftContext(e)).reduce((a,e)=>a+Number(e.amount||0),0):tempOut()));
   set('paymentBalanceLine','BALANCE AED '+fmt(liveSummaryBalance()));
   const oss=document.getElementById('openShiftStatus');
   if(oss){
     const act=activeShiftRec(), pau=pausedShiftRecs()[0]||null, aw=adminWorkRec();
-    oss.textContent=(aw?('🛠️ ADMIN WORKING — Shift '+aw.shift+' ('+(ADMIN_WORK.userName||aw.name||'')+') • '):'')
-      +[1,2].map(n=>{ const r=shiftStartRec(n);
+    oss.textContent=adminCtx?adminShiftHeading(adminCtx)
+      :[1,2].map(n=>{ const r=shiftStartRec(n);
         const vis=(r&&r.adminWork&&!isShiftClosed(r)&&!isAdminLike())?null:r;
         return shiftStatusLine(n,vis); }).join(' • ');
   }
-  const totalExpAll=(CASH.expenses||[]).reduce((a,e)=>a+Number(e.amount||0),0);
-  set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(incomeCashTotal())); set('expTotal',fmt(totalExpAll)); set('colPetty2',fmt(CASH.petty)); set('colIncome2',fmt(incomeCashTotal()));
+  const totalExpAll=(CASH.expenses||[]).filter(e=>!adminCtx||(!isAdminPaymentExpense(e)&&inAdminShiftContext(e))).reduce((a,e)=>a+Number(e.amount||0),0);
+  const incCashCtx=adminCtx?incomeCashTotal((CASH.incomes||[]).filter(e=>inAdminShiftContext(e))):incomeCashTotal();
+  set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(incCashCtx)); set('expTotal',fmt(totalExpAll)); set('colPetty2',fmt(CASH.petty)); set('colIncome2',fmt(incCashCtx));
   updateIncomeFields(); updateAdminPayFields(); paintAdminDayShiftUI();
-  const exp=(CASH.expenses||[]).map((e,i)=>({...e,idx:i})).filter(e=>visibleCashEntry(e)&&(isAdminLike()||!isAdminPaymentExpense(e))).reverse();
-  const inc=[...(CASH.incomes||[])].reverse();
+  const exp=(CASH.expenses||[]).map((e,i)=>({...e,idx:i})).filter(e=>visibleCashEntry(e)&&(adminCtx?(!isAdminPaymentExpense(e)&&inAdminShiftContext(e)):(isAdminLike()||!isAdminPaymentExpense(e)))).reverse();
+  const inc=[...(CASH.incomes||[])].filter(e=>!adminCtx||inAdminShiftContext(e)).reverse();
   const row=(title,sub,amt,color)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="font-black ${color} shrink-0">${amt}</div></div>`;
-  const edb=document.getElementById('expenseDetailsBtn'); const loanRowCount=(CASH.tempPays||[]).filter(e=>visibleCashEntry(e)).length+(CASH.tempPays||[]).filter(e=>e.returned&&e.returnedT&&visibleCashEntry(e,'return')).length+(CASH.tempLoans||[]).filter(e=>visibleCashEntry(e)).length+(CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT&&visibleCashEntry(e,'repay')).length;
+  const edb=document.getElementById('expenseDetailsBtn'); const loanRowCount=(CASH.tempPays||[]).filter(e=>visibleCashEntry(e)&&(!adminCtx||inAdminShiftContext(e))).length+(CASH.tempPays||[]).filter(e=>e.returned&&e.returnedT&&visibleCashEntry(e,'return')&&(!adminCtx||inAdminShiftContext(e,e.returnedT,'return'))).length+(CASH.tempLoans||[]).filter(e=>visibleCashEntry(e)&&(!adminCtx||inAdminShiftContext(e))).length+(CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT&&visibleCashEntry(e,'repay')&&(!adminCtx||inAdminShiftContext(e,e.repaidT,'repay'))).length;
   if(edb) edb.textContent=(document.getElementById('expenseDetails')?.classList.contains('hidden')?'👁 VIEW ':'🙈 HIDE ')+'PURCHASE / EXPENSE DETAILS ('+(exp.length+loanRowCount)+')';
   const eh=document.getElementById('expenseHistory');
   if(eh) eh.innerHTML=exp.length?exp.map(e=>{
@@ -4091,10 +4186,10 @@ function renderCash(){
   const loanBtns=(editFn,delFn)=>`<button onclick="${editFn}" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="${delFn}" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button>`;
   const loanRow=(title,sub,amt,color,editFn,delFn)=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${escHtml(title)}</div><div class="text-[11px] text-slate-400">${escHtml(sub)}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black ${color}">${amt}</div>${loanBtns(editFn,delFn)}</div></div>`;
   const tempRows=[
-    ...(CASH.tempPays||[]).map((e,i)=>({...e,idx:i,kind:'give'})).filter(e=>visibleCashEntry(e)),
-    ...(CASH.tempPays||[]).map((e,i)=>({...e,idx:i,kind:'giveback'})).filter(e=>e.returned&&e.returnedT&&visibleCashEntry(e,'return')),
-    ...(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i,kind:'get'})).filter(e=>visibleCashEntry(e)),
-    ...(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i,kind:'repay'})).filter(e=>e.repaid&&e.repaidT&&visibleCashEntry(e,'repay'))
+    ...(CASH.tempPays||[]).map((e,i)=>({...e,idx:i,kind:'give'})).filter(e=>visibleCashEntry(e)&&(!adminCtx||inAdminShiftContext(e))),
+    ...(CASH.tempPays||[]).map((e,i)=>({...e,idx:i,kind:'giveback'})).filter(e=>e.returned&&e.returnedT&&visibleCashEntry(e,'return')&&(!adminCtx||inAdminShiftContext(e,e.returnedT,'return'))),
+    ...(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i,kind:'get'})).filter(e=>visibleCashEntry(e)&&(!adminCtx||inAdminShiftContext(e))),
+    ...(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i,kind:'repay'})).filter(e=>e.repaid&&e.repaidT&&visibleCashEntry(e,'repay')&&(!adminCtx||inAdminShiftContext(e,e.repaidT,'repay')))
   ].sort((a,b)=>((b.kind==='giveback'?b.returnedT:b.kind==='repay'?b.repaidT:b.t)||0)-((a.kind==='giveback'?a.returnedT:a.kind==='repay'?a.repaidT:a.t)||0)).map(e=>
     e.kind==='give' ? loanRow('Give Loan - '+loanDisplayName(e)+adminSuffix(e),'GIVE LOAN • '+(e.returned?'RETURNED':'PENDING')+' • '+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-amber-400',`editTempPay(${e.idx})`,`deleteTempPay(${e.idx})`)
     : e.kind==='giveback' ? loanRow('Give Back Loan - '+loanDisplayName(e)+adminSuffix(e),'GIVE BACK LOAN'+returnedMethodSuffix(e)+' • '+new Date(e.returnedT).toLocaleString(),'+'+fmt(e.amount),'text-emerald-400',`editTempPay(${e.idx})`,`deleteGiveBack(${e.idx})`)
@@ -4104,7 +4199,7 @@ function renderCash(){
   if(eh) eh.innerHTML=(eh.innerHTML+tempRows)||'<div class="text-center text-slate-400 text-sm py-4">No payments</div>';
   const ih=document.getElementById('incomeHistory');
   if(ih) ih.innerHTML=(inc.length?inc.map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(incomeTitle(e)+adminSuffix(e))}</div><div class="text-[11px] text-slate-400">${escHtml(incomeCategoryLabel(e))} • ${escHtml(incomeMethodLabel(e))}${e.remark&&e.category!=='Other'?' • '+escHtml(e.remark):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div><button onclick="editIncome(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteIncome(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-4">No income</div>')
-    +`<div class="flex justify-between font-black text-emerald-400 border-t border-slate-700 pt-2"><span>OTHER INCOME TOTAL</span><span>AED ${fmt(incomeGrossTotal())}</span></div><div class="text-[11px] text-slate-400">Cash (Counter) AED ${fmt(incomeCashTotal())} • By Invoice AED ${fmt(incomeInvoiceTotal())} • Bank AED ${fmt(incomeBankTotal())}</div>`;
+    +`<div class="flex justify-between font-black text-emerald-400 border-t border-slate-700 pt-2"><span>OTHER INCOME TOTAL</span><span>AED ${fmt(incomeGrossTotal(inc))}</span></div><div class="text-[11px] text-slate-400">Cash (Counter) AED ${fmt(incomeCashTotal(inc))} • By Invoice AED ${fmt(incomeInvoiceTotal(inc))} • Bank AED ${fmt(incomeBankTotal(null,inc))}</div>`;
   const aph=document.getElementById('adminPayHistory');
   if(aph){ const adm=adminPaymentEntries();
     aph.innerHTML=(adm.length?adm.map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(adminPaymentTitle(e)+adminSuffix(e))}</div><div class="text-[11px] text-slate-400">${escHtml(adminCategoryLabel(e))} • ${escHtml(adminPaymentSourceLabel(e))} • ADMIN DAY SHIFT${e.expenseClass?' • '+escHtml(e.expenseClass):''}${e.staffName?' • STAFF: '+escHtml(e.staffName):''}${e.payType?' • '+escHtml(e.payType):''}${e.remark?' • '+escHtml(e.remark):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div><button onclick="${e._list==='bank'?`editAdminPaymentBank(${e.t})`:`editAdminPaymentCash(${e._idx})`}" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="${e._list==='bank'?`deleteAdminPaymentBank(${e.t})`:`deleteAdminPaymentCash(${e._idx})`}" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-4">No Admin Day Shift payments</div>')
@@ -4114,7 +4209,7 @@ function renderCash(){
   }
   const ch=document.getElementById('cashHistory');
   if(ch){
-    const all=[...(CASH.expenses||[]).filter(e=>isAdminLike()||!isAdminPaymentExpense(e)).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).map(e=>({...e,kind:'inc'})),...(CASH.transfers||[]).map(e=>({...e,kind:'tr'})),...(CASH.counterAdds||[]).map(e=>({...e,kind:'add'}))].sort((a,b)=>b.t-a.t);
+    const all=[...(CASH.expenses||[]).filter(e=>adminCtx?(!isAdminPaymentExpense(e)&&inAdminShiftContext(e)):(isAdminLike()||!isAdminPaymentExpense(e))).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({...e,kind:'inc'})),...(CASH.transfers||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({...e,kind:'tr'})),...(CASH.counterAdds||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({...e,kind:'add'}))].sort((a,b)=>b.t-a.t);
     ch.innerHTML=all.length?all.map(e=>e.kind==='exp'
       ? row((e.adminPayment?adminPaymentTitle(e):expenseTitle(e))+adminSuffix(e),(e.adminPayment?'ADMIN PAYMENT (ADMIN DAY SHIFT) • '+adminPaymentSourceLabel(e)+' • ':'')+(e.staffName?'STAFF: '+e.staffName+' • ':'')+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')
       : e.kind==='add'
@@ -4136,16 +4231,16 @@ function renderCash(){
     bbMag.value=fmt(bankBal('magnetic')); bbNet.value=fmt(bankBal('network'));
   }
   const bph=document.getElementById('bankPayHistory');
-  if(bph) bph.innerHTML=(CASH.bankPayments||[]).filter(e=>isAdminLike()||!e.adminPayment).length?[...CASH.bankPayments].filter(e=>isAdminLike()||!e.adminPayment).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml((e.adminPayment?adminPaymentTitle(e):(e.name||'Bank payment'))+adminSuffix(e))}</div><div class="text-[11px] text-slate-400">${bankLabel(e.account)} • ${e.adminPayment?'ADMIN PAYMENT (ADMIN DAY SHIFT)':'BANK PAYMENT'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-violet-400">-${fmt(e.amount)}</div><button onclick="${e.adminPayment?`editAdminPaymentBank(${e.t})`:`editBankPay(${e.t})`}" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="${e.adminPayment?`deleteAdminPaymentBank(${e.t})`:`deleteBankPay(${e.t})`}" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No bank payments</div>';
+  if(bph) bph.innerHTML=(CASH.bankPayments||[]).filter(e=>adminCtx?(!e.adminPayment&&inAdminShiftContext(e)):(isAdminLike()||!e.adminPayment)).length?[...CASH.bankPayments].filter(e=>adminCtx?(!e.adminPayment&&inAdminShiftContext(e)):(isAdminLike()||!e.adminPayment)).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml((e.adminPayment?adminPaymentTitle(e):(e.name||'Bank payment'))+adminSuffix(e))}</div><div class="text-[11px] text-slate-400">${bankLabel(e.account)} • ${e.adminPayment?'ADMIN PAYMENT (ADMIN DAY SHIFT)':'BANK PAYMENT'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-violet-400">-${fmt(e.amount)}</div><button onclick="${e.adminPayment?`editAdminPaymentBank(${e.t})`:`editBankPay(${e.t})`}" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="${e.adminPayment?`deleteAdminPaymentBank(${e.t})`:`deleteBankPay(${e.t})`}" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No bank payments</div>';
   const bmh=document.getElementById('bankMainHistory');
-  if(bmh) bmh.innerHTML=(CASH.bankMainEntries||[]).length?[...CASH.bankMainEntries].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Bank to Shop (Cash)${adminSuffix(e)}</div><div class="text-[11px] text-slate-400">${bankLabel(e.account)}${e.shift?' • SHIFT '+e.shift:''}${e.by?' • '+escHtml(e.by):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editBankMain(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
+  if(bmh) bmh.innerHTML=(CASH.bankMainEntries||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).length?[...CASH.bankMainEntries].filter(e=>!adminCtx||inAdminShiftContext(e)).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Bank to Shop (Cash)${adminSuffix(e)}</div><div class="text-[11px] text-slate-400">${bankLabel(e.account)}${e.shift?' • SHIFT '+e.shift:''}${e.by?' • '+escHtml(e.by):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editBankMain(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   const oh=document.getElementById('otherHistory');
   if(oh){
-    const all=[...(CASH.incomes||[]).map(e=>({t:e.t,title:incomeTitle(e)+adminSuffix(e),sub:'OTHER INCOME • '+incomeMethodLabel(e),amt:'+'+fmt(e.amount),c:'text-emerald-400'})),
-      ...(CASH.transfers||[]).map(e=>({t:e.t,title:e.type==='shift2'?'Add Counter Shift 2 (old)':'Counter (old transfer)',sub:'Counter',amt:'+'+fmt(e.amount),c:'text-sky-400'})),
-      ...(CASH.counterAdds||[]).map(e=>({t:e.t,title:'CASH TO COUNTER (SHIFT '+(e.shift||2)+')'+adminSuffix(e),sub:'Given Cash',amt:'+'+fmt(e.amount),c:'text-sky-400'})),
-      ...(CASH.bankPayments||[]).filter(e=>isAdminLike()||!e.adminPayment).map(e=>({t:e.t,title:(e.adminPayment?adminPaymentTitle(e):(e.name||'Bank payment'))+adminSuffix(e),sub:(e.adminPayment?'ADMIN PAYMENT (ADMIN DAY SHIFT) • ':'BANK PAYMENT • ')+bankLabel(e.account),amt:'-'+fmt(e.amount),c:'text-violet-400'})),
-      ...(isAdminLike()?(CASH.expenses||[]).filter(isAdminPaymentExpense):[]).map(e=>({t:e.t,title:adminPaymentTitle(e)+adminSuffix(e),sub:'ADMIN PAYMENT (ADMIN DAY SHIFT) • '+adminPaymentSourceLabel(e),amt:'-'+fmt(e.amount),c:'text-red-400'}))].sort((a,b)=>b.t-a.t);
+    const all=[...(CASH.incomes||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({t:e.t,title:incomeTitle(e)+adminSuffix(e),sub:'OTHER INCOME • '+incomeMethodLabel(e),amt:'+'+fmt(e.amount),c:'text-emerald-400'})),
+      ...(CASH.transfers||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({t:e.t,title:e.type==='shift2'?'Add Counter Shift 2 (old)':'Counter (old transfer)',sub:'Counter',amt:'+'+fmt(e.amount),c:'text-sky-400'})),
+      ...(CASH.counterAdds||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({t:e.t,title:'CASH TO COUNTER (SHIFT '+(e.shift||2)+')'+adminSuffix(e),sub:'Given Cash',amt:'+'+fmt(e.amount),c:'text-sky-400'})),
+      ...(CASH.bankPayments||[]).filter(e=>adminCtx?(!e.adminPayment&&inAdminShiftContext(e)):(isAdminLike()||!e.adminPayment)).map(e=>({t:e.t,title:(e.adminPayment?adminPaymentTitle(e):(e.name||'Bank payment'))+adminSuffix(e),sub:(e.adminPayment?'ADMIN PAYMENT (ADMIN DAY SHIFT) • ':'BANK PAYMENT • ')+bankLabel(e.account),amt:'-'+fmt(e.amount),c:'text-violet-400'})),
+      ...((isAdminLike()&&!adminCtx)?(CASH.expenses||[]).filter(isAdminPaymentExpense):[]).map(e=>({t:e.t,title:adminPaymentTitle(e)+adminSuffix(e),sub:'ADMIN PAYMENT (ADMIN DAY SHIFT) • '+adminPaymentSourceLabel(e),amt:'-'+fmt(e.amount),c:'text-red-400'}))].sort((a,b)=>b.t-a.t);
     oh.innerHTML=all.length?all.map(e=>row(e.title,e.sub+' • '+new Date(e.t).toLocaleString(),e.amt,e.c)).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   }
   const cs=document.getElementById('closeSummary');
@@ -4341,7 +4436,7 @@ function renderCash(){
     &&!ADMIN_WORK&&!ADMIN_OPEN_FORM&&!editClose;
   {
     const gateCard=document.getElementById('adminCounterShiftCard');
-    if(gateCard) gateCard.classList.toggle('hidden',!isAdminLike()||!CASH.dayOpen);
+    if(gateCard) gateCard.classList.toggle('hidden',!isAdminLike()||!CASH.dayOpen||!!(adminCtx&&adminCtx.mode!=='openForm'));
     if(adminCounterGated){
       const ssc=document.getElementById('startShiftCard');
       if(ssc) ssc.classList.add('hidden');
@@ -4353,6 +4448,10 @@ function renderCash(){
       if(ch2) ch2.classList.add('hidden');
     }
   }
+  { const ssc0=document.getElementById('startShiftCard');
+    if(ssc0){ const head0=ssc0.querySelector(':scope > div');
+      const btnRow0=document.getElementById('startShift1Btn')?.parentElement;
+      [head0,btnRow0].forEach(el=>{ if(el) el.style.display=adminCtx?'none':''; }); } }
   [1,2].forEach(n=>{ const recAll=shiftStartRec(n);
     const rec=(recAll&&recAll.adminWork&&!isShiftClosed(recAll)&&!isAdminLike())?null:recAll;
     const btn=document.getElementById('startShift'+n+'Btn'); const st=document.getElementById('startShift'+n+'Status');
@@ -4361,13 +4460,14 @@ function renderCash(){
       // One active shift blocks starting the other (button hidden).
       // A temporary adminWork start never blocks the other shift and
       // is not shown to staff at all.
-      btn.style.display=(!rec&&actRec)?'none':'';
+      btn.style.display=(adminCtx||(!rec&&actRec))?'none':'';
       btn.disabled=!!rec||!!ADMIN_WORK||viewMode;
       btn.textContent=!rec?'▶ START LIVE SHIFT '+n
         :shiftStatusLine(n,(!closed&&!canFullCloseShift(rec))?{...rec,name:''}:rec);
       btn.style.opacity=rec?'0.65':'1';
     }
     if(st){
+      st.style.display=adminCtx?'none':'';
       if(!rec) st.textContent=shiftStatusLine(n,null);
       else if(!canFullCloseShift(rec)&&!closed) st.textContent=shiftStatusLine(n,{...rec,name:''});
       else st.textContent=shiftStatusLine(n,rec)+' • '+new Date(rec.t).toLocaleString()+' • Change AED '+fmt(rec.counterChange)+' • Given AED '+fmt(rec.givenCash)
@@ -4375,23 +4475,23 @@ function renderCash(){
         +(rec.paused&&rec.tempClose?' • Temporary closed by '+(rec.tempClose.by||'')+' • Main Cash AED '+fmt(tempMainCash(rec.tempClose))+' • Counter Change Carry Forward OUT AED '+fmt(rec.tempClose.change)+' • Total Cash AED '+fmt(tempMainCash(rec.tempClose)+Number(rec.tempClose.change||0))+' • Magnetic (RAK Bank) AED '+fmt(rec.tempClose.mag)+' • Network (Mashreq) AED '+fmt(rec.tempClose.net):'');
     } });
   const closeCounterCard=document.getElementById('closeCounterCard');
-  if(closeCounterCard) closeCounterCard.classList.toggle('hidden',!openRec||adminCounterGated);
+  if(closeCounterCard) closeCounterCard.classList.toggle('hidden',!openRec||adminCounterGated||!!(adminCtx&&adminCtx.mode==='openForm'));
   const closedShiftsHeading=document.getElementById('closedShiftsHeading');
-  if(closedShiftsHeading) closedShiftsHeading.classList.toggle('hidden',adminCounterGated||!(CASH.counterCloses||[]).length);
+  if(closedShiftsHeading) closedShiftsHeading.classList.toggle('hidden',adminCounterGated||!!adminCtx||!(CASH.counterCloses||[]).length);
   // Day closed (after Close Day / fresh): CLOSE COUNTER tab shows the
   // single DAY OPEN button only. After Day Open, START LIVE SHIFT (Shift 1
   // first) and the close screen show as before.
   const counterDayBtn=document.getElementById('counterDayOpenBtn');
   if(counterDayBtn) counterDayBtn.classList.toggle('hidden',!!CASH.dayOpen||!!editClose);
   const startShiftCard=document.getElementById('startShiftCard');
-  if(startShiftCard) startShiftCard.classList.toggle('hidden',adminCounterGated||(!CASH.dayOpen&&!editClose));
+  if(startShiftCard) startShiftCard.classList.toggle('hidden',adminCounterGated||!!(adminCtx&&adminCtx.mode==='openForm')||(!CASH.dayOpen&&!editClose));
   if(!CASH.dayOpen&&!editClose){
     if(closeCounterCard) closeCounterCard.classList.add('hidden');
     if(closedShiftsHeading) closedShiftsHeading.classList.add('hidden');
     const ch=document.getElementById('counterHistory'); if(ch) ch.classList.add('hidden');
   } else {
     const ch=document.getElementById('counterHistory');
-    if(ch) ch.classList.toggle('hidden',adminCounterGated);
+    if(ch) ch.classList.toggle('hidden',adminCounterGated||!!adminCtx);
     if(adminCounterGated){
       const ssc=document.getElementById('startShiftCard');
       if(ssc) ssc.classList.add('hidden');
@@ -4426,9 +4526,7 @@ function renderCash(){
       if(layout.openingGroup){ layout.openingGroup.style.display='';
         const ot=document.getElementById('ccOpeningTitle'); if(ot) ot.textContent='OPENING SHIFT (SHIFT '+openRec.shift+')';
         const ow=document.getElementById('ccOpenWhen'); if(ow) ow.textContent='Opened: '+new Date(openRec.t).toLocaleString(); }
-      layout.dyn.style.display='';
-      layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3" style="background:#e2e8f0;color:#334155;border:1px solid #94a3b8">👁 VIEW ONLY — Shift ${openRec.shift} (${escHtml(openRec.name||'')}) - ${escHtml(shiftStateLabel(openRec))}</div>`
-        +`<button type="button" id="ccExitViewBtn" onclick="exitAdminView()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">EXIT VIEW</button>`;
+      layout.dyn.innerHTML=''; layout.dyn.style.display='none';
       const setVal=(id,v)=>{const el=document.getElementById(id); if(el) el.value=(v==null?'':fmt(v));};
       const on=document.getElementById('ccOpenName'); if(on) on.value=openRec.name||'';
       setVal('ccOpenChange',openRec.counterChange); setVal('ccOpenGiven',openRec.givenCash);
@@ -4453,11 +4551,10 @@ function renderCash(){
       if(layout.openingGroup){ layout.openingGroup.style.display='';
         const ot=document.getElementById('ccOpeningTitle'); if(ot) ot.textContent='OPENING SHIFT (SHIFT '+openRec.shift+')';
         const ow=document.getElementById('ccOpenWhen'); if(ow) ow.textContent='Opened: '+new Date(openRec.t).toLocaleString(); }
-      layout.dyn.innerHTML=(ADMIN_WORK&&awRec&&openRec.t===awRec.t)
-        ?`<div class="text-center font-black rounded-xl py-3" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">🛠️ ADMIN WORKING — Shift ${openRec.shift} (${escHtml(ADMIN_WORK.userName||openRec.name||'')}) - shift stays CLOSED for staff, closing figures prefilled</div>`
-          +`<button type="button" onclick="exitAdminWork()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">EXIT ADMIN WORK</button>`
-        :`<div class="text-center font-black rounded-xl py-3" style="background:#dbeafe;color:#1e40af">✏️ EDIT CLOSED SHIFT ${openRec.shift} • ${escHtml(openRec.name||'')}</div>`
-          +`<button type="button" onclick="cancelEditShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">✖ CANCEL EDIT</button>`;
+      if(ADMIN_WORK&&awRec&&openRec.t===awRec.t){ layout.dyn.innerHTML=''; layout.dyn.style.display='none'; }
+      else { layout.dyn.style.display='';
+        layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3" style="background:#dbeafe;color:#1e40af">✏️ EDIT CLOSED SHIFT ${openRec.shift} • ${escHtml(openRec.name||'')}</div>`
+          +`<button type="button" onclick="cancelEditShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">✖ CANCEL EDIT</button>`; }
       if(layout.card.dataset.editFor!==String(editClose.t)){
         const setVal=(id,v)=>{const el=document.getElementById(id); if(el&&v!=null) el.value=fmt(v);};
         setVal('ccChange',editClose.counterChange!=null?editClose.counterChange:(CASH.openingChange||0));
@@ -4470,10 +4567,9 @@ function renderCash(){
       }
     } else if(ADMIN_WORK&&awRec&&openRec.t===awRec.t){
       const tc=openRec.tempClose||{};
-      layout.dyn.style.display='';
-      layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">🛠️ ADMIN WORKING — Shift ${openRec.shift} (${escHtml(ADMIN_WORK.userName||openRec.name||'')})${ADMIN_WORK.wasNotOpen?' - temporary open, staff cannot see it':(openRec.paused?' - temporary closed, figures prefilled below':'')}</div>`
-        +(openRec.paused&&!actRec?`<button type="button" onclick="resumeShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">▶ RESUME SHIFT ${openRec.shift}</button>`:'')
-        +`<button type="button" onclick="exitAdminWork()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">EXIT ADMIN WORK</button>`;
+      const dynBtns=(openRec.paused&&!actRec?`<button type="button" onclick="resumeShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">▶ RESUME SHIFT ${openRec.shift}</button>`:'')
+        +(!openRec.paused&&!openRec.adminWork&&actRec&&Number(actRec.t)===Number(openRec.t)?`<button type="button" onclick="temporaryCloseShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#dcfce7;color:#166534;border:1px solid #86efac">⏸ CLOSE TEMPORARY</button>`:'');
+      layout.dyn.innerHTML=dynBtns; layout.dyn.style.display=dynBtns?'':'none';
       if(showOpening&&layout.openingGroup){
         layout.openingGroup.style.display='';
         const ot=document.getElementById('ccOpeningTitle'); if(ot) ot.textContent='OPENING SHIFT (SHIFT '+openRec.shift+')';
@@ -4505,10 +4601,8 @@ function renderCash(){
     } else {
       layout.dyn.innerHTML=''; layout.dyn.style.display='none';
     }
-    if(layout.title) layout.title.textContent=viewMode
-      ?('VIEW ONLY - CLOSE COUNTER (SHIFT '+openRec.shift+') • Cashier: '+(openRec.name||''))
-      :(ADMIN_WORK&&awRec&&openRec.t===awRec.t)
-      ?('ADMIN WORK - CLOSE COUNTER (SHIFT '+openRec.shift+') • Cashier: '+(ADMIN_WORK.userName||openRec.name||''))
+    if(layout.title) layout.title.textContent=adminCtx
+      ?('CLOSE COUNTER (SHIFT '+openRec.shift+')')
       :editClose?('EDIT CLOSED SHIFT '+openRec.shift+' • Cashier: '+(openRec.name||'')):('CLOSE COUNTER (SHIFT '+openRec.shift+') • Cashier: '+(openRec.name||''));
     // No FULL CLOSE SHIFT / CLOSE SHIFT button anywhere: full close
     // is this final CLOSE COUNTER button under the amounts (admin
@@ -6222,7 +6316,7 @@ async function saveExpense(){
   if(!editingExpense&&!editingLoan&&adminDayShiftMode()){
     showToast('ADMIN DAY SHIFT - use ADMIN PAYMENTS above, or EDIT / OPEN a user shift for shift payments'); return; }
   if(!editingExpense&&!editingLoan&&isAdminLike()&&ADMIN_OPEN_FORM&&!ADMIN_WORK){
-    showToast('Open the user shift first, or cancel OPEN to return to ADMIN DAY SHIFT'); return; }
+    showToast('Open the user shift first, or EXIT to return to ADMIN DAY SHIFT'); return; }
   const staffName=(supplier===STAFF_CAT||(editingExpense&&CASH_EDIT.staffPay))?(document.getElementById('expStaff')?.value||'').trim():'';
   if((supplier===STAFF_CAT||(editingExpense&&CASH_EDIT.staffPay))&&!staffName){ showToast('Select staff member'); updateExpStaffField(); document.getElementById('expStaff')?.focus(); return; }
   if(!editingExpense&&!editingLoan&&supplier==='OTHER INCOME'){
@@ -6614,6 +6708,7 @@ function setOtherPanel(k){
 }
 async function saveBankPayment(){
   if(adminViewBlocked()) return;
+  if(adminOpenPendingBlocked()) return;
   const name=document.getElementById('bankPayName').value.trim();
   const amt=Number(document.getElementById('bankPayAmount').value||0);
   if(!name){ showToast('Enter name'); return; }
@@ -6640,6 +6735,7 @@ async function saveBankPayment(){
 }
 async function saveBankBalance(){
   if(adminViewBlocked()) return;
+  if(adminOpenPendingBlocked()) return;
   const magEl=document.getElementById('bankBalMagInput'), netEl=document.getElementById('bankBalNetInput');
   const magRaw=magEl?magEl.value.trim():'', netRaw=netEl?netEl.value.trim():'';
   if(magRaw===''||netRaw===''||!Number.isFinite(Number(magRaw))||!Number.isFinite(Number(netRaw))){
@@ -6740,6 +6836,7 @@ function applyIncomeEffects(e){
 let INCOME_SAVE_BUSY=false;
 async function saveIncome(){
   if(adminViewBlocked()) return;
+  if(adminOpenPendingBlocked()) return;
   if(INCOME_SAVE_BUSY) return;
   const data=readIncomeForm(); if(!data) return;
   const editing=!!(CASH_EDIT&&CASH_EDIT.kind==='income');
@@ -7090,6 +7187,7 @@ function cascadeBankMainCorrection(oldShift,oldAmt,newShift,newAmt){
 let BANK_MAIN_BUSY=false;
 async function bankToMain(confirmed){
   if(adminViewBlocked()) return;
+  if(adminOpenPendingBlocked()) return;
   if(BANK_MAIN_BUSY) return;
   const amt=Number(document.getElementById('bankMainAmt')?.value||0);
   const account=document.getElementById('bankMainAccount')?.value||'';
@@ -7461,6 +7559,7 @@ async function closeCounterInner(){
 }
 function closeDay(){
   if(adminViewBlocked()) return;
+  if(adminOpenPendingBlocked()) return;
   if(!CASH.dayOpen){ showToast('Day is not open'); return; }
   if(ADMIN_WORK){ showToast('Close or exit ADMIN WORK first - Shift '+ADMIN_WORK.shift+' ('+ADMIN_WORK.userName+')'); return; }
   const awOpen=[1,2].map(n=>anyAdminWorkRec(n)).find(Boolean);
