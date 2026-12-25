@@ -1895,8 +1895,11 @@ function shift2Added(){ // counterAdds give-back, or an old web shift2 transfer 
   return !!shift2CounterAdd()||(CASH.transfers||[]).some(e=>e.type==='shift2'&&e.t>(CASH.dayStartT||0)); }
 function adminShiftOpening(n){ return (CASH.adminShiftOpenings||[]).find(e=>Number(e.shift)===Number(n))||null; }
 // Bank-to-shop reversal/deduction: account 'total' entries carry the exact
-// per-account split (deductMag/deductNet) taken magnetic -> network, each
-// floored at 0, so delete/edit reverse exactly. There is no OLD bank:
+// per-account split (deductMag/deductNet) so delete/edit reverse exactly.
+// Deduction order: Magnetic positive first, then Network positive, then any
+// remaining amount deducts from Magnetic going MINUS - bank cash to shop is
+// never blocked for low balance; until the current bank balance is entered
+// in BANK BALANCE it simply continues negative. There is no OLD bank:
 // historical entries may still carry a legacy part, which reverses into
 // the stored bankBalance field only and never counts in the bank total.
 function bankMainReversal(e){
@@ -1912,15 +1915,12 @@ function reverseBankMainEntry(e){ const r=bankMainReversal(e);
   CASH.bankBalance=bankBal('legacy')+r.legacy; }
 function deductBankTotal(amt){ let left=Number(amt||0);
   const take=a=>{ const d=Math.min(Math.max(bankBal(a),0),left); left-=d; CASH[bankKey(a)]=bankBal(a)-d; return d; };
-  const deductMag=take('magnetic'), deductNet=take('network');
+  let deductMag=take('magnetic'); const deductNet=take('network');
+  if(left>0){ CASH.bankMagBalance=bankBal('magnetic')-left; deductMag+=left; left=0; }
   return {deductMag,deductNet}; }
 function applyBankMainDeduction(account,amt,e){
   if(account==='total'){ delete e.deductLegacy; Object.assign(e,deductBankTotal(amt)); }
   else { CASH[bankKey(account)]=bankBal(account)-amt; delete e.deductMag; delete e.deductNet; delete e.deductLegacy; } }
-function bankMainAvailable(account,oldEntry){
-  const r=oldEntry?bankMainReversal(oldEntry):{magnetic:0,network:0,legacy:0};
-  // A historical legacy part is not spendable bank money any more.
-  return account==='total'?bankTotal()+r.magnetic+r.network:bankBal(account)+(r[account]||0); }
 // One Bank-to-Shop logic in Bank tab and Admin: a shift bank entry is an
 // Admin entry (adminShiftBank) or a total entry tagged with its shift
 // (native apps may omit the flag). Both count in the shift given add-back
@@ -3057,6 +3057,10 @@ function renderCash(){
   const tlh=document.getElementById('tempLoanHistory');
   if(tlh) tlh.innerHTML=(CASH.tempLoans||[]).length?(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i})).filter(e=>visibleCashEntry(e)).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.repaid?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">Get Cash Loan - ${escHtml(displayCounterName(e.name))}</div><div class="text-[11px] text-slate-400">${e.repaid?'REPAID':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div>${e.repaid?'':`<button onclick="repayTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-600 font-black text-[11px]">REPAID</button>`}<button onclick="editTempLoan(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No cash loans taken</div>';
   set('otherBankBalance','AED '+fmt(bankTotal())); set('otherBankMag','MAGNETIC AED '+fmt(bankBal('magnetic'))); set('otherBankNet','NETWORK AED '+fmt(bankBal('network')));
+  const bbMag=document.getElementById('bankBalMagInput'), bbNet=document.getElementById('bankBalNetInput');
+  if(bbMag&&bbNet&&document.activeElement!==bbMag&&document.activeElement!==bbNet){
+    bbMag.value=fmt(bankBal('magnetic')); bbNet.value=fmt(bankBal('network'));
+  }
   const bph=document.getElementById('bankPayHistory');
   if(bph) bph.innerHTML=(CASH.bankPayments||[]).length?[...CASH.bankPayments].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(e.name||'Bank payment')}</div><div class="text-[11px] text-slate-400">${bankLabel(e.account)} • CHEQUE • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-violet-400">-${fmt(e.amount)}</div><button onclick="editBankPay(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankPay(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No bank payments</div>';
   const bmh=document.getElementById('bankMainHistory');
@@ -4847,6 +4851,17 @@ async function saveBankPayment(){
   document.getElementById('bankPayName').value=''; document.getElementById('bankPayAmount').value='';
   await saveCash(); showToast('✅ Bank payment saved');
 }
+async function saveBankBalance(){
+  const magEl=document.getElementById('bankBalMagInput'), netEl=document.getElementById('bankBalNetInput');
+  const magRaw=magEl?magEl.value.trim():'', netRaw=netEl?netEl.value.trim():'';
+  if(magRaw===''||netRaw===''||!Number.isFinite(Number(magRaw))||!Number.isFinite(Number(netRaw))){
+    showToast('Enter both MAGNETIC and NETWORK current balance'); return;
+  }
+  const mag=Number(magRaw), net=Number(netRaw);
+  await loadCash();
+  CASH.bankMagBalance=mag; CASH.bankNetBalance=net;
+  await saveCash(); showToast('✅ Bank balance saved');
+}
 async function bankToMain(){
   const amt=Number(document.getElementById('bankMainAmt').value||0);
   if(!(amt>0)){ showToast('Enter amount'); return; }
@@ -4858,7 +4873,6 @@ async function bankToMain(){
     const e=cashEditEntry();
     if(!e){ cancelCashEdit(); showToast('Entry not found'); return; }
     const oldAmt=Number(e.amount||0);
-    if(amt>bankMainAvailable('total',e)){ showToast('Not enough TOTAL BANK BALANCE - AED '+fmt(bankMainAvailable('total',e))); return; }
     reverseBankMainEntry(e);
     CASH.bankToMain=(CASH.bankToMain||0)+(amt-oldAmt);
     e.amount=amt; e.account='total'; e.shift=n; e.adminShiftBank=true;
@@ -4874,7 +4888,6 @@ async function bankToMain(){
   const rec=shiftStartRec(n);
   if(n===2&&!shift2Open()){ showToast('Shift 2 is not open - cannot add bank cash'); renderCash(); return; }
   if(rec&&isShiftClosed(rec)){ showToast('Shift '+n+' closed - cannot add bank cash'); return; }
-  if(amt>bankTotal()){ showToast('Not enough TOTAL BANK BALANCE - AED '+fmt(bankTotal())); return; }
   const entry={amount:amt,account:'total',shift:n,t:Date.now(),by:CURRENT_STAFF||'',adminShiftBank:true,
     ...(rec?{shiftStartT:rec.t}:{})};
   Object.assign(entry,deductBankTotal(amt));
@@ -4938,7 +4951,6 @@ async function adminBankToShift(n){
   const rec=shiftStartRec(n);
   if(n===2&&!shift2Open()){ showToast('Shift 2 is not open - cannot add bank cash'); renderCash(); return; }
   if(rec&&isShiftClosed(rec)){ showToast('Shift '+n+' closed - cannot add bank cash'); return; }
-  if(amt>bankTotal()){ showToast('Not enough TOTAL BANK BALANCE - AED '+fmt(bankTotal())); return; }
   const entry={amount:amt,account:'total',shift:n,t:Date.now(),by:CURRENT_STAFF||'',adminShiftBank:true,
     ...(rec?{shiftStartT:rec.t}:{})};
   Object.assign(entry,deductBankTotal(amt));

@@ -513,6 +513,11 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
           <div id="otherBankBalance" class="font-black text-3xl text-sky-400">AED 0.00</div>
           <div id="otherBankMag" class="font-black text-sm mt-2">MAGNETIC AED 0.00</div>
           <div id="otherBankNet" class="font-black text-sm">NETWORK AED 0.00</div>
+          <label class="text-[11px] text-slate-400 font-black tracking-widest block text-left mt-4" for="bankBalMagInput">MAGNETIC CURRENT BALANCE (AED)</label>
+          <input id="bankBalMagInput" type="number" inputmode="decimal" placeholder="0.00" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+          <label class="text-[11px] text-slate-400 font-black tracking-widest block text-left mt-3" for="bankBalNetInput">NETWORK CURRENT BALANCE (AED)</label>
+          <input id="bankBalNetInput" type="number" inputmode="decimal" placeholder="0.00" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+          <button id="bankBalSaveBtn" onclick="saveBankBalance()" class="w-full mt-3 py-3 rounded-full font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">SAVE BANK BALANCE</button>
         </div>
       </div>
     </div>
@@ -737,7 +742,7 @@ html.nativeSection #nativeLoading{display:flex;position:fixed;inset:0;z-index:85
   </div>
 </div>
 
-<script src="app.js?v=20261225z147"></script>
+<script src="app.js?v=20261225z148"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
