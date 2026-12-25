@@ -2954,8 +2954,7 @@ function paintAdminWorkBanners(){
     } else if(adminDayShiftMode()){
       awEl.classList.remove('hidden');
       awEl.style.cssText='background:#fee2e2;color:#991b1b;border:1px solid #fca5a5';
-      awEl.innerHTML='<div class="font-black text-[13px]">ADMIN DAY SHIFT</div>'
-        +'<div class="text-[11px] font-bold">Internal day-basis shift for the business day - not Shift 1 / Shift 2. Admin Payments (PAYMENTS tab) do not enter the user shift tally.</div>';
+      awEl.innerHTML='<div class="font-black text-[13px]">ADMIN DAY SHIFT</div>';
     } else { awEl.classList.add('hidden'); awEl.innerHTML=''; }
   }
   const cmEl=document.getElementById('carryMismatchBanner');
@@ -4277,8 +4276,7 @@ function renderCash(){
   const admAvail=document.getElementById('admAvailableLine');
   if(admAvail&&isAdminLike()){
     const editingAdm=(CASH_EDIT&&['adminPayCash','adminPayBank'].includes(CASH_EDIT.kind))?cashEditEntry():null;
-    admAvail.textContent='Available main cash (excl. counter change) AED '+fmt(availableClosingCash(editingAdm))
-      +' - cash part cannot be above this; counter change is separate. Bank part deducts selected bank.';
+    admAvail.textContent='Available cash: AED '+fmt(availableClosingCash(editingAdm));
   }
   // Admin Daily Sale section: shift start difference(s), admin only.
   const admStartDiffs=isAdminLike()?shiftStartDiffs():[];
@@ -6885,8 +6883,7 @@ function updateAdminPayFields(){
   const availEl=document.getElementById('admAvailableLine');
   if(availEl){
     const editing=(CASH_EDIT&&['adminPayCash','adminPayBank'].includes(CASH_EDIT.kind))?cashEditEntry():null;
-    availEl.textContent='Available main cash (excl. counter change) AED '+fmt(availableClosingCash(editing))
-      +' - cash part cannot be above this; counter change is separate. Bank part deducts selected bank.';
+    availEl.textContent='Available cash: AED '+fmt(availableClosingCash(editing));
   }
   const splitLine=document.getElementById('admSplitLine');
   if(splitLine&&admMethod==='split'){

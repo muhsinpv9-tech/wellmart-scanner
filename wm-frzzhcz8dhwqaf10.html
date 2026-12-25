@@ -495,7 +495,6 @@ button:active{filter:brightness(1.25)}
       <div id="adminDayShiftPanel" class="mt-3 hidden">
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
           <div class="font-black text-sm mb-2">ADMIN PAYMENTS — ADMIN DAY SHIFT <span class="text-[11px] text-slate-400">(Admin only)</span></div>
-          <div class="text-[11px] text-amber-300 font-bold mb-2">ADMIN DAY SHIFT: day-basis internal shift for the business day. Not Shift 1 / Shift 2 and not in the user shift tally. Staff cannot see this.</div>
           <label class="block text-[11px] font-bold text-slate-400 mb-1">CATEGORY (mandatory)</label>
           <select id="admCategory" onchange="updateAdminPayFields()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
             <option value="">Select category</option><option value="Rent">Rent</option><option value="Supplier">Supplier</option><option value="Shop">Shop</option><option value="Mess">Mess</option><option value="Staff">Staff</option>
@@ -725,7 +724,6 @@ button:active{filter:brightness(1.25)}
         <div id="closeSummary" class="space-y-1.5 text-sm"></div>
         <div id="dayCloseShortcuts" class="mt-4 border-t border-slate-700 pt-3">
           <div class="font-black text-sm">OTHER INCOME / ADMIN PAYMENTS (ADMIN DAY SHIFT)</div>
-          <div class="text-[11px] text-slate-400 mt-1">Admin Payments entry is in the PAYMENTS tab under ADMIN DAY SHIFT. This shortcut opens that same form - no duplicate entry path or records. Old ADD EXPENSES entries are Admin Day Shift Admin Payments.</div>
           <div class="flex gap-2 mt-3">
             <button type="button" onclick="openOtherShortcut('income')" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">OTHER INCOME</button>
             <button type="button" id="closeDayAdminPayBtn" onclick="openAdminDayPayments()" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">ADMIN PAYMENTS (ADMIN DAY SHIFT)</button>
@@ -912,7 +910,7 @@ button:active{filter:brightness(1.25)}
   </div>
 </div>
 
-<script src="app.js?v=20261225z160"></script>
+<script src="app.js?v=20261225z161"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
