@@ -1231,7 +1231,7 @@ function proceedSection(target){
   else if(target==='items'){ VIEW_ONLY=false; applyViewOnly(); showScreen(null); applyExportVisibility(); startOrders(); renderOrderStatus(); focusSearch(); }
   else if(target==='viewonly'){ VIEW_ONLY=true; applyViewOnly(); showScreen(null); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
-  else if(target==='petty'){ showScreen('pettyScreen'); applyCashTabPermissions(); loadCash(); }
+  else if(target==='petty'){ if(isAdminLike()) ADMIN_ENTRY=null; showScreen('pettyScreen'); applyCashTabPermissions(); loadCash(); }
   else enterManage();
 }
 /* Web-only return route (e.g. Customer Preview back button): only the
@@ -1809,6 +1809,169 @@ let ADMIN_WORK_USER={}; // shift -> selected user in Admin controls
 // (closed-shift edit keeps UPDATE). CLOSE TEMPORARY remains.
 let ADMIN_OPEN_FORM=null; // {shift,user,petty,change} admin only
 let ADMIN_VIEW=null; // {shift,startT} admin only, read-only
+// z163 admin Daily Sale entry: admin first sees ONLY three shift
+// cards (SHIFT 1 / SHIFT 2 / ADMIN SHIFT). ADMIN_ENTRY=null is that
+// picker; 'admin' is the ADMIN SHIFT day tabs. A selected user shift
+// is ADMIN_VIEW / ADMIN_WORK / ADMIN_OPEN_FORM as before. EXIT/back
+// from a selected or ADMIN SHIFT returns to the picker. Staff never
+// see the picker and keep their own shift/tabs/figures.
+let ADMIN_ENTRY=null;
+// z164 Close Day shortcuts: OTHER INCOME / ADMIN PAYMENTS / BANK TO
+// SHOP on the Close Day screen open the same forms as their tabs.
+// Save or Cancel returns to the same Close Day place: same tab and
+// context, physical-cash input preserved, and the shortcuts row kept
+// at the same viewport position (anchored, so report growth above it
+// after a save does not move the user's place).
+let CLOSE_DAY_RETURN=null; // {kind:'income'|'adminpay'|'bankmain',scrollTop,anchorDelta,physicalCash,adminEntry}
+function closeDayReturnTab(kind){ return kind==='income'?'income':kind==='adminpay'?'main':'bank'; }
+function captureCloseDayReturn(kind){
+  const box=document.getElementById('pettyScreen');
+  const anchor=document.getElementById('dayCloseShortcuts');
+  const phys=document.getElementById('physicalCash');
+  CLOSE_DAY_RETURN={kind,
+    scrollTop:box?box.scrollTop:0,
+    anchorDelta:(box&&anchor)?anchor.getBoundingClientRect().top-box.getBoundingClientRect().top:null,
+    physicalCash:phys?phys.value:'',
+    adminEntry:ADMIN_ENTRY};
+}
+function clearCloseDayReturn(){ CLOSE_DAY_RETURN=null; paintCloseDayReturnUI(); }
+function returnToCloseDay(kind){
+  if(!CLOSE_DAY_RETURN||CLOSE_DAY_RETURN.kind!==kind) return false;
+  const r=CLOSE_DAY_RETURN; CLOSE_DAY_RETURN=null;
+  if(isAdminLike()&&!adminShiftContext()) ADMIN_ENTRY=r.adminEntry==='admin'?'admin':ADMIN_ENTRY;
+  CASH_TAB='close'; CASH_TAB_FORCE=false;
+  applyCashTabPermissions(); renderCash();
+  const phys=document.getElementById('physicalCash');
+  if(phys&&r.physicalCash!=null&&phys.value!==r.physicalCash){
+    phys.value=r.physicalCash; renderCash(); // status follows restored input
+  }
+  const restore=()=>{
+    const box=document.getElementById('pettyScreen');
+    const anchor=document.getElementById('dayCloseShortcuts');
+    if(!box) return;
+    if(anchor&&r.anchorDelta!=null)
+      box.scrollTop+=(anchor.getBoundingClientRect().top-box.getBoundingClientRect().top)-r.anchorDelta;
+    else box.scrollTop=r.scrollTop||0;
+  };
+  restore();
+  if(window.requestAnimationFrame) requestAnimationFrame(restore);
+  setTimeout(restore,80);
+  return true;
+}
+function cancelCloseDayShortcut(kind){
+  const editReturnKind=!CASH_EDIT?null:CASH_EDIT.kind==='income'?'income'
+    :['adminPayCash','adminPayBank'].includes(CASH_EDIT.kind)?'adminpay'
+    :CASH_EDIT.kind==='bankMain'?'bankmain':null;
+  if(editReturnKind===kind) cancelCashEdit();
+  if(kind==='income') clearIncomeForm();
+  else if(kind==='adminpay') clearAdminPayForm();
+  else if(kind==='bankmain'){
+    const a=document.getElementById('bankMainAmt'); if(a) a.value='';
+    const acc=document.getElementById('bankMainAccount'); if(acc) acc.value='';
+    const sel=document.getElementById('bankMainShift'); if(sel) delete sel.dataset.touched;
+  }
+  if(!returnToCloseDay(kind)) renderCash();
+}
+function ensureCloseDayCancelButtons(){
+  [['income','incSaveBtn',false],['adminpay','admSaveBtn',false],['bankmain','bankMainBtn',true]]
+  .forEach(([kind,btnId,afterRow])=>{
+    const btn=document.getElementById(btnId); if(!btn) return;
+    let c=document.getElementById('closeDayCancel-'+kind);
+    if(!c){
+      c=document.createElement('button');
+      c.type='button'; c.id='closeDayCancel-'+kind;
+      c.textContent='✖ CANCEL - BACK TO CLOSE DAY';
+      c.className='w-full mt-2 py-3 rounded-2xl font-black';
+      c.style.cssText='background:#fee2e2;color:#991b1b;border:1px solid #fca5a5';
+      c.onclick=()=>cancelCloseDayShortcut(kind);
+      (afterRow?btn.parentElement:btn).insertAdjacentElement('afterend',c);
+    }
+  });
+}
+function paintCloseDayReturnUI(){
+  ensureCloseDayCancelButtons();
+  ['income','adminpay','bankmain'].forEach(kind=>{
+    const c=document.getElementById('closeDayCancel-'+kind);
+    if(c) c.style.display=(CLOSE_DAY_RETURN&&CLOSE_DAY_RETURN.kind===kind)?'':'none';
+  });
+  ensureCloseDayShortcutButtons();
+}
+function ensureCloseDayShortcutButtons(){
+  const adminBtn=document.getElementById('closeDayAdminPayBtn');
+  if(!adminBtn||!adminBtn.parentElement) return;
+  let bankBtn=document.getElementById('closeDayBankMainBtn');
+  if(!bankBtn){
+    bankBtn=document.createElement('button');
+    bankBtn.type='button'; bankBtn.id='closeDayBankMainBtn';
+    bankBtn.textContent='BANK TO SHOP (CASH)';
+    bankBtn.className='flex-1 py-3 rounded-full font-black text-xs';
+    bankBtn.style.cssText='background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc';
+    bankBtn.onclick=()=>openCloseDayBankToShop();
+    adminBtn.parentElement.appendChild(bankBtn);
+    const head=document.querySelector('#dayCloseShortcuts > div');
+    if(head) head.textContent='OTHER INCOME / ADMIN PAYMENTS / BANK TO SHOP (ADMIN DAY SHIFT)';
+  }
+  // Day main-cash destination is Admin Shift work, like Admin
+  // Payments: admin in ADMIN SHIFT only, never inside a user shift.
+  bankBtn.style.display=(isAdminLike()&&!adminShiftContext())?'':'none';
+}
+function adminPickerMode(){ return isAdminLike()&&!adminShiftContext()&&ADMIN_ENTRY!=='admin'; }
+function enterAdminShift(){
+  if(!isAdminLike()) return;
+  ADMIN_ENTRY='admin'; CASH_TAB='main'; CASH_TAB_FORCE=false;
+  showScreen('pettyScreen'); renderCash();
+}
+function exitToShiftPicker(){ ADMIN_ENTRY=null; CASH_TAB_FORCE=false; renderCash(); }
+function pettyBack(){
+  if(CLOSE_DAY_RETURN){ cancelCloseDayShortcut(CLOSE_DAY_RETURN.kind); return; }
+  if(isAdminLike()){
+    const ctx=adminShiftContext();
+    if(ctx){
+      if(ctx.mode==='view') exitAdminView();
+      else if(ctx.mode==='openForm') cancelAdminOpenForm();
+      else exitAdminWork();
+      return;
+    }
+    if(ADMIN_ENTRY==='admin'){ exitToShiftPicker(); return; }
+  }
+  backHome();
+}
+function renderAdminShiftPicker(){
+  const tabs=document.getElementById('cashTabs'); if(!tabs) return;
+  const backBtn=document.querySelector('#pettyScreen button[onclick="backHome()"]');
+  if(backBtn) backBtn.setAttribute('onclick','pettyBack()');
+  let box=document.getElementById('adminShiftPicker');
+  if(!box){
+    box=document.createElement('div'); box.id='adminShiftPicker';
+    box.className='px-3 pt-3 pb-24 max-w-lg w-full mx-auto space-y-3';
+    tabs.insertAdjacentElement('beforebegin',box);
+  }
+  if(!adminPickerMode()){ box.classList.add('hidden'); box.innerHTML=''; return; }
+  box.classList.remove('hidden');
+  const shiftCard=n=>{
+    const rec=shiftStartRec(n), closed=rec&&isShiftClosed(rec);
+    const temp=rec&&rec.adminWork&&!closed;
+    const detail=!rec?(CASH.dayOpen?'Not opened yet':'Open the day first in ADMIN SHIFT')
+      :temp?'Temporary admin open - staff cannot see it':closed?'Closed':'Live';
+    const btns=!rec
+      ?`<button type="button" ${CASH.dayOpen?'':'disabled'} onclick="revealAdminOpenForm(${n})" class="px-6 py-3 rounded-full font-black text-[12px] shrink-0 ${CASH.dayOpen?'':'opacity-40'}" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">OPEN</button>`
+      :`<button type="button" onclick="viewAdminShift(${n})" class="px-5 py-3 rounded-full font-black text-[12px] shrink-0" style="background:#e2e8f0;color:#334155;border:1px solid #94a3b8">VIEW</button>
+        <button type="button" onclick="editAdminShift(${n})" class="px-5 py-3 rounded-full font-black text-[12px] shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button>`;
+    return `<div class="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-4">
+      <div class="flex justify-between gap-2 items-center">
+        <div class="min-w-0"><div class="font-black text-base">${escHtml(shiftStatusLine(n,rec))}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${escHtml(detail)}</div></div>
+        <div class="flex gap-1.5 shrink-0">${btns}</div>
+      </div></div>`;
+  };
+  box.innerHTML=shiftCard(1)+shiftCard(2)
+    +`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-4">
+      <div class="flex justify-between gap-2 items-center">
+        <div class="min-w-0"><div class="font-black text-base">ADMIN SHIFT</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Admin Payments, Other, Bank, Close Counter, Close Day</div></div>
+        <button type="button" onclick="enterAdminShift()" class="px-5 py-3 rounded-full font-black text-[12px] shrink-0" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">OPEN</button>
+      </div></div>`;
+}
 // Close Counter draft (z158): in-memory only, same session/shift/user.
 // Captured on every input/render, restored across Daily Sale tabs and
 // back navigation; never saved to the ledger until close/update.
@@ -1847,7 +2010,7 @@ function clearCcDraft(blank){
   }
 }
 function clearCcSessionState(){
-  ADMIN_VIEW=null; ADMIN_OPEN_FORM=null; clearCcDraft(true);
+  ADMIN_VIEW=null; ADMIN_OPEN_FORM=null; ADMIN_ENTRY=null; CLOSE_DAY_RETURN=null; clearCcDraft(true);
   const cc=document.getElementById('closeCounterCard');
   if(cc){ delete cc.dataset.viewFor; delete cc.dataset.editFor;
     delete cc.dataset.prefilledFor; delete cc.dataset.adminWorkFor; }
@@ -1873,7 +2036,8 @@ function exitAdminView(render){
   const ch=document.getElementById('ccChange');
   if(ch){ ch.readOnly=true; ch.classList.add('opacity-70'); }
   CC_RENDER_KEY=null; CC_RENDER_MODE='none';
-  if(render!==false){ renderCash(); showToast('ADMIN DAY SHIFT'); }
+  ADMIN_ENTRY=null;
+  if(render!==false){ renderCash(); showToast('Select SHIFT 1 / SHIFT 2 / ADMIN SHIFT'); }
 }
 function adminViewRec(){
   if(!ADMIN_VIEW||!isAdminLike()) return null;
@@ -1944,6 +2108,7 @@ function adminShiftHeading(ctx){
 }
 function inAdminShiftContext(e,tVal,kind){
   const ctx=adminShiftContext(); if(!ctx) return true;
+  if(e&&e.adminDayShift) return false; // Admin Shift (day) entry: never a user shift's
   if(!ctx.rec) return false;
   if(e&&e.shift!=null&&e.shiftStartT==null&&!kind) return Number(e.shift)===Number(ctx.shift);
   const close=shiftCloseRec(ctx.rec);
@@ -1981,6 +2146,7 @@ function paintAdminDayShiftUI(){
   if(normal) normal.classList.toggle('hidden',showAdmin&&!editingNormal);
   const cdb=document.getElementById('closeDayAdminPayBtn');
   if(cdb) cdb.style.display=(isAdminLike()&&!adminShiftContext())?'':'none';
+  ensureCloseDayShortcutButtons();
 }
 // VIEW ONLY (and OPEN-form pending) lock: every Daily Sale tab's
 // inputs/buttons disabled except tab navigation, the Admin Shift
@@ -1992,7 +2158,7 @@ function applyAdminModeLock(){
     const tab=document.getElementById('cashTab-'+t); if(!tab) return;
     tab.querySelectorAll('input,select,textarea,button').forEach(el=>{
       if(el.closest('#adminCounterShiftCard')) return;
-      if(['ccExitViewBtn','expenseDetailsBtn','balanceDetailsBtn'].includes(el.id)) return;
+      if(['ccExitViewBtn','expenseDetailsBtn','balanceDetailsBtn','closeDayCancel-income','closeDayCancel-adminpay','closeDayCancel-bankmain'].includes(el.id)) return;
       if(locked){ if(!el.disabled){ el.disabled=true; el.dataset.adminModeLock='1'; } }
       else if(el.dataset.adminModeLock){ el.disabled=false; delete el.dataset.adminModeLock; }
     });
@@ -2003,8 +2169,31 @@ function openAdminDayPayments(){
   if(adminViewBlocked()) return;
   if(ADMIN_WORK){ showToast('Exit ADMIN WORK first - Admin Payments are ADMIN DAY SHIFT, not Shift '+ADMIN_WORK.shift); return; }
   if(ADMIN_OPEN_FORM){ showToast('Cancel OPEN first - Admin Payments are ADMIN DAY SHIFT'); return; }
+  if(CASH_TAB==='close') captureCloseDayReturn('adminpay');
+  if(CASH_EDIT) cancelCashEdit();
+  ADMIN_ENTRY='admin';
   setCashTab('main');
+  paintCloseDayReturnUI();
   const el=document.getElementById('adminDayShiftPanel');
+  if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+// Close Day BANK TO SHOP: shortcut to the same Bank tab form with the
+// MAIN / DAY CLOSE CASH destination preselected. Save/Cancel returns
+// to the same Close Day place (CLOSE_DAY_RETURN).
+function openCloseDayBankToShop(){
+  if(!isAdminLike()){ showToast('BANK TO SHOP (MAIN / DAY CLOSE CASH) is Admin only'); return; }
+  if(adminViewBlocked()) return;
+  if(adminShiftContext()){ showToast('Exit the user shift first - Close Day Bank to Shop is ADMIN SHIFT day main cash, not a shift'); return; }
+  captureCloseDayReturn('bankmain');
+  if(CASH_EDIT) cancelCashEdit();
+  ADMIN_ENTRY='admin';
+  setCashTab('bank');
+  setOtherPanel('bankmain');
+  const sel=document.getElementById('bankMainShift');
+  if(sel){ sel.value='dayclose'; sel.dataset.touched='1'; }
+  renderBankMainShiftOptions();
+  paintCloseDayReturnUI();
+  const el=document.getElementById('otherPanel-bankmain');
   if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function adminOpenFormInput(n,field,value){
@@ -2039,7 +2228,7 @@ function ensureCashEditCancel(id,btn,afterRow){
     c.type='button'; c.id=id; c.textContent='✖ CANCEL EDIT';
     c.className='w-full mt-2 py-3 rounded-2xl font-black';
     c.style.cssText='background:#fee2e2;color:#991b1b;border:1px solid #fca5a5';
-    c.onclick=()=>cancelCashEdit();
+    c.onclick=()=>userCancelCashEdit();
     (afterRow?btn.parentElement:btn).insertAdjacentElement('afterend',c);
   }
   return c;
@@ -2133,6 +2322,13 @@ function clearCashEditInputs(kind){
     const a=document.getElementById('bankMainShift'); if(a) delete a.dataset.touched; }
   else if(kind==='counterAdd'){}
 }
+function userCancelCashEdit(){
+  const kind=CASH_EDIT?CASH_EDIT.kind:null;
+  cancelCashEdit();
+  const rk=kind==='income'?'income':['adminPayCash','adminPayBank'].includes(kind)?'adminpay'
+    :kind==='bankMain'?'bankmain':null;
+  if(rk) returnToCloseDay(rk);
+}
 function cancelCashEdit(){
   if(!CASH_EDIT) return;
   const kind=CASH_EDIT.kind; CASH_EDIT=null;
@@ -2153,6 +2349,7 @@ function clearCashEditIf(kind,t){
   if(CASH_EDIT&&CASH_EDIT.kind===kind&&CASH_EDIT.t===t) cancelCashEdit();
 }
 function goCashEntry(tab,panel,focusId){
+  if(isAdminLike()&&!adminShiftContext()) ADMIN_ENTRY='admin';
   showScreen('pettyScreen');
   setCashTab(tab);
   if(panel) setOtherPanel(panel);
@@ -2291,15 +2488,11 @@ function applyBankMainDeduction(account,amt,e){
 // One Bank-to-Shop logic in Bank tab and Admin: a shift bank entry is an
 // Admin entry (adminShiftBank) or a total entry tagged with its shift
 // (native apps may omit the flag). Both count in the shift given add-back
-// and show in Bank to Shop history.
-function isShiftBankEntry(e){ return !!(e&&(e.adminShiftBank||e.shift!=null)); }
-function shift2Open(){ const rec=shiftStartRec(2); return !!(rec&&!isShiftClosed(rec)); }
-function bankMainDefaultShift(){
-  const aw=adminWorkRec(); if(aw) return Number(aw.shift);
-  const act=activeShiftRec(); if(act) return Number(act.shift);
-  const open=openShiftRecs(); if(open.length) return Number(open[0].shift);
-  return 1;
-}
+// and show in Bank to Shop history. A MAIN / DAY CLOSE CASH entry
+// carries adminDayShift:true + dayCloseBank:true and NO
+// shift/shiftStartT, so it counts in the day Bank to Shop
+// total/report and expected main cash only, never in a shift tally.
+function isShiftBankEntry(e){ return !!(e&&!e.adminDayShift&&(e.adminShiftBank||e.shift!=null)); }
 function shiftStateLabel(rec){ return !rec?'NOT OPEN':isShiftClosed(rec)?'CLOSED':(rec.adminWork?'NOT OPEN':(rec.paused?'LIVE (TEMPORARY CLOSED)':'LIVE')); }
 // LIVE SHIFT status (z155): green LIVE, orange NOT OPEN, red CLOSED.
 // A temporary adminWork start is NOT OPEN for staff (orange); a paused
@@ -2310,24 +2503,198 @@ function shiftStatusLine(n,rec){
   return shiftStatusDot(rec)+' SHIFT '+Number(n)+' — '+shiftStateLabel(rec)+name;
 }
 function shiftStatusKind(rec){ return !rec||(rec.adminWork&&!isShiftClosed(rec))?'notopen':isShiftClosed(rec)?'closed':'live'; }
-function startedShifts(){ return isAdminLike()?todayShiftStarts():normalShiftStarts(); }
+// z164 BANK TO SHOP (CASH) destinations (Muhsin 2026-12-26): bank cash
+// goes to (a) an open/live shift, or (b) MAIN / DAY CLOSE CASH.
+// Never to a closed shift: no closed-shift selection and no
+// closed-shift correction/cascade path.
+// - Selected user shift (VIEW/EDIT/OPEN): only that shift, and only
+//   while it is live. A temporary admin-open shift counts as live for
+//   admin. A closed selected shift blocks with a message; the cash is
+//   never silently retargeted to the other shift or day cash.
+// - ADMIN SHIFT Bank tab: BOTH destinations are offered - each live
+//   shift (default: the live counter, physical cash tags that shift
+//   tally) and MAIN / DAY CLOSE CASH (adminDayShift + dayCloseBank,
+//   no shift tag: adds to Day Close expected main cash, deducts the
+//   selected bank, counts once in Final Match, separate report line,
+//   never in a shift tally). The Close Day BANK TO SHOP button is a
+//   shortcut to this same form with MAIN / DAY CLOSE CASH
+//   preselected. A temporary admin-open shift is not an ADMIN SHIFT
+//   target; select that shift itself for it.
+// - Staff: live shifts only (own live shift is the default); day
+//   main cash is Admin Shift work, like Admin Payments.
+// A paused (temporary closed) shift is still the live shift, not a
+// closed shift, so it remains a valid target.
+function bankMainLiveRecs(){ // normal live shifts, active counter first
+  return openShiftRecs().slice().sort((a,b)=>(a.paused?1:0)-(b.paused?1:0)||a.t-b.t);
+}
+function bankMainRecLiveForMe(rec){
+  return !!rec&&!isShiftClosed(rec)&&(!rec.adminWork||isAdminLike());
+}
+function bankMainEntryRec(e){
+  if(!e) return null;
+  if(e.shiftStartT!=null)
+    return todayShiftStarts().find(r=>Number(r.t)===Number(e.shiftStartT))||null;
+  if(e.shift!=null) return shiftStartRec(Number(e.shift));
+  return null;
+}
+// No shift tag at all = Admin Shift (day) attribution. New entries are
+// flagged adminDayShift; a legacy untagged entry keeps that meaning.
+function bankMainEntryIsAdminDay(e){ return !!e&&e.shift==null&&e.shiftStartT==null; }
+function bankMainEntryClosed(e){
+  if(!e||bankMainEntryIsAdminDay(e)) return false;
+  const rec=bankMainEntryRec(e);
+  return !rec||isShiftClosed(rec);
+}
+function bankMainEntryDestLabel(e){
+  if(e&&e.dayCloseBank) return ' (MAIN / DAY CLOSE CASH)';
+  if(e&&e.shift) return ' (SHIFT '+Number(e.shift)+')';
+  if(e&&e.adminDayShift) return ' (ADMIN SHIFT - DAY)';
+  return '';
+}
+function bankMainDayCloseTotal(list){
+  return round2((list||CASH.bankMainEntries||[])
+    .filter(e=>e&&(e.dayCloseBank||e.adminDayShift)&&bankMainEntryIsAdminDay(e))
+    .reduce((a,e)=>a+Number(e.amount||0),0));
+}
+function bankMainShiftName(n,rec){
+  const name=rec&&rec.name?String(rec.name).trim().toUpperCase():'';
+  return 'Shift '+Number(n)+(name?' — '+name:'');
+}
+function bankMainClosedEntryMsg(e){
+  const rec=bankMainEntryRec(e);
+  const n=e&&e.shift!=null?Number(e.shift):(rec?Number(rec.shift):0);
+  return 'This Bank to Shop entry belongs to closed '+bankMainShiftName(n,rec)
+    +'. It cannot be edited or deleted here, and it will not be moved to another shift.';
+}
+// Validate a Bank to Shop target (selector value: 'dayclose', a shift
+// number, or '') in the current context. entry = the entry being
+// edited, or null for a new entry. Returns {error} or
+// {adminDay:true} / {shift:n,rec}. Never retargets silently: a stale
+// or closed target is an error the user must resolve explicitly.
+function bankMainTarget(raw,entry){
+  const ctx=adminShiftContext();
+  if(ctx){
+    if(ctx.mode==='openForm')
+      return {error:'Open '+bankMainShiftName(ctx.shift,null)+' first. Bank to Shop is only to a live shift.'};
+    if(!bankMainRecLiveForMe(ctx.rec))
+      return {error:'Bank to Shop is not allowed to a closed shift. '
+        +bankMainShiftName(ctx.shift,ctx.rec)+' is closed. '
+        +'Use ADMIN SHIFT or Close Day for new bank cash: live shift, or MAIN / DAY CLOSE CASH.'};
+    if(entry&&entry.adminDayShift)
+      return {error:'This is a MAIN / DAY CLOSE CASH Bank to Shop entry. Edit it in ADMIN SHIFT, not in '
+        +bankMainShiftName(ctx.shift,ctx.rec)+'.'};
+    if(entry&&!bankMainEntryIsAdminDay(entry)){
+      const erec=bankMainEntryRec(entry);
+      if(!erec||Number(erec.t)!==Number(ctx.rec.t))
+        return {error:'This Bank to Shop entry is not for selected '
+          +bankMainShiftName(ctx.shift,ctx.rec)+'. It will not be moved to this shift.'};
+    }
+    if(String(raw)!==String(Number(ctx.shift)))
+      return {error:'Bank cash in selected '+bankMainShiftName(ctx.shift,ctx.rec)
+        +' can go only to that live shift. MAIN / DAY CLOSE CASH is chosen in ADMIN SHIFT or from Close Day.'};
+    return {shift:Number(ctx.shift),rec:ctx.rec};
+  }
+  if(adminPickerMode())
+    return {error:'Select SHIFT 1 / SHIFT 2 / ADMIN SHIFT first.'};
+  if(entry&&entry.adminDayShift&&!isAdminLike())
+    return {error:'This is a MAIN / DAY CLOSE CASH Bank to Shop entry. Only Admin can edit or delete it.'};
+  if(String(raw)==='dayclose'){
+    if(!isAdminLike())
+      return {error:'MAIN / DAY CLOSE CASH Bank to Shop is Admin only. Bank cash goes only to a live shift.'};
+    // Explicit destination choice in ADMIN SHIFT / Close Day form:
+    // a live-shift entry may be moved here only by selecting it.
+    return {adminDay:true,dayClose:true};
+  }
+  const n=Number(raw);
+  if(![1,2].includes(n)){
+    if(isAdminLike())
+      return {error:'Select a destination: a live shift, or MAIN / DAY CLOSE CASH. Closed shifts are never offered.'};
+    return {error:'No live shift. Bank to Shop is only to a live shift - start the live shift first.'};
+  }
+  const rec=shiftStartRec(n);
+  if(!rec)
+    return {error:bankMainShiftName(n,null)+' is not open. Bank to Shop is only to a live shift.'};
+  if(isShiftClosed(rec))
+    return {error:'Bank to Shop is not allowed to a closed shift. '
+      +bankMainShiftName(n,rec)+' is closed. Nothing was added and the cash was not moved to another shift.'};
+  if(rec.adminWork)
+    return {error:isAdminLike()
+      ?bankMainShiftName(n,rec)+' is a temporary admin open. Select that shift itself to add bank cash there, or use ADMIN SHIFT.'
+      :bankMainShiftName(n,rec)+' is not a live shift. Bank to Shop is only to a live shift.'};
+  return {shift:n,rec};
+}
 function renderBankMainShiftOptions(){
   const sel=document.getElementById('bankMainShift'); if(!sel) return;
+  sel.onchange=()=>{ sel.dataset.touched='1'; renderBankMainShiftOptions(); };
   const editing=(CASH_EDIT&&CASH_EDIT.kind==='bankMain')?cashEditEntry():null;
-  const bankCtx=adminShiftContext();
-  const recs=bankCtx?(bankCtx.rec?[bankCtx.rec]:[]):startedShifts();
+  const ctx=adminShiftContext();
   const cur=sel.value;
-  // B: shift choice shows ONLY open/closed (started) shifts.
-  sel.innerHTML=recs.length?recs.map(r=>`<option value="${Number(r.shift)}">${escHtml(bankCtx?adminShiftHeading(bankCtx):shiftStatusLine(r.shift,r))}</option>`).join('')
-    :'<option value="">No live / closed shift - start live shift first</option>';
-  const vals=recs.map(r=>String(Number(r.shift)));
+  let opts=[],label='SHIFT (LIVE SHIFT ONLY)',note='',def='';
+  const liveLabel=r=>r.adminWork
+    ?'🟢 SHIFT '+Number(r.shift)+' — TEMPORARY ADMIN OPEN (LIVE FOR ADMIN)'+(r.name?' • '+r.name:'')
+    :shiftStatusLine(r.shift,r);
+  if(ctx&&ctx.mode==='openForm'){
+    opts=[{v:'',t:'Open this shift first - Bank to Shop only to a live shift'}];
+    label='SHIFT (LIVE SHIFT ONLY)';
+    note='Open '+bankMainShiftName(ctx.shift,null)+' first. Bank cash cannot be added before the shift is live.';
+  }else if(ctx){
+    if(bankMainRecLiveForMe(ctx.rec)){
+      opts=[{v:String(Number(ctx.shift)),t:liveLabel(ctx.rec)}];
+      def=String(Number(ctx.shift));
+      note='Bank cash will be added to '+bankMainShiftName(ctx.shift,ctx.rec)+' (live shift).';
+    }else{
+      opts=[{v:'',t:'🔴 SHIFT '+Number(ctx.shift)+' — CLOSED'+(ctx.name?' • '+ctx.name:'')+' - NOT ALLOWED'}];
+      label='SHIFT (CLOSED - BANK TO SHOP NOT ALLOWED)';
+      note='Bank to Shop is not allowed to a closed shift. Use ADMIN SHIFT or Close Day: live shift, or MAIN / DAY CLOSE CASH.';
+    }
+  }else if(adminPickerMode()){
+    opts=[{v:'',t:'Select SHIFT 1 / SHIFT 2 / ADMIN SHIFT first'}];
+    label='SHIFT';
+  }else if(isAdminLike()){
+    // ADMIN SHIFT: both destinations (see z164 note above). Default
+    // is the live counter shift when one is live, else MAIN / DAY
+    // CLOSE CASH; editing preserves the entry's current destination.
+    const live=bankMainLiveRecs();
+    const editDay=!!(editing&&bankMainEntryIsAdminDay(editing));
+    live.forEach(r=>opts.push({v:String(Number(r.shift)),t:liveLabel(r)+' • LIVE COUNTER'}));
+    opts.push({v:'dayclose',t:'MAIN / DAY CLOSE CASH (NOT A SHIFT)'});
+    label='DESTINATION (LIVE SHIFT / MAIN-DAY CLOSE CASH)';
+    def=editDay?'dayclose':(live.length?String(Number(live[0].shift)):'dayclose');
+  }else{
+    const live=bankMainLiveRecs();
+    if(live.length){
+      opts=live.map(r=>({v:String(Number(r.shift)),t:liveLabel(r)}));
+      const own=live.find(r=>shiftOwnerIsMe(r));
+      def=String(Number((own||live[0]).shift));
+      note='Bank cash will be added to the live shift shown. Closed shifts are never offered.';
+    }else{
+      opts=[{v:'',t:'No live shift - Bank to Shop only to a live shift'}];
+      note='No live shift. Start the live shift first; bank cash cannot go to a closed shift.';
+    }
+  }
+  sel.innerHTML=opts.map(o=>`<option value="${escHtml(o.v)}">${escHtml(o.t)}</option>`).join('');
+  const vals=opts.map(o=>o.v);
   if(sel.dataset.touched&&vals.includes(cur)) sel.value=cur;
-  else if(editing&&vals.includes(String(Number(editing.shift)))) sel.value=String(Number(editing.shift));
-  else { const act=adminWorkRec()||activeShiftRec()||openShiftRecs()[0]||recs[recs.length-1]; sel.value=act?String(Number(act.shift)):''; }
+  else if(editing&&!bankMainEntryIsAdminDay(editing)&&vals.includes(String(Number(editing.shift))))
+    sel.value=String(Number(editing.shift));
+  else sel.value=vals.includes(def)?def:(vals[0]||'');
+  if(!ctx&&isAdminLike()&&!adminPickerMode()){
+    if(sel.value==='dayclose')
+      note='Bank cash will be added to MAIN / DAY CLOSE CASH: Day Close expected main cash increases, selected bank decreases, no shift tally. Counts once in Final Match.';
+    else{
+      const r=bankMainLiveRecs().find(x=>String(Number(x.shift))===sel.value);
+      if(r) note='Bank cash will be added to '+bankMainShiftName(r.shift,r)+' (live counter shift tally). Closed shifts are never offered.';
+    }
+  }
+  const lab=sel.previousElementSibling;
+  if(lab&&lab.tagName==='LABEL') lab.textContent=label;
   const bal=document.getElementById('bankMainBalanceLine');
-  if(bal) bal.textContent='Magnetic (RAK Bank) AED '+fmt(bankBal('magnetic'))+' • Network (Mashreq) AED '+fmt(bankBal('network'))+' • Total Bank Balance AED '+fmt(bankTotal());
+  if(bal) bal.textContent='Magnetic (RAK Bank) AED '+fmt(bankBal('magnetic'))+' • Network (Mashreq) AED '+fmt(bankBal('network'))+' • Total Bank Balance AED '+fmt(bankTotal())+(note?' • '+note:'');
+  // ADD/UPDATE stays tappable so a blocked target explains itself in a
+  // message instead of failing silently; VIEW / OPEN-pending locking
+  // (applyAdminModeLock, applied after render) still disables it.
   const btn=document.getElementById('bankMainBtn');
-  if(btn&&!(CASH_EDIT&&CASH_EDIT.kind==='bankMain')) btn.disabled=!recs.length;
+  if(btn&&!adminViewRec()&&!(isAdminLike()&&ADMIN_OPEN_FORM&&!ADMIN_WORK)) btn.disabled=false;
 }
 // Admin Shift Work rows are in renderAdminShiftControls below.
 // No preset, no add-from-bank in Admin.
@@ -2394,7 +2761,7 @@ function renderAdminShiftControls(){
   const ccBox=document.getElementById('adminCounterShiftControls');
   const ccCard=document.getElementById('adminCounterShiftCard');
   const shiftCtx=adminShiftContext();
-  if(ccCard) ccCard.classList.toggle('hidden',!isAdminLike()||!CASH.dayOpen||!!(shiftCtx&&shiftCtx.mode!=='openForm'));
+  if(ccCard) ccCard.classList.toggle('hidden',!(shiftCtx&&shiftCtx.mode==='openForm'));
   if(!box&&!ccBox) return;
   if(!isAdminLike()){ if(box) box.innerHTML=''; if(ccBox) ccBox.innerHTML=''; return; }
   if(STAFF_CONFIG===null&&!window.__wmAdminStaffLoading){
@@ -2483,10 +2850,30 @@ function inShiftCtx(e,tVal,ctx,kind){
   const tag=entryTagT(e,kind);
   if(tag!=null) return ctx.startT!=null&&Number(tag)===Number(ctx.startT);
   const t=Number(tVal||0);
+  // No start tag but a shift number (native/legacy entries): that
+  // shift only, never the other shift by time window. Return/repay
+  // use the shift the cash moved in when recorded.
+  const shiftField=kind==='return'?e.returnedShift:kind==='repay'?e.repaidShift:e.shift;
+  if(shiftField!=null&&ctx.shift!=null)
+    return Number(shiftField)===Number(ctx.shift)&&t>(CASH.dayStartT||0)&&(ctx.to==null||t<=ctx.to);
   if(ctx.startT==null) return inShiftWin(t,ctx.from,ctx.to);
   if(ctx.to!=null&&t>ctx.to) return false;
-  if(ctx.firstStarted) return t>(CASH.dayStartT||0);
-  return t>=ctx.startT;
+  if(t<=(CASH.dayStartT||0)) return false;
+  // Untagged, unnumbered legacy entry: the shift running at its time.
+  // It never belongs to a shift while a later-started other shift
+  // was the running one, and a first-started shift stops at the
+  // next shift start (its close bound ctx.to already applies).
+  const others=todayShiftStarts().filter(r=>Number(r.t)!==Number(ctx.startT));
+  if(ctx.firstStarted){
+    const next=others.filter(r=>r.t>ctx.startT).sort((a,b)=>a.t-b.t)[0];
+    return !next||t<next.t;
+  }
+  if(t<ctx.startT) return false;
+  return !others.some(r=>{
+    if(r.t<=ctx.startT||t<r.t) return false;
+    const c=shiftCloseRec(r);
+    return !c||t<=c.t;
+  });
 }
 function sumCtx(list,ctx,tKey,kind){
   return (list||[]).filter(e=>inShiftCtx(e,e[tKey||'t'],ctx,kind)).reduce((a,e)=>a+Number(e.amount||0),0);
@@ -2508,10 +2895,20 @@ function shiftCalc(ctx){
     +(CASH.transfers||[]).filter(e=>e.type!=='shift2'&&inShiftCtx(e,e.t,ctx)).reduce((a,e)=>a+Number(e.amount||0),0)
     +sumCtx((CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT),ctx,'repaidT','repay');
   const tempCredit=sumCtx(CASH.tempPays,ctx,'t')-sumCtx((CASH.tempPays||[]).filter(e=>e.returned&&e.returnedT),ctx,'returnedT','return');
-  const cashToCounter=(ctx.firstStarted?Number(CASH.petty||0):0)
-    +sumCtx(CASH.counterAdds,ctx,'t')
+  // Opening cash to counter is this shift's own givenCash. The
+  // opening counterAdd (t === shift start) is the same money and is
+  // excluded; later counterAdds are extra cash to this shift.
+  // Legacy ctx without a start rec keeps the day opening petty.
+  const openingGiven=ctx.rec?Number(ctx.rec.givenCash||0):(ctx.firstStarted?Number(CASH.petty||0):0);
+  const cashToCounter=openingGiven
+    +(CASH.counterAdds||[]).filter(e=>inShiftCtx(e,e.t,ctx)
+      &&!(ctx.rec&&Number(e.t)===Number(ctx.rec.t)&&e.shiftStartT!=null&&Number(e.shiftStartT)===Number(ctx.rec.t)))
+      .reduce((a,e)=>a+Number(e.amount||0),0)
     +(CASH.transfers||[]).filter(e=>e.type==='shift2'&&inShiftCtx(e,e.t,ctx)).reduce((a,e)=>a+Number(e.amount||0),0)
-     +sumCtx((CASH.incomes||[]).filter(e=>incomeMethod(e)==='cash'),ctx,'t')+(CASH.bankMainEntries||[]).filter(e=>isShiftBankEntry(e)&&e.shiftStartT==null?(Number(ctx.shift)===Number(e.shift)&&Number(e.t||0)>(CASH.dayStartT||0)):inShiftCtx(e,e.t,ctx)).reduce((a,e)=>a+Number(e.amount||0),0);
+     +sumCtx((CASH.incomes||[]).filter(e=>incomeMethod(e)==='cash'),ctx,'t')
+     +(CASH.bankMainEntries||[]).filter(e=>isShiftBankEntry(e)&&(e.shiftStartT==null
+       ?(Number(ctx.shift)===Number(e.shift)&&Number(e.t||0)>(CASH.dayStartT||0)&&(ctx.to==null||Number(e.t||0)<=ctx.to))
+       :inShiftCtx(e,e.t,ctx))).reduce((a,e)=>a+Number(e.amount||0),0);
   const tempLoan=sumCtx(CASH.tempLoans,ctx,'t');
   return {payments,tempCredit,cashToCounter,tempLoan,
     addback:payments+tempCredit,given:cashToCounter+tempLoan};
@@ -2570,14 +2967,14 @@ function ctxForRec(rec,to){
   const starts=todayShiftStarts();
   const first=starts.length?starts[0]:null;
   const prevClose=[...dayShifts()].filter(d=>d.t<rec.t).pop();
-  return {shift:Number(rec.shift),startT:rec.t,from:prevClose?prevClose.t:(CASH.dayStartT||0),
+  return {shift:Number(rec.shift),startT:rec.t,rec,from:prevClose?prevClose.t:(CASH.dayStartT||0),
     to:to==null?null:to,firstStarted:isFirstStartedRec(rec)};
 }
 function ctxForClose(d,i,prevT){
   const rec=d.shiftStartT?todayShiftStarts().find(r=>r.t===d.shiftStartT):null;
   if(rec) return ctxForRec(rec,d.t);
   const starts=todayShiftStarts();
-  return {shift:d.shift?Number(d.shift):i+1,startT:d.shiftStartT||null,from:prevT,to:d.t,
+  return {shift:d.shift?Number(d.shift):i+1,startT:d.shiftStartT||null,rec:null,from:prevT,to:d.t,
     firstStarted:starts.length?false:i===0};
 }
 function currentShiftCtx(){
@@ -2792,7 +3189,7 @@ async function resumeShift(){
 // carry adminEntry:true. Closed shift: shared data stays closed.
 // Not-open shift: a shiftStart rec with adminWork:true is created for
 // the selected user; normal-user logic ignores it (openShiftRecs /
-// startedShifts / status / bank options for non-admin), staff cannot
+// status / bank options for non-admin), staff cannot
 // see it, and no notification is created for the temporary open.
 // Closing it writes a normal counterClose and removes adminWork, so it
 // becomes a genuinely closed shift. Test Mode snapshots the whole
@@ -2881,12 +3278,14 @@ async function revealAdminOpenForm(n){
   ADMIN_OPEN_FORM={shift:n,
     user:ADMIN_WORK_USER[n]&&names.includes(ADMIN_WORK_USER[n])?ADMIN_WORK_USER[n]:(names[0]||''),
     petty:pre.given,change:pre.change};
+  CASH_TAB='counter'; CASH_TAB_FORCE=true;
+  showScreen('pettyScreen');
   renderCash();
   const el=['ccAdminOpenUser'+n,'adminOpenUser'+n]
     .map(id=>document.getElementById(id)).find(e=>e&&e.offsetParent!==null);
   if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
 }
-function cancelAdminOpenForm(){ ADMIN_OPEN_FORM=null; CASH_TAB_FORCE=false; renderCash(); showToast('ADMIN DAY SHIFT'); }
+function cancelAdminOpenForm(){ ADMIN_OPEN_FORM=null; ADMIN_ENTRY=null; CASH_TAB_FORCE=false; renderCash(); showToast('Select SHIFT 1 / SHIFT 2 / ADMIN SHIFT'); }
 async function confirmAdminOpenShift(n,prefix){
   n=Number(n);
   if(!isAdminLike()){ showToast('Admin only'); return; }
@@ -3007,14 +3406,14 @@ function exitAdminWork(){
     :'Shift '+aw.shift+' ('+aw.userName+') stays OPEN as a normal shift. Entries you saved stay. Exit admin work?';
   openEdit('EXIT ADMIN WORK - SHIFT '+aw.shift+' ('+aw.userName+')',
     [{key:'note',label:note,value:'',type:'text',readonly:true}],async()=>{
-    ADMIN_WORK=null;
+    ADMIN_WORK=null; ADMIN_ENTRY=null;
     if(CASH_EDIT) cancelCashEdit();
     if(aw.wasClosed) EDIT_SHIFT_T=null;
     clearCcDraft(true); // shift context ends: admin draft never carries on
     const cc=document.getElementById('closeCounterCard');
     if(cc){ delete cc.dataset.editFor; delete cc.dataset.prefilledFor; delete cc.dataset.adminWorkFor; }
     renderCash();
-    showToast('Admin work exited - ADMIN DAY SHIFT');
+    showToast('Admin work exited - select SHIFT 1 / SHIFT 2 / ADMIN SHIFT');
   },'EXIT ADMIN WORK');
 }
 function paintAdminWorkBanners(){
@@ -3035,15 +3434,16 @@ function paintAdminWorkBanners(){
         +'</div>'
         +(ctx.mode==='view'?'':'<button type="button" onclick="editShiftOpening()" class="shrink-0 px-3 py-2 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT SHIFT OPENING</button>')
         +'<button type="button" onclick="'+exitFn+'" class="shrink-0 px-3 py-2 rounded-full font-black text-[11px]" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">'+exitLabel+'</button></div>';
-    } else if(adminDayShiftMode()){
+    } else if(adminDayShiftMode()&&ADMIN_ENTRY==='admin'){
       awEl.classList.remove('hidden');
-      awEl.style.cssText='background:#fee2e2;color:#991b1b;border:1px solid #fca5a5';
-      awEl.innerHTML='<div class="font-black text-[13px]">ADMIN DAY SHIFT</div>';
+      awEl.style.cssText='background:#e2e8f0;color:#334155;border:1px solid #94a3b8';
+      awEl.innerHTML='<div class="flex items-center gap-2 flex-wrap"><div class="flex-1 min-w-0 font-black text-[14px]">ADMIN SHIFT</div>'
+        +'<button type="button" onclick="exitToShiftPicker()" class="shrink-0 px-3 py-2 rounded-full font-black text-[11px]" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">EXIT ADMIN SHIFT</button></div>';
     } else { awEl.classList.add('hidden'); awEl.innerHTML=''; }
   }
   const cmEl=document.getElementById('carryMismatchBanner');
   if(cmEl){
-    const m=isAdminLike()?carryMismatchPending():null;
+    const m=(isAdminLike()&&!adminPickerMode())?carryMismatchPending():null;
     if(m){
       cmEl.classList.remove('hidden');
       cmEl.innerHTML='<div class="flex items-center gap-2"><div class="flex-1 min-w-0 font-black text-[12px]">⚠️ CARRYFORWARD MISMATCH PENDING - Shift 1 closing Total Cash AED '
@@ -3436,8 +3836,12 @@ function supplierPickerHtml(inputId,ddId,pickFn){
 }
 function openOtherShortcut(panel){
   if(panel==='adminpay'){ openAdminDayPayments(); return; } // same Payments-tab form, no duplicate path
+  if(panel==='income'&&!cashTabAllowed('income')){ showToast('OTHER INCOME is not available for this shift/user'); return; }
+  if(panel==='income'&&CASH_TAB==='close') captureCloseDayReturn('income');
+  if(panel==='income'&&CASH_EDIT) cancelCashEdit();
   setCashTab('income');
   setOtherPanel(panel);
+  paintCloseDayReturnUI();
   const el=document.getElementById('otherPanel-'+panel);
   if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -3556,6 +3960,7 @@ function pettyReport(){
   const incomeCash=incomeCashTotal(), incomeInvoice=incomeInvoiceTotal(), incomeBank=incomeBankTotal(), incomeGross=incomeGrossTotal();
   const income=round2(incomeCash+incomeInvoice); // cash + By Invoice only: Final Match / Cash in Hand once; bank income is in bank balance
   const bankToMain=CASH.bankToMain||0, tempCR=tempIn(), tempDB=tempOut();
+  const bankToMainDayClose=bankMainDayCloseTotal(); // included in bankToMain once, shown separately
   const adminEntries=adminPaymentEntries();
   const adminCashTotal=round2(adminEntries.reduce((a,e)=>a+adminCashAmt(e),0));
   const adminBankTotal=round2(adminEntries.reduce((a,e)=>a+adminBankAmt(e),0));
@@ -3610,7 +4015,7 @@ function pettyReport(){
   });
   const reportTotal=cashOfficeMatch+card+totalExpCash-income-bankToMain-tempCR+tempDB; // Final Match unchanged by the Cash-in-Hand add-back
   const expected=(CASH.petty||0)+system;
-  return {shifts:shiftRows,closedShifts:shifts.length,groups,totalExp,totalExpCash,grand,income,incomeCash,incomeInvoice,incomeBank,incomeGross,adminEntries,adminCashTotal,adminBankTotal,adminTotal:round2(adminCashTotal+adminBankTotal),bankTotalCurrent:bankTotal(),bankToMain,tempCR,tempDB,cardLoanReturn,cashOffice,cashOfficeMatch,crossDayReturnAddback,tempCreditTotal:shiftRows.reduce((a,x)=>a+Number(x.tempCredit||0),0),loanDetails:shiftRows.flatMap(x=>x.tempDetails||[]),change,floatIn:Number(CASH.openingChange||0),cashTotal:cashOffice+change,cardMag,cardNet,card,system,banks,reportTotal,expected,diff:reportTotal-expected};
+  return {shifts:shiftRows,closedShifts:shifts.length,groups,totalExp,totalExpCash,grand,income,incomeCash,incomeInvoice,incomeBank,incomeGross,adminEntries,adminCashTotal,adminBankTotal,adminTotal:round2(adminCashTotal+adminBankTotal),bankTotalCurrent:bankTotal(),bankToMain,bankToMainDayClose,tempCR,tempDB,cardLoanReturn,cashOffice,cashOfficeMatch,crossDayReturnAddback,tempCreditTotal:shiftRows.reduce((a,x)=>a+Number(x.tempCredit||0),0),loanDetails:shiftRows.flatMap(x=>x.tempDetails||[]),change,floatIn:Number(CASH.openingChange||0),cashTotal:cashOffice+change,cardMag,cardNet,card,system,banks,reportTotal,expected,diff:reportTotal-expected};
 }
 // Display clamp only: before a shift closes, counter-sale cash used for
 // payments can push the book summary balance below zero. Show 0 instead of
@@ -3658,7 +4063,9 @@ function dailyReportSections(){
       ['ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',R.adminCashTotal,1],['ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',R.adminBankTotal,1],
       ['ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',R.adminTotal,1]]);
   }
-  sec('BANK TO SHOP (CASH)',[...((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>[bankLabel(e.account)+(e.shift?' (SHIFT '+e.shift+')':'')+adminSuffix(e),e.amount]):[['No entries',0]]),['BANK TO SHOP (CASH) TOTAL',R.bankToMain,1]]);
+  sec('BANK TO SHOP (CASH)',[...((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>[bankLabel(e.account)+bankMainEntryDestLabel(e)+adminSuffix(e),e.amount]):[['No entries',0]]),
+    ...(R.bankToMainDayClose?[['  of which MAIN / DAY CLOSE CASH (included in total once)',R.bankToMainDayClose,1]]:[]),
+    ['BANK TO SHOP (CASH) TOTAL',R.bankToMain,1]]);
   const cr=(CASH.tempLoans||[]).filter(e=>!e.repaid), db=(CASH.tempPays||[]).filter(e=>!e.returned);
   sec('🫴 LOAN TO GIVE - CARRY FORWARD',[...(cr.length?cr.map(e=>[(displayCounterName(e.name)||'Get Cash Loan')+adminSuffix(e),e.amount]):[['No entries',0]]),['LOAN TO GIVE TOTAL',R.tempCR,1]]);
   sec('🤲 LOAN TO GET - CARRY FORWARD',[...(db.length?db.map(e=>[(loanDisplayName(e)||'Give Loan')+adminSuffix(e),e.amount]):[['No entries',0]]),['LOAN TO GET TOTAL',R.tempDB,1]]);
@@ -3672,7 +4079,9 @@ function dailyReportSections(){
   sec('DAY CLOSE',[...(isAdminLike()?[
     ['ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',dc.total,1],
     ['ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',dc.totalBank||0,1],
-    ['ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',dc.totalAll!=null?dc.totalAll:dc.total,1]]:[]),['Expected Main Cash (excl. counter change)',dc.expectedCash],
+    ['ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',dc.totalAll!=null?dc.totalAll:dc.total,1]]:[]),
+    ...(R.bankToMainDayClose?[['Add: Bank to Shop - MAIN / DAY CLOSE CASH (in Expected Main Cash once)',R.bankToMainDayClose,1]]:[]),
+    ['Expected Main Cash (excl. counter change)',dc.expectedCash],
     ['Counter Change Carry Forward OUT (separate)',dc.change],
     ...(dc.phys!=null?[['Physical Main Cash (excl. counter change)',dc.phys],
       ['Total Cash (Physical Main + Counter Change)',dc.totalCash,1],
@@ -3963,7 +4372,9 @@ function toggleCashDetails(which){
   if(!box||!btn) return;
   const show=box.classList.contains('hidden');
   box.classList.toggle('hidden',!show);
-  const count=(CASH.expenses||[]).length+(CASH.tempPays||[]).length+(CASH.tempPays||[]).filter(e=>e.returned&&e.returnedT).length+(CASH.tempLoans||[]).length+(CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT).length;
+  const actx=adminShiftContext();
+  const inCtx=(e,t,k)=>!actx||(!isAdminPaymentExpense(e)&&inAdminShiftContext(e,t,k));
+  const count=(CASH.expenses||[]).filter(e=>inCtx(e)).length+(CASH.tempPays||[]).filter(e=>inCtx(e)).length+(CASH.tempPays||[]).filter(e=>e.returned&&e.returnedT&&inCtx(e,e.returnedT,'return')).length+(CASH.tempLoans||[]).filter(e=>inCtx(e)).length+(CASH.tempLoans||[]).filter(e=>e.repaid&&e.repaidT&&inCtx(e,e.repaidT,'repay')).length;
   btn.textContent=(show?'🙈 HIDE ':'👁 VIEW ')+(which==='balance'?'OPENING BALANCE DETAILS':'PURCHASE / EXPENSE DETAILS ('+count+')');
 }
 function cashTabAllowed(t){
@@ -3975,6 +4386,13 @@ function cashTabAllowed(t){
 }
 function applyCashTabPermissions(){
   const tabs=document.getElementById('cashTabs'); if(!tabs) return;
+  renderAdminShiftPicker();
+  if(adminPickerMode()){
+    tabs.style.display='none';
+    ['main','income','bank','counter','close'].forEach(x=>{const el=document.getElementById('cashTab-'+x); if(el) el.classList.add('hidden');});
+    return;
+  }
+  tabs.style.display='';
   let visible=0;
   tabs.querySelectorAll('button').forEach(b=>{ const ok=cashTabAllowed(b.dataset.t); b.style.display=ok?'':'none'; if(ok) visible++; });
   tabs.style.gridTemplateColumns='repeat('+Math.max(visible,1)+',minmax(0,1fr))';
@@ -3988,6 +4406,7 @@ function applyCashTabPermissions(){
   ['main','income','bank','counter','close'].forEach(x=>{const el=document.getElementById('cashTab-'+x); if(el) el.classList.toggle('hidden',x!==CASH_TAB);});
 }
 function setCashTab(t){
+  if(CLOSE_DAY_RETURN&&t!==closeDayReturnTab(CLOSE_DAY_RETURN.kind)) clearCloseDayReturn();
   CASH_TAB_FORCE=false;
   if(!cashTabAllowed(t)) t='main';
   CASH_TAB=t;
@@ -3996,7 +4415,8 @@ function setCashTab(t){
 }
 function openLoanDetails(kind){
   const give=kind==='give';
-  const list=(give?(CASH.tempLoans||[]):(CASH.tempPays||[])).filter(e=>give?!e.repaid:!e.returned);
+  const actx=adminShiftContext();
+  const list=(give?(CASH.tempLoans||[]):(CASH.tempPays||[])).filter(e=>(give?!e.repaid:!e.returned)&&(!actx||inAdminShiftContext(e)));
   const total=list.reduce((a,e)=>a+Number(e.amount||0),0);
   const ov=paymentPopup(give?'🫴 LOAN TO GIVE':'🤲 LOAN TO GET',
     (give?'Cash loan taken - to repay':'Loan given - to get back')+' • AED '+fmt(total),
@@ -4146,10 +4566,15 @@ function renderCash(){
   updateCashDateTime();
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=v;};
   ensureCashLayout();
-  const openTxt='AED '+fmt(CASH.petty); set('mainCashTotal',openTxt); set('mainCashTotal2',openTxt);
-  set('loanToGiveAmt',fmt(adminCtx?(CASH.tempLoans||[]).filter(e=>!e.repaid&&inAdminShiftContext(e)).reduce((a,e)=>a+Number(e.amount||0),0):tempIn()));
-  set('loanToGetAmt',fmt(adminCtx?(CASH.tempPays||[]).filter(e=>!e.returned&&inAdminShiftContext(e)).reduce((a,e)=>a+Number(e.amount||0),0):tempOut()));
-  set('paymentBalanceLine','BALANCE AED '+fmt(liveSummaryBalance()));
+  // Selected user shift opening is that shift's own givenCash (carry
+  // petty entered at OPEN / shift start), never the day CASH.petty
+  // of another shift. OPEN form shows its carry petty field value.
+  const shiftOpening=adminCtx?(adminCtx.rec?Number(adminCtx.rec.givenCash||0):Number(ADMIN_OPEN_FORM&&ADMIN_OPEN_FORM.petty||0)):Number(CASH.petty||0);
+  const openTxt='AED '+fmt(shiftOpening); set('mainCashTotal',openTxt); set('mainCashTotal2',openTxt);
+  const loanGiveCtx=adminCtx?(CASH.tempLoans||[]).filter(e=>!e.repaid&&inAdminShiftContext(e)).reduce((a,e)=>a+Number(e.amount||0),0):tempIn();
+  const loanGetCtx=adminCtx?(CASH.tempPays||[]).filter(e=>!e.returned&&inAdminShiftContext(e)).reduce((a,e)=>a+Number(e.amount||0),0):tempOut();
+  set('loanToGiveAmt',fmt(loanGiveCtx));
+  set('loanToGetAmt',fmt(loanGetCtx));
   const oss=document.getElementById('openShiftStatus');
   if(oss){
     const act=activeShiftRec(), pau=pausedShiftRecs()[0]||null, aw=adminWorkRec();
@@ -4160,7 +4585,8 @@ function renderCash(){
   }
   const totalExpAll=(CASH.expenses||[]).filter(e=>!adminCtx||(!isAdminPaymentExpense(e)&&inAdminShiftContext(e))).reduce((a,e)=>a+Number(e.amount||0),0);
   const incCashCtx=adminCtx?incomeCashTotal((CASH.incomes||[]).filter(e=>inAdminShiftContext(e))):incomeCashTotal();
-  set('colPetty',fmt(CASH.petty)); set('colIncome',fmt(incCashCtx)); set('expTotal',fmt(totalExpAll)); set('colPetty2',fmt(CASH.petty)); set('colIncome2',fmt(incCashCtx));
+  set('paymentBalanceLine','BALANCE AED '+fmt(adminCtx?round2(shiftOpening+incCashCtx-totalExpAll+loanGiveCtx-loanGetCtx):liveSummaryBalance()));
+  set('colPetty',fmt(shiftOpening)); set('colIncome',fmt(incCashCtx)); set('expTotal',fmt(totalExpAll)); set('colPetty2',fmt(shiftOpening)); set('colIncome2',fmt(incCashCtx));
   updateIncomeFields(); updateAdminPayFields(); paintAdminDayShiftUI();
   const exp=(CASH.expenses||[]).map((e,i)=>({...e,idx:i})).filter(e=>visibleCashEntry(e)&&(adminCtx?(!isAdminPaymentExpense(e)&&inAdminShiftContext(e)):(isAdminLike()||!isAdminPaymentExpense(e)))).reverse();
   const inc=[...(CASH.incomes||[])].filter(e=>!adminCtx||inAdminShiftContext(e)).reverse();
@@ -4210,6 +4636,9 @@ function renderCash(){
   const ch=document.getElementById('cashHistory');
   if(ch){
     const all=[...(CASH.expenses||[]).filter(e=>adminCtx?(!isAdminPaymentExpense(e)&&inAdminShiftContext(e)):(isAdminLike()||!isAdminPaymentExpense(e))).map(e=>({...e,kind:'exp'})),...(CASH.incomes||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({...e,kind:'inc'})),...(CASH.transfers||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({...e,kind:'tr'})),...(CASH.counterAdds||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({...e,kind:'add'}))].sort((a,b)=>b.t-a.t);
+    if(adminCtx&&adminCtx.rec&&!all.some(e=>e.kind==='add'&&Number(e.t)===Number(adminCtx.rec.t)))
+      all.push({kind:'add',shift:adminCtx.shift,amount:Number(adminCtx.rec.givenCash||0),t:adminCtx.rec.t});
+    all.sort((a,b)=>b.t-a.t);
     ch.innerHTML=all.length?all.map(e=>e.kind==='exp'
       ? row((e.adminPayment?adminPaymentTitle(e):expenseTitle(e))+adminSuffix(e),(e.adminPayment?'ADMIN PAYMENT (ADMIN DAY SHIFT) • '+adminPaymentSourceLabel(e)+' • ':'')+(e.staffName?'STAFF: '+e.staffName+' • ':'')+new Date(e.t).toLocaleString(),'-'+fmt(e.amount),'text-red-400')
       : e.kind==='add'
@@ -4220,11 +4649,11 @@ function renderCash(){
       :'<div class="text-center text-slate-400 text-sm py-4">No entries</div>';
   }
   const trh=document.getElementById('transferHistory');
-  if(trh) trh.innerHTML=(CASH.transfers||[]).length?[...CASH.transfers].reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">${(e.type==='shift2'?'Add Counter Shift 2 (old)':'Counter (old transfer)')+adminSuffix(e)}</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editTransfer(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTransfer(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
+  if(trh) trh.innerHTML=(CASH.transfers||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).length?[...CASH.transfers].filter(e=>!adminCtx||inAdminShiftContext(e)).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">${(e.type==='shift2'?'Add Counter Shift 2 (old)':'Counter (old transfer)')+adminSuffix(e)}</div><div class="text-[11px] text-slate-400">${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editTransfer(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTransfer(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   const tph=document.getElementById('tempPayHistory');
-  if(tph) tph.innerHTML=(CASH.tempPays||[]).length?(CASH.tempPays||[]).map((e,i)=>({...e,idx:i})).filter(e=>visibleCashEntry(e)).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.returned?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">Give Loan - ${escHtml(loanDisplayName(e)+adminSuffix(e))}</div><div class="text-[11px] text-slate-400">${e.returned?'RETURNED'+escHtml(returnedMethodSuffix(e)):(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-amber-400">-${fmt(e.amount)}</div>${e.returned?'':`<button onclick="returnTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 font-black text-[11px]">RETURNED</button>`}<button onclick="editTempPay(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No loans given</div>';
+  if(tph) tph.innerHTML=(CASH.tempPays||[]).length?(CASH.tempPays||[]).map((e,i)=>({...e,idx:i})).filter(e=>visibleCashEntry(e)&&(!adminCtx||inAdminShiftContext(e))).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.returned?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">Give Loan - ${escHtml(loanDisplayName(e)+adminSuffix(e))}</div><div class="text-[11px] text-slate-400">${e.returned?'RETURNED'+escHtml(returnedMethodSuffix(e)):(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-amber-400">-${fmt(e.amount)}</div>${e.returned?'':`<button onclick="returnTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 font-black text-[11px]">RETURNED</button>`}<button onclick="editTempPay(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTempPay(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No loans given</div>';
   const tlh=document.getElementById('tempLoanHistory');
-  if(tlh) tlh.innerHTML=(CASH.tempLoans||[]).length?(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i})).filter(e=>visibleCashEntry(e)).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.repaid?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">Get Cash Loan - ${escHtml(displayCounterName(e.name)+adminSuffix(e))}</div><div class="text-[11px] text-slate-400">${e.repaid?'REPAID':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div>${e.repaid?'':`<button onclick="repayTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-600 font-black text-[11px]">REPAID</button>`}<button onclick="editTempLoan(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No cash loans taken</div>';
+  if(tlh) tlh.innerHTML=(CASH.tempLoans||[]).length?(CASH.tempLoans||[]).map((e,i)=>({...e,idx:i})).filter(e=>visibleCashEntry(e)&&(!adminCtx||inAdminShiftContext(e))).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center ${e.repaid?'opacity-50':''}"><div class="min-w-0"><div class="font-bold text-sm truncate">Get Cash Loan - ${escHtml(displayCounterName(e.name)+adminSuffix(e))}</div><div class="text-[11px] text-slate-400">${e.repaid?'REPAID':(e.t<(CASH.dayStartT||0)?'PENDING - CARRIED':'PENDING')} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-emerald-400">+${fmt(e.amount)}</div>${e.repaid?'':`<button onclick="repayTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-600 font-black text-[11px]">REPAID</button>`}<button onclick="editTempLoan(${e.idx})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteTempLoan(${e.idx})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No cash loans taken</div>';
   set('otherBankBalance','AED '+fmt(bankTotal())); set('otherBankTotal','Total Bank Balance AED '+fmt(bankTotal())); set('otherBankMag','Magnetic (RAK Bank) AED '+fmt(bankBal('magnetic'))); set('otherBankNet','Network (Mashreq) AED '+fmt(bankBal('network')));
   const bbMag=document.getElementById('bankBalMagInput'), bbNet=document.getElementById('bankBalNetInput');
   if(bbMag&&bbNet&&document.activeElement!==bbMag&&document.activeElement!==bbNet){
@@ -4233,7 +4662,7 @@ function renderCash(){
   const bph=document.getElementById('bankPayHistory');
   if(bph) bph.innerHTML=(CASH.bankPayments||[]).filter(e=>adminCtx?(!e.adminPayment&&inAdminShiftContext(e)):(isAdminLike()||!e.adminPayment)).length?[...CASH.bankPayments].filter(e=>adminCtx?(!e.adminPayment&&inAdminShiftContext(e)):(isAdminLike()||!e.adminPayment)).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml((e.adminPayment?adminPaymentTitle(e):(e.name||'Bank payment'))+adminSuffix(e))}</div><div class="text-[11px] text-slate-400">${bankLabel(e.account)} • ${e.adminPayment?'ADMIN PAYMENT (ADMIN DAY SHIFT)':'BANK PAYMENT'} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-violet-400">-${fmt(e.amount)}</div><button onclick="${e.adminPayment?`editAdminPaymentBank(${e.t})`:`editBankPay(${e.t})`}" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="${e.adminPayment?`deleteAdminPaymentBank(${e.t})`:`deleteBankPay(${e.t})`}" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No bank payments</div>';
   const bmh=document.getElementById('bankMainHistory');
-  if(bmh) bmh.innerHTML=(CASH.bankMainEntries||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).length?[...CASH.bankMainEntries].filter(e=>!adminCtx||inAdminShiftContext(e)).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Bank to Shop (Cash)${adminSuffix(e)}</div><div class="text-[11px] text-slate-400">${bankLabel(e.account)}${e.shift?' • SHIFT '+e.shift:''}${e.by?' • '+escHtml(e.by):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editBankMain(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
+  if(bmh) bmh.innerHTML=(CASH.bankMainEntries||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).length?[...CASH.bankMainEntries].filter(e=>!adminCtx||inAdminShiftContext(e)).reverse().map(e=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-3 py-2.5 flex justify-between gap-2 items-center"><div class="min-w-0"><div class="font-bold text-sm">Bank to Shop (Cash)${adminSuffix(e)}</div><div class="text-[11px] text-slate-400">${bankLabel(e.account)}${e.dayCloseBank?' • MAIN / DAY CLOSE CASH':e.shift?' • SHIFT '+e.shift:e.adminDayShift?' • ADMIN SHIFT - DAY':''}${e.by?' • '+escHtml(e.by):''} • ${new Date(e.t).toLocaleString()}</div></div><div class="flex items-center gap-1.5 shrink-0"><div class="font-black text-sky-400">+${fmt(e.amount)}</div><button onclick="editBankMain(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button onclick="deleteBankMain(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join(''):'<div class="text-center text-slate-400 text-sm py-3">No entries</div>';
   const oh=document.getElementById('otherHistory');
   if(oh){
     const all=[...(CASH.incomes||[]).filter(e=>!adminCtx||inAdminShiftContext(e)).map(e=>({t:e.t,title:incomeTitle(e)+adminSuffix(e),sub:'OTHER INCOME • '+incomeMethodLabel(e),amt:'+'+fmt(e.amount),c:'text-emerald-400'})),
@@ -4298,7 +4727,8 @@ function renderCash(){
       +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',R.adminBankTotal,true)
       +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',R.adminTotal,true):'')
       +head('BANK TO SHOP (CASH)')
-      +((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>sub(bankLabel(e.account)+(e.shift?' (SHIFT '+e.shift+')':'')+adminSuffix(e),e.amount)).join(''):sub('No entries',0))
+      +((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>sub(escHtml(bankLabel(e.account)+bankMainEntryDestLabel(e)+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
+      +(R.bankToMainDayClose?line('  of which MAIN / DAY CLOSE CASH (included in total once)',R.bankToMainDayClose,true):'')
       +line('BANK TO SHOP (CASH) TOTAL',R.bankToMain,true)
       +head('🫴 LOAN TO GIVE - CARRY FORWARD')
       +((CASH.tempLoans||[]).filter(e=>!e.repaid).length?(CASH.tempLoans||[]).filter(e=>!e.repaid).map(e=>sub(escHtml((displayCounterName(e.name)||'Get Cash Loan')+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
@@ -4315,6 +4745,7 @@ function renderCash(){
       +(isAdminLike()?line('ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',dcInfo.total,true)
       +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',dcInfo.totalBank||0,true)
       +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',dcInfo.totalAll!=null?dcInfo.totalAll:dcInfo.total,true):'')
+      +(R.bankToMainDayClose?line('Add: Bank to Shop - MAIN / DAY CLOSE CASH (in Expected Main Cash once)',R.bankToMainDayClose,true):'')
       +line('Expected Main Cash (excl. counter change)',dcInfo.expectedCash)
       +line('Counter Change Carry Forward OUT (separate)',dcInfo.change)
       +(dcInfo.phys!=null?line('Physical Main Cash (excl. counter change)',dcInfo.phys)
@@ -4433,10 +4864,10 @@ function renderCash(){
   // the two rows. A closed-shift edit in progress also reveals it
   // so UPDATE stays reachable. Staff are never gated.
   const adminCounterGated=isAdminLike()&&!!CASH.dayOpen&&!viewMode
-    &&!ADMIN_WORK&&!ADMIN_OPEN_FORM&&!editClose;
+    &&!ADMIN_WORK&&!ADMIN_OPEN_FORM&&!editClose&&ADMIN_ENTRY!=='admin';
   {
     const gateCard=document.getElementById('adminCounterShiftCard');
-    if(gateCard) gateCard.classList.toggle('hidden',!isAdminLike()||!CASH.dayOpen||!!(adminCtx&&adminCtx.mode!=='openForm'));
+    if(gateCard) gateCard.classList.toggle('hidden',!(adminCtx&&adminCtx.mode==='openForm'));
     if(adminCounterGated){
       const ssc=document.getElementById('startShiftCard');
       if(ssc) ssc.classList.add('hidden');
@@ -4475,7 +4906,8 @@ function renderCash(){
         +(rec.paused&&rec.tempClose?' • Temporary closed by '+(rec.tempClose.by||'')+' • Main Cash AED '+fmt(tempMainCash(rec.tempClose))+' • Counter Change Carry Forward OUT AED '+fmt(rec.tempClose.change)+' • Total Cash AED '+fmt(tempMainCash(rec.tempClose)+Number(rec.tempClose.change||0))+' • Magnetic (RAK Bank) AED '+fmt(rec.tempClose.mag)+' • Network (Mashreq) AED '+fmt(rec.tempClose.net):'');
     } });
   const closeCounterCard=document.getElementById('closeCounterCard');
-  if(closeCounterCard) closeCounterCard.classList.toggle('hidden',!openRec||adminCounterGated||!!(adminCtx&&adminCtx.mode==='openForm'));
+  const adminDayOtherRec=isAdminLike()&&!adminCtx&&ADMIN_ENTRY==='admin'&&openRec&&!shiftOwnerIsMe(openRec);
+  if(closeCounterCard) closeCounterCard.classList.toggle('hidden',!openRec||adminCounterGated||adminDayOtherRec||!!(adminCtx&&adminCtx.mode==='openForm'));
   const closedShiftsHeading=document.getElementById('closedShiftsHeading');
   if(closedShiftsHeading) closedShiftsHeading.classList.toggle('hidden',adminCounterGated||!!adminCtx||!(CASH.counterCloses||[]).length);
   // Day closed (after Close Day / fresh): CLOSE COUNTER tab shows the
@@ -4724,6 +5156,7 @@ function renderCash(){
   renderDayCloseAddExpenses();
   refreshCashEditUI(); // UPDATE / CANCEL EDIT survive re-renders; entered values untouched
   paintAdminDayShiftUI();
+  paintCloseDayReturnUI();
   applyAdminModeLock(); // VIEW ONLY / OPEN pending: all tabs locked last
 }
 
@@ -5382,7 +5815,8 @@ function renderDayCloseAddExpenses(){
     +line('OTHER INCOME TOTAL',R.incomeGross,true)
     +(isAdminLike()?line('Admin Payments (Admin Day Shift) - Cash',R.adminCashTotal)
     +line('Admin Payments (Admin Day Shift) - Bank',R.adminBankTotal)
-    +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',R.adminTotal,true):'');
+    +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',R.adminTotal,true)
+    +line('Bank to Shop - MAIN / DAY CLOSE CASH TOTAL',R.bankToMainDayClose||0,true):'');
 }
 
 function supplierFocus(){
@@ -6729,7 +7163,7 @@ async function saveBankPayment(){
   }
   if(amt>bankBal(account)){ showToast('Not enough '+bankLabel(account)+' balance'); return; }
   CASH[bankKey(account)]=bankBal(account)-amt;
-  CASH.bankPayments=[...(CASH.bankPayments||[]),{name,amount:amt,account,t:Date.now(),...activeShiftTag()}];
+  CASH.bankPayments=[...(CASH.bankPayments||[]),{name,amount:amt,account,t:Date.now(),...(isAdminLike()&&!ADMIN_WORK?{by:CURRENT_STAFF||'',adminEntry:true}:activeShiftTag())}];
   document.getElementById('bankPayName').value=''; document.getElementById('bankPayAmount').value='';
   await saveCash(); showToast('✅ Bank payment saved');
 }
@@ -6862,6 +7296,7 @@ async function saveIncome(){
     if(editing) finishCashEdit(); else clearIncomeForm();
     await saveCash();
     showToast(editing?'✅ Other Income updated':'✅ Other Income saved - '+incomeMethodLabel(entry));
+    returnToCloseDay('income');
   }finally{ INCOME_SAVE_BUSY=false; const b=document.getElementById('incSaveBtn'); if(b) b.disabled=false; }
 }
 function editIncome(t){
@@ -7101,6 +7536,7 @@ async function saveAdminPayment(){
     if(editKind) finishCashEdit(); else clearAdminPayForm();
     await saveCash();
     showToast((editKind?'✅ Admin Payment updated (ADMIN DAY SHIFT) - ':'✅ Admin Payment saved (ADMIN DAY SHIFT) - ')+adminPaymentSourceLabel(entry));
+    returnToCloseDay('adminpay');
   }finally{ ADMIN_PAY_BUSY=false; const b=document.getElementById('admSaveBtn'); if(b) b.disabled=false; }
 }
 function fillAdminPayForm(e,method){
@@ -7163,111 +7599,143 @@ function deleteAdminPaymentBank(t){
 }
 
 // ===== BANK TO SHOP (CASH): selected account, may go minus =====
-// Closed Shift 1 Bank-to-Shop correction while Shift 2 is open:
-// confirm with old/new (Shift 1 amounts) + Shift 2 petty effect.
-function bankMainCorrectionNeeded(oldShift,newShift){
-  if(carryMismatchPending()) return false; // cascade held by NO state; gate re-asks on Shift 1 re-close
-  if(ADMIN_WORK&&Number(ADMIN_WORK.shift)===1) return false; // close-time gate decides
-  const rec1=shiftStartRec(1);
-  return !!(rec1&&isShiftClosed(rec1)&&shift2OpenRec()
-    &&(Number(oldShift)===1||Number(newShift)===1));
-}
-function confirmBankMainCorrection(what,oldAmt,newAmt,onConfirm){
-  confirmClosedShift1Correction([
-    escHtml(what)+' old: <b>AED '+fmt(oldAmt)+'</b>',
-    'New: <b>AED '+fmt(newAmt)+'</b>'
-  ],round2(newAmt-oldAmt),onConfirm);
-}
-function cascadeBankMainCorrection(oldShift,oldAmt,newShift,newAmt){
-  const rec1=shiftStartRec(1);
-  if(!rec1||!isShiftClosed(rec1)) return;
-  cascadeLaterShift(1,round2((Number(newShift)===1?Number(newAmt||0):0)
-    -(Number(oldShift)===1?Number(oldAmt||0):0)));
-}
+// z164 destinations: new/edited bank cash goes to a live shift or
+// MAIN / DAY CLOSE CASH (see bankMainTarget), never a closed shift.
+// The old closed Shift 1 correction confirm/cascade
+// is removed: an entry belonging to a closed shift cannot be edited
+// or deleted here, and nothing is silently retargeted. Existing
+// entries still display in history/report exactly as before.
 let BANK_MAIN_BUSY=false;
-async function bankToMain(confirmed){
+async function bankToMain(){
   if(adminViewBlocked()) return;
-  if(adminOpenPendingBlocked()) return;
   if(BANK_MAIN_BUSY) return;
-  const amt=Number(document.getElementById('bankMainAmt')?.value||0);
-  const account=document.getElementById('bankMainAccount')?.value||'';
-  const shiftSel=document.getElementById('bankMainShift');
-  const n=Number(shiftSel?.value||0);
-  if(!(amt>0)){ showToast('Enter amount'); return; }
-  if(!['magnetic','network'].includes(account)){ showToast('Select bank account - Magnetic (RAK Bank) / Network (Mashreq)'); return; }
-  if(![1,2].includes(n)){ showToast('No live / closed shift - start live shift first'); return; }
   const editing=!!(CASH_EDIT&&CASH_EDIT.kind==='bankMain');
   const editT=editing?CASH_EDIT.t:null;
+  const entryNow=editing?cashEditEntry():null;
+  if(editing&&entryNow&&bankMainEntryClosed(entryNow)){ showToast(bankMainClosedEntryMsg(entryNow)); return; }
+  const rawTarget=document.getElementById('bankMainShift')?.value??'';
+  const pre=bankMainTarget(rawTarget,entryNow);
+  if(pre.error){ showToast(pre.error); return; }
+  const amt=Number(document.getElementById('bankMainAmt')?.value||0);
+  const account=document.getElementById('bankMainAccount')?.value||'';
+  if(!(amt>0)){ showToast('Enter amount'); return; }
+  if(!['magnetic','network'].includes(account)){ showToast('Select bank account - Magnetic (RAK Bank) / Network (Mashreq)'); return; }
   BANK_MAIN_BUSY=true;
   try{
     await loadCash();
     if(!CASH.dayOpen){ showToast('Open the day first'); return; }
-    const rec=shiftStartRec(n);
-    if(!rec){ showToast('Shift '+n+' is not open / closed'); renderCash(); return; }
+    // Re-validate against fresh data with the target the user saw:
+    // if that shift has since closed (or a shift has gone live), block
+    // with a message instead of moving the cash somewhere else.
     let entry=editing?(CASH.bankMainEntries||[]).find(x=>Number(x.t)===Number(editT)):null;
     if(editing&&!entry){ cancelCashEdit(); showToast('Entry not found'); return; }
-    const oldShift=entry?Number(entry.shift||0):0;
-    const oldAmt0=entry?Number(entry.amount||0):0;
-    if(!confirmed&&bankMainCorrectionNeeded(oldShift,n)){
-      BANK_MAIN_BUSY=false;
-      confirmBankMainCorrection('Bank to Shop (Cash) - Shift '+n+' - '+bankLabel(account),
-        oldShift===1?oldAmt0:0,n===1?amt:0,async()=>{ await bankToMain(true); });
-      return;
-    }
+    if(entry&&bankMainEntryClosed(entry)){ showToast(bankMainClosedEntryMsg(entry)); renderCash(); return; }
+    const target=bankMainTarget(rawTarget,entry);
+    if(target.error){ showToast(target.error); renderCash(); return; }
     if(entry){
       const oldAmt=Number(entry.amount||0);
       reverseBankMainEntry(entry); // exact restore, incl. old total split
       CASH.bankToMain=round2(Number(CASH.bankToMain||0)+(amt-oldAmt));
-      entry.amount=amt; entry.account=account; entry.shift=n; entry.adminShiftBank=true;
+      entry.amount=amt; entry.account=account;
       delete entry.deductMag; delete entry.deductNet; delete entry.deductLegacy;
-      entry.shiftStartT=rec.t;
+      if(target.adminDay){
+        delete entry.shift; delete entry.shiftStartT; delete entry.adminShiftBank;
+        entry.adminDayShift=true; entry.dayCloseBank=true;
+      }else{
+        entry.shift=target.shift; entry.shiftStartT=target.rec.t; entry.adminShiftBank=true;
+        delete entry.adminDayShift; delete entry.dayCloseBank;
+      }
       markAdminEntry(entry);
       CASH[bankKey(account)]=round2(bankBal(account)-amt); // may go minus
-      cascadeBankMainCorrection(oldShift,oldAmt0,n,amt);
       finishCashEdit();
-      await saveCash(); showToast('✅ Bank to Shop updated - '+bankLabel(account)+' • Shift '+n);
+      await saveCash();
+      showToast('✅ Bank to Shop updated - '+bankLabel(account)+' • '
+        +(target.adminDay?'MAIN / DAY CLOSE CASH':bankMainShiftName(target.shift,target.rec)+' (live shift)'));
+      returnToCloseDay('bankmain');
       return;
     }
-    entry={amount:amt,account,shift:n,shiftStartT:rec.t,t:Date.now(),by:CURRENT_STAFF||'',adminShiftBank:true,...(isAdminLike()?{adminEntry:true}:{})};
+    entry=target.adminDay
+      ?{amount:amt,account,adminDayShift:true,dayCloseBank:true,t:Date.now(),by:CURRENT_STAFF||'',adminEntry:true}
+      :{amount:amt,account,shift:target.shift,shiftStartT:target.rec.t,t:Date.now(),by:CURRENT_STAFF||'',adminShiftBank:true,...(isAdminLike()?{adminEntry:true}:{})};
     CASH[bankKey(account)]=round2(bankBal(account)-amt); // may go minus
     CASH.bankToMain=round2(Number(CASH.bankToMain||0)+amt);
     CASH.bankMainEntries=[...(CASH.bankMainEntries||[]),entry];
-    cascadeBankMainCorrection(0,0,n,amt);
     const amtEl=document.getElementById('bankMainAmt'); if(amtEl) amtEl.value='';
     const accEl=document.getElementById('bankMainAccount'); if(accEl) accEl.value='';
     const sel=document.getElementById('bankMainShift'); if(sel) delete sel.dataset.touched;
     await saveCash();
-    showToast('✅ Bank cash AED '+fmt(amt)+' from '+bankLabel(account)+' added to Shift '+n);
+    showToast(target.adminDay
+      ?'✅ Bank cash AED '+fmt(amt)+' from '+bankLabel(account)+' added to MAIN / DAY CLOSE CASH (not a shift)'
+      :'✅ Bank cash AED '+fmt(amt)+' from '+bankLabel(account)+' added to '+bankMainShiftName(target.shift,target.rec)+' (live shift)');
+    returnToCloseDay('bankmain');
   }finally{ BANK_MAIN_BUSY=false; }
 }
 function editBankMain(t){
   if(adminViewBlocked()) return;
+  if(adminOpenPendingBlocked()) return;
   const e=(CASH.bankMainEntries||[]).find(x=>Number(x.t)===Number(t)); if(!e) return;
+  if(bankMainEntryClosed(e)){ showToast(bankMainClosedEntryMsg(e)); return; }
+  const ctx=adminShiftContext();
+  if(ctx&&e.adminDayShift){
+    showToast('This is a MAIN / DAY CLOSE CASH Bank to Shop entry. Edit it in ADMIN SHIFT, not in '
+      +bankMainShiftName(ctx.shift,ctx.rec)+'.'); return;
+  }
+  if(ctx&&!bankMainEntryIsAdminDay(e)){
+    const erec=bankMainEntryRec(e);
+    if(!erec||Number(erec.t)!==Number(ctx.rec?ctx.rec.t:0)){
+      showToast('This Bank to Shop entry is not for selected '
+        +bankMainShiftName(ctx.shift,ctx.rec)+'. It will not be moved to this shift.'); return;
+    }
+  }
+  if(!ctx&&e.adminDayShift&&!isAdminLike()){
+    showToast('This is a MAIN / DAY CLOSE CASH Bank to Shop entry. Only Admin can edit or delete it.'); return;
+  }
   beginCashEdit({kind:'bankMain',t:e.t});
   goCashEntry('bank','bankmain','bankMainAmt');
   renderBankMainShiftOptions();
   const sel=document.getElementById('bankMainShift');
-  if(sel){ sel.value=String(Number(e.shift)||1); sel.dataset.touched='1'; }
+  if(sel){
+    // Show the entry's current destination; never default a closed or
+    // MAIN / DAY CLOSE CASH entry onto a live shift silently. A legacy
+    // untagged entry edited by staff keeps the live shift shown.
+    if(bankMainEntryIsAdminDay(e)&&isAdminLike()) sel.value='dayclose';
+    else if(!bankMainEntryIsAdminDay(e)) sel.value=String(Number(e.shift)||'');
+    sel.dataset.touched='1';
+  }
   const acc=document.getElementById('bankMainAccount');
   if(acc) acc.value=['magnetic','network'].includes(e.account)?e.account
     :(Number(e.deductNet||0)>Number(e.deductMag||0)?'network':'magnetic');
   document.getElementById('bankMainAmt').value=e.amount;
   refreshCashEditUI();
+  applyAdminModeLock();
 }
-function deleteBankMain(t,confirmed){
+function deleteBankMain(t){
   if(adminViewBlocked()) return;
+  if(adminOpenPendingBlocked()) return;
   const e=(CASH.bankMainEntries||[]).find(x=>Number(x.t)===Number(t)); if(!e) return;
-  if(!confirmed&&bankMainCorrectionNeeded(Number(e.shift||0),0)){
-    confirmBankMainCorrection('Bank to Shop (Cash) delete - Shift '+Number(e.shift||0),
-      Number(e.amount||0),0,async()=>{ deleteBankMain(t,true); });
-    return;
+  if(bankMainEntryClosed(e)){ showToast(bankMainClosedEntryMsg(e)); return; }
+  const ctx=adminShiftContext();
+  if(ctx&&e.adminDayShift){
+    showToast('This is a MAIN / DAY CLOSE CASH Bank to Shop entry. Delete it in ADMIN SHIFT, not in '
+      +bankMainShiftName(ctx.shift,ctx.rec)+'.'); return;
+  }
+  if(ctx&&!bankMainEntryIsAdminDay(e)){
+    const erec=bankMainEntryRec(e);
+    if(!erec||Number(erec.t)!==Number(ctx.rec?ctx.rec.t:0)){
+      showToast('This Bank to Shop entry is not for selected '
+        +bankMainShiftName(ctx.shift,ctx.rec)+'. It will not be deleted from this shift.'); return;
+    }
+  }
+  if(!ctx&&e.adminDayShift&&!isAdminLike()){
+    showToast('This is a MAIN / DAY CLOSE CASH Bank to Shop entry. Only Admin can edit or delete it.'); return;
   }
   confirmEdit('Delete this Bank to Shop entry? Bank balance will be restored exactly.',async()=>{
+    // Re-check at confirm time: the shift may have closed meanwhile.
+    if(bankMainEntryClosed(e)){ showToast(bankMainClosedEntryMsg(e)); renderCash(); return; }
     clearCashEditIf('bankMain',e.t);
     reverseBankMainEntry(e);
     CASH.bankToMain=round2(Number(CASH.bankToMain||0)-Number(e.amount||0));
     CASH.bankMainEntries=(CASH.bankMainEntries||[]).filter(x=>x!==e);
-    cascadeBankMainCorrection(Number(e.shift||0),Number(e.amount||0),0,0);
     await saveCash(); showToast('🗑 Bank to Shop deleted - bank restored');
   });
 }
@@ -7585,6 +8053,7 @@ function closeDay(){
   const detailLines=[
     'ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH AED '+fmt(addExpensesTotal)+' • BANK AED '+fmt(dayCloseExpensesBankTotal())+' • TOTAL AED '+fmt(dayCloseExpensesAllTotal()),
     ...addExpenses.map(e=>'  '+expenseLabel(e)+' AED '+fmt(e.amount)),
+    ...(R.bankToMainDayClose?['BANK TO SHOP - MAIN / DAY CLOSE CASH AED '+fmt(R.bankToMainDayClose)+' (in Expected Main Cash once)']:[]),
     'Expected Main Cash AED '+fmt(expectedCash),
     'Physical Main Cash AED '+fmt(pst.phys),
     'Counter Change Carry Forward OUT AED '+fmt(carryChange)+' (separate, never less)',
@@ -7600,7 +8069,7 @@ function closeDay(){
     finalCash:R.cashTotal,cashInHand:R.cashOffice,expectedMainCash:expectedCash,
     finalMatch:R.reportTotal,expected:R.expected,diff:R.diff,
     closeStatus:Math.abs(R.diff)<0.005?'MATCHED':(R.diff<0?'SHORT':'EXCESS'),
-    addExpensesTotal,addExpensesBankTotal:dayCloseExpensesBankTotal(),addExpensesAllTotal:dayCloseExpensesAllTotal(),
+    addExpensesTotal,addExpensesBankTotal:dayCloseExpensesBankTotal(),addExpensesAllTotal:dayCloseExpensesAllTotal(),bankToMain:R.bankToMain,bankToMainDayClose:R.bankToMainDayClose,
     addExpenses:addExpenses.map(e=>({label:expenseLabel(e),supplier:e.supplier,amount:Number(e.amount||0),
       source:adminSourceOf(e),cashAmount:adminCashAmt(e),bankAmount:adminBankAmt(e),bankChannel:adminBankChannel(e),
       expenseClass:e.expenseClass||'DIRECT'})),
@@ -7613,7 +8082,7 @@ function closeDay(){
   // Deep-copy snapshot arrays/objects so later edits never alias the
   // live entry objects (expenses are reassigned below, objects shared).
   const snapshot=JSON.parse(JSON.stringify({petty:CASH.petty||0,income:incomeCashTotal(),counter:CASH.counter||0,expenses:CASH.expenses||[],incomes:CASH.incomes||[],transfers:CASH.transfers||[],bankToMain:CASH.bankToMain||0,bankMainEntries:CASH.bankMainEntries||[],openingChange:CASH.openingChange||0,counterAdds:CASH.counterAdds||[],shiftStarts:CASH.shiftStarts||[],adminShiftOpenings:CASH.adminShiftOpenings||[],carryMismatch:CASH.carryMismatch||null,businessDate:businessDateStr(),dayStartT:CASH.dayStartT||0,lastCounterCloseT:CASH.lastCounterCloseT||0}));
-  CASH.days=[...(CASH.days||[]),{date:fmtBusinessDate(),businessDate:businessDateStr(),businessDayT:businessDayT(),petty:CASH.petty||0,income:incomeCashTotal(),incomeCash:R.incomeCash,incomeInvoice:R.incomeInvoice,incomeBank:R.incomeBank,incomeGross:R.incomeGross,adminCashTotal:R.adminCashTotal,adminBankTotal:R.adminBankTotal,adminTotal:R.adminTotal,totalExpCash:R.totalExpCash,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,physicalMainCash:pst.phys,mainCashSeparate:true,mainCashOnly:true,counterChangeIn:Number(CASH.openingChange||0),counterChangeCarryForward:carryChange,totalCash:round2(pst.phys+carryChange),addExpensesTotal,expectedCash,expectedMainCash:expectedCash,physicalDiff,physicalStatus,openingPettyNext:pst.phys,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,bankMagBalance:CASH.bankMagBalance,bankNetBalance:CASH.bankNetBalance,bankBalance:bankTotal(),openingChange:CASH.openingChange||0,counterChange:carryChange,loanDetails:R.loanDetails,report:{grand:R.grand,totalExp:R.totalExp,totalExpCash:R.totalExpCash,incomeCash:R.incomeCash,incomeInvoice:R.incomeInvoice,incomeBank:R.incomeBank,incomeGross:R.incomeGross,adminCashTotal:R.adminCashTotal,adminBankTotal:R.adminBankTotal,adminTotal:R.adminTotal,cashOffice:R.cashOffice,cashTotal:R.cashTotal,system:R.system,reportTotal:R.reportTotal,expected:R.expected,diff:R.diff,tempCR:R.tempCR,tempDB:R.tempDB,crossDayReturnAddback:R.crossDayReturnAddback,tempCreditTotal:R.tempCreditTotal,addExpensesTotal,expectedCash,expectedMainCash:expectedCash,physicalMainCash:pst.phys,counterChangeCarryForward:carryChange,totalCash:round2(pst.phys+carryChange),physicalDiff,physicalStatus,openingPettyNext:pst.phys},t:Date.now(),snapshot}];
+  CASH.days=[...(CASH.days||[]),{date:fmtBusinessDate(),businessDate:businessDateStr(),businessDayT:businessDayT(),petty:CASH.petty||0,income:incomeCashTotal(),incomeCash:R.incomeCash,incomeInvoice:R.incomeInvoice,incomeBank:R.incomeBank,incomeGross:R.incomeGross,adminCashTotal:R.adminCashTotal,adminBankTotal:R.adminBankTotal,adminTotal:R.adminTotal,totalExpCash:R.totalExpCash,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,physicalMainCash:pst.phys,mainCashSeparate:true,mainCashOnly:true,counterChangeIn:Number(CASH.openingChange||0),counterChangeCarryForward:carryChange,totalCash:round2(pst.phys+carryChange),addExpensesTotal,bankToMain:R.bankToMain,bankToMainDayClose:R.bankToMainDayClose,expectedCash,expectedMainCash:expectedCash,physicalDiff,physicalStatus,openingPettyNext:pst.phys,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,bankMagBalance:CASH.bankMagBalance,bankNetBalance:CASH.bankNetBalance,bankBalance:bankTotal(),openingChange:CASH.openingChange||0,counterChange:carryChange,loanDetails:R.loanDetails,report:{grand:R.grand,totalExp:R.totalExp,totalExpCash:R.totalExpCash,incomeCash:R.incomeCash,incomeInvoice:R.incomeInvoice,incomeBank:R.incomeBank,incomeGross:R.incomeGross,adminCashTotal:R.adminCashTotal,adminBankTotal:R.adminBankTotal,adminTotal:R.adminTotal,cashOffice:R.cashOffice,cashTotal:R.cashTotal,system:R.system,reportTotal:R.reportTotal,expected:R.expected,diff:R.diff,tempCR:R.tempCR,tempDB:R.tempDB,crossDayReturnAddback:R.crossDayReturnAddback,tempCreditTotal:R.tempCreditTotal,addExpensesTotal,bankToMain:R.bankToMain,bankToMainDayClose:R.bankToMainDayClose,expectedCash,expectedMainCash:expectedCash,physicalMainCash:pst.phys,counterChangeCarryForward:carryChange,totalCash:round2(pst.phys+carryChange),physicalDiff,physicalStatus,openingPettyNext:pst.phys},t:Date.now(),snapshot}];
   // Next opening petty = physical MAIN cash; counter change carries
   // forward OUT separately as next day carry forward IN. No drift.
   CASH.petty=pst.phys; CASH.openingChange=carryChange; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.counterAdds=[]; CASH.shiftStarts=[]; CASH.adminShiftOpenings=[]; CASH.carryMismatch=null; CASH.businessDate=''; CASH.lastCounterCloseT=Date.now();
