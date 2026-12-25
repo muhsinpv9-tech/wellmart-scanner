@@ -2033,10 +2033,44 @@ function renderBankMainShiftOptions(){
 // counter change + petty in the same prefilled window
 // (UPDATE + CANCEL EDIT). No preset, no add-from-bank in Admin.
 let ADMIN_SHIFT_EDIT=null; // shift number being edited inline
+// Closed-shift correction cascade (Android cashCascadeLaterShift):
+// cash that belonged to a closed Shift 1 was handed to Shift 2, so
+// Shift 2 petty (givenCash + its counterAdd, set to the new given)
+// moves by the same delta and its start difference recalculates.
+// No-op from Shift 2, on a zero delta, or if Shift 2 not started.
+// Drawer cash itself is not added again anywhere else.
+function cascadeLaterShift(fromShift,delta){
+  delta=round2(delta);
+  if(Number(fromShift)!==1||Math.abs(delta)<0.005) return;
+  const rec2=shiftStartRec(2); if(!rec2) return;
+  const newGiven=round2(Number(rec2.givenCash||0)+delta);
+  rec2.givenCash=newGiven;
+  if(rec2.prevCloseTotal!=null)
+    rec2.startDiff=round2(newGiven+Number(rec2.counterChange||0)-Number(rec2.prevCloseTotal));
+  const adds=(CASH.counterAdds||[]).filter(e=>(e.shiftStartT!=null&&Number(e.shiftStartT)===Number(rec2.t))
+    ||(Number(e.t)===Number(rec2.t)&&Number(e.shift)===2));
+  const add=adds.length?adds[adds.length-1]:null;
+  if(add){ add.amount=newGiven; add.shift=2; add.shiftStartT=rec2.t; }
+  else if(newGiven>0) CASH.counterAdds=[...(CASH.counterAdds||[]),
+    {amount:newGiven,shift:2,shiftStartT:rec2.t,by:rec2.name||'',t:rec2.t}];
+}
+function shift2OpenRec(){ const r=shiftStartRec(2); return (r&&!isShiftClosed(r))?r:null; }
+// Android confirmation wording: old/new, Difference SHORT/EXCESS,
+// Shift 2 petty old -> new. lines = old/new description lines.
+function confirmClosedShift1Correction(lines,delta,onConfirm){
+  const rec2=shiftStartRec(2), petty2=rec2?Number(rec2.givenCash||0):0;
+  openEdit('⚠️ CLOSED SHIFT 1 CORRECTION',[],async()=>{ await onConfirm(); },'APPLY');
+  const fields=document.getElementById('editModalFields');
+  if(fields) fields.innerHTML='<div class="text-sm text-slate-200 space-y-2">'
+    +lines.map(l=>'<div>'+l+'</div>').join('')
+    +'<div>Difference: <b>AED '+fmt(Math.abs(delta))+' '+(delta<0?'SHORT':'EXCESS')+'</b></div>'
+    +'<div>Shift 2 petty: <b>AED '+fmt(petty2)+' -&gt; AED '+fmt(petty2+delta)+'</b></div>'
+    +'<div>Apply this correction?</div></div>';
+}
 function editAdminShiftOpening(n){ ADMIN_SHIFT_EDIT=Number(n); renderCash();
   const el=document.getElementById('adminShiftEditChange'+n); if(el) el.focus(); }
 function cancelAdminShiftEdit(){ ADMIN_SHIFT_EDIT=null; renderCash(); }
-async function saveAdminShiftOpening(n){
+async function saveAdminShiftOpening(n,confirmed){
   if(!isAdminLike()){ showToast('Admin only'); return; }
   const changeEl=document.getElementById('adminShiftEditChange'+n);
   const givenEl=document.getElementById('adminShiftEditGiven'+n);
@@ -2047,16 +2081,33 @@ async function saveAdminShiftOpening(n){
   const rec=shiftStartRec(n);
   if(!rec){ showToast('Shift '+n+' not started'); ADMIN_SHIFT_EDIT=null; renderCash(); return; }
   const oldGiven=Number(rec.givenCash||0), delta=round2(newGiven-oldGiven);
+  const oldChange=rec.counterChange!=null?Number(rec.counterChange):Number(CASH.openingChange||0);
+  const deltaTotal=round2((newGiven+newChange)-(oldGiven+oldChange));
+  const closed=isShiftClosed(rec);
+  // Closed Shift 1 correction while Shift 2 is open: confirm first
+  // with old/new + Shift 2 petty effect (Android). Typed values stay
+  // in the form behind the modal; APPLY re-reads them.
+  if(!confirmed&&Number(n)===1&&closed&&shift2OpenRec()){
+    confirmClosedShift1Correction([
+      'Shift 1 opening old: Given <b>AED '+fmt(oldGiven)+'</b> + Change <b>AED '+fmt(oldChange)+'</b> = <b>AED '+fmt(oldGiven+oldChange)+'</b>',
+      'New: Given <b>AED '+fmt(newGiven)+'</b> + Change <b>AED '+fmt(newChange)+'</b> = <b>AED '+fmt(newGiven+newChange)+'</b>'
+    ],deltaTotal,async()=>{ await saveAdminShiftOpening(n,true); });
+    return;
+  }
   rec.counterChange=newChange; rec.givenCash=newGiven;
   const starts=todayShiftStarts(), firstStarted=starts.length&&starts[0].t===rec.t;
-  if(firstStarted){ CASH.petty=round2(Number(CASH.petty||0)+delta); CASH.openingChange=newChange; }
+  const latestStarted=starts.length&&starts[starts.length-1].t===rec.t;
+  if(firstStarted){ CASH.petty=round2(Number(CASH.petty||0)+delta); if(latestStarted) CASH.openingChange=newChange; }
   else {
     let add=(CASH.counterAdds||[]).find(e=>e.shiftStartT!=null&&Number(e.shiftStartT)===Number(rec.t))
       ||(CASH.counterAdds||[]).find(e=>e.shiftStartT==null&&Number(e.shift||0)===Number(n)&&Number(e.t||0)>=Number(rec.t));
     if(add){ add.amount=newGiven; add.shift=Number(n); add.shiftStartT=rec.t; add.by=rec.name||add.by||''; }
     else if(newGiven>0) CASH.counterAdds=[...(CASH.counterAdds||[]),{amount:newGiven,shift:Number(n),shiftStartT:rec.t,by:rec.name||'',t:rec.t}];
+    if(latestStarted) CASH.openingChange=newChange;
   }
   if(rec.prevCloseTotal!=null) rec.startDiff=round2(newGiven+newChange-Number(rec.prevCloseTotal));
+  // Closed Shift 1: Shift 2 petty cascades by the same total delta.
+  if(closed) cascadeLaterShift(n,deltaTotal);
   ADMIN_SHIFT_EDIT=null;
   await saveCash(); // recomputeShifts cascades closed shift totals/status
   const diff=rec.startDiff!=null?Number(rec.startDiff):0;
@@ -2504,6 +2555,10 @@ function supplierAutoAddExcluded(name){
   return supplierSuggestionExcluded(name);
 }
 function expenseGroup(e){
+  // Alias on read: Shop Purchase is a Staff sub category (Salary /
+  // Advance Salary / Shop Purchase). An older entry stored under
+  // Shop counts once, in the Staff group; stored fields untouched.
+  if(e&&(e.adminPayment||e.dayCloseExpense)&&(e.subcategory||e.subCategory)==='Shop Purchase') return STAFF_CAT;
   const auto=expenseAutoGroup(e.supplier);
   if(auto) return auto;
   if(e.group==='SALARY ADVANCES'||e.group==='STAFF PAYMENTS') return STAFF_CAT;
@@ -2597,7 +2652,7 @@ function updateBankBalanceTotal(){
 // Payments (cash, source:'dayclose') - same records, no migration copy.
 const OTHER_INCOME_RENT_SUBS=['Etisalat Counter','Bed Space','Mobile Counter','Tea Shop'];
 const ADMIN_RENT_SUBS=['Shop','Room'];
-const ADMIN_STAFF_SUBS=['Salary','Advance Salary'];
+const ADMIN_STAFF_SUBS=['Salary','Advance Salary','Shop Purchase'];
 function incomeMethod(e){ return e&&['bank','invoice'].includes(e.method)?e.method:'cash'; }
 function incomeCashTotal(list){ return round2((list||CASH.incomes||[]).filter(e=>incomeMethod(e)==='cash').reduce((a,e)=>a+Number(e.amount||0),0)); }
 function incomeInvoiceTotal(list){ return round2((list||CASH.incomes||[]).filter(e=>incomeMethod(e)==='invoice').reduce((a,e)=>a+Number(e.amount||0),0)); }
@@ -2628,6 +2683,9 @@ function incomeMethodLabel(e){
 function isAdminPaymentExpense(e){ return !!(e&&(e.adminPayment||e.dayCloseExpense)); }
 function isAdminPaymentBank(e){ return !!(e&&e.adminPayment); }
 function adminCategoryOf(e){
+  // Alias on read: older Shop Purchase entries stored under Shop
+  // display/count as Staff - Shop Purchase, exactly once.
+  if(e&&(e.subcategory||e.subCategory)==='Shop Purchase') return 'Staff';
   if(e&&e.category) return e.category;
   const sup=normalizeSupplierName(e&&e.supplier||'');
   if(sup===MESS_CAT) return 'Mess';
@@ -2636,9 +2694,8 @@ function adminCategoryOf(e){
   return 'Supplier';
 }
 function adminSubcategoryOf(e){
-  if(e&&e.subcategory) return e.subcategory;
+  if(e&&(e.subcategory||e.subCategory)) return e.subcategory||e.subCategory;
   const c=adminCategoryOf(e);
-  if(c==='Shop') return 'Shop Purchase';
   if(c==='Staff') return 'Advance Salary';
   return '';
 }
@@ -2648,7 +2705,7 @@ function adminPaymentTitle(e){
   if(c==='Supplier') return e.supplier||e.name||'Supplier';
   if(c==='Rent') return 'Rent - '+(sub||'');
   if(c==='Staff') return 'Staff - '+(sub||'Salary')+(e.staffName?' - '+e.staffName:'');
-  if(c==='Shop') return 'Shop - '+(sub||'Shop Purchase');
+  if(c==='Shop') return sub?'Shop - '+sub:'Shop'+(e.remark?' - '+e.remark:'');
   if(c==='Mess') return 'Mess'+(e.remark?' - '+e.remark:'');
   return e.name||e.supplier||'Admin Payment';
 }
@@ -5801,12 +5858,12 @@ function adminDefaultClass(category,subcategory,supplier){
   if(category==='Mess') return 'INDIRECT:MESS';
   if(category==='Staff') return 'INDIRECT:SALARY';
   if(category==='Supplier') return defaultExpenseClass(supplier||'');
-  return 'DIRECT'; // Shop / Shop Purchase - admin can change
+  return 'DIRECT'; // Shop - admin can change (Staff incl. Shop Purchase is INDIRECT:SALARY above)
 }
 function updateAdminPayFields(){
   const cat=document.getElementById('admCategory')?.value||'';
   const subBox=document.getElementById('admSubBox'), sub=document.getElementById('admSubcategory');
-  const subs=cat==='Rent'?ADMIN_RENT_SUBS:cat==='Staff'?ADMIN_STAFF_SUBS:cat==='Shop'?['Shop Purchase']:[];
+  const subs=cat==='Rent'?ADMIN_RENT_SUBS:cat==='Staff'?ADMIN_STAFF_SUBS:[];
   if(subBox) subBox.classList.toggle('hidden',!subs.length);
   if(subs.length) setSelectOptions(sub,subs,'Select sub category');
   const supBox=document.getElementById('admSupplierBox');
@@ -5842,7 +5899,7 @@ function pickAdminSupplier(name){
 }
 function readAdminPayForm(){
   const category=document.getElementById('admCategory')?.value||'';
-  const subcategory=['Rent','Staff','Shop'].includes(category)?(document.getElementById('admSubcategory')?.value||''):'';
+  const subcategory=['Rent','Staff'].includes(category)?(document.getElementById('admSubcategory')?.value||''):'';
   const supplier=category==='Supplier'?normalizeSupplierName(document.getElementById('admSupplier')?.value||''):'';
   const staffName=category==='Staff'?(document.getElementById('admStaff')?.value||'').trim():'';
   const payType=['Shop','Mess','Staff'].includes(category)?(document.getElementById('admPayType')?.value||'SHOP BILL'):'';
@@ -5852,7 +5909,7 @@ function readAdminPayForm(){
   const expenseClass=document.getElementById('admClass')?.value||'DIRECT';
   const amount=Number(document.getElementById('admAmount')?.value||0);
   if(!category){ showToast('Select Admin Payment category'); return null; }
-  if(['Rent','Staff','Shop'].includes(category)&&!subcategory){ showToast('Select sub category'); return null; }
+  if(['Rent','Staff'].includes(category)&&!subcategory){ showToast('Select sub category'); return null; }
   if(category==='Supplier'&&!supplier){ showToast('Enter supplier name'); return null; }
   if(category==='Supplier'&&FIXED_PAYMENT_SUPPLIERS.includes(supplier)){ showToast(supplier+' is a loan entry'); return null; }
   if(category==='Staff'&&!staffName){ showToast('Select staff member'); return null; }
@@ -5982,23 +6039,24 @@ function deleteAdminPaymentBank(t){
 }
 
 // ===== BANK TO SHOP (CASH): selected account, may go minus =====
-function bankMainCorrectionInfo(targetShift){
-  const rec=shiftStartRec(targetShift);
-  if(!rec||!isShiftClosed(rec)) return null;
-  const otherOpen=openShiftRecs().find(r=>Number(r.shift)!==Number(targetShift));
-  if(!otherOpen) return null;
-  return {closedRec:rec,openRec:otherOpen};
+// Closed Shift 1 Bank-to-Shop correction while Shift 2 is open:
+// confirm with old/new (Shift 1 amounts) + Shift 2 petty effect.
+function bankMainCorrectionNeeded(oldShift,newShift){
+  const rec1=shiftStartRec(1);
+  return !!(rec1&&isShiftClosed(rec1)&&shift2OpenRec()
+    &&(Number(oldShift)===1||Number(newShift)===1));
 }
-function confirmBankMainCorrection(info,oldAmt,newAmt,oldAccount,newAccount,onConfirm){
-  openEdit('⚠️ CLOSED SHIFT BANK CORRECTION',[],async()=>{ await onConfirm(); },'CONTINUE');
-  const fields=document.getElementById('editModalFields');
-  if(fields) fields.innerHTML='<div class="text-sm text-slate-200 space-y-2">'
-    +'<div>Shift '+Number(info.closedRec.shift)+' is CLOSED. Shift '+Number(info.openRec.shift)+' is OPEN.</div>'
-    +'<div>Old: <b>AED '+fmt(oldAmt)+'</b>'+(oldAccount?' • '+escHtml(bankLabel(oldAccount)):'')+'</div>'
-    +'<div>New: <b>AED '+fmt(newAmt)+'</b>'+(newAccount?' • '+escHtml(bankLabel(newAccount)):'')+'</div>'
-    +'<div>Shift '+Number(info.closedRec.shift)+' cash to counter changes by <b>AED '+fmt(newAmt-oldAmt)+'</b> and its total / SHORT-EXCESS recalculates.</div>'
-    +'<div>Shift '+Number(info.openRec.shift)+' petty (given cash): <b>AED '+fmt(info.openRec.givenCash)+'</b> • Effect: <b>AED 0.00 (no change)</b> - the cash is already in the closing drawer / petty carryover, changing petty again would double-count.</div>'
-    +'<div>Continue?</div></div>';
+function confirmBankMainCorrection(what,oldAmt,newAmt,onConfirm){
+  confirmClosedShift1Correction([
+    escHtml(what)+' old: <b>AED '+fmt(oldAmt)+'</b>',
+    'New: <b>AED '+fmt(newAmt)+'</b>'
+  ],round2(newAmt-oldAmt),onConfirm);
+}
+function cascadeBankMainCorrection(oldShift,oldAmt,newShift,newAmt){
+  const rec1=shiftStartRec(1);
+  if(!rec1||!isShiftClosed(rec1)) return;
+  cascadeLaterShift(1,round2((Number(newShift)===1?Number(newAmt||0):0)
+    -(Number(oldShift)===1?Number(oldAmt||0):0)));
 }
 let BANK_MAIN_BUSY=false;
 async function bankToMain(confirmed){
@@ -6020,11 +6078,12 @@ async function bankToMain(confirmed){
     if(!rec){ showToast('Shift '+n+' is not open / closed'); renderCash(); return; }
     let entry=editing?(CASH.bankMainEntries||[]).find(x=>Number(x.t)===Number(editT)):null;
     if(editing&&!entry){ cancelCashEdit(); showToast('Entry not found'); return; }
-    const info=bankMainCorrectionInfo(n);
-    if(info&&!confirmed){
+    const oldShift=entry?Number(entry.shift||0):0;
+    const oldAmt0=entry?Number(entry.amount||0):0;
+    if(!confirmed&&bankMainCorrectionNeeded(oldShift,n)){
       BANK_MAIN_BUSY=false;
-      confirmBankMainCorrection(info,entry?Number(entry.amount||0):0,amt,
-        entry?entry.account:'',account,async()=>{ await bankToMain(true); });
+      confirmBankMainCorrection('Bank to Shop (Cash) - Shift '+n+' - '+bankLabel(account),
+        oldShift===1?oldAmt0:0,n===1?amt:0,async()=>{ await bankToMain(true); });
       return;
     }
     if(entry){
@@ -6036,6 +6095,7 @@ async function bankToMain(confirmed){
       entry.shiftStartT=rec.t;
       if(!entry.by) entry.by=CURRENT_STAFF||'';
       CASH[bankKey(account)]=round2(bankBal(account)-amt); // may go minus
+      cascadeBankMainCorrection(oldShift,oldAmt0,n,amt);
       finishCashEdit();
       await saveCash(); showToast('✅ Bank to Shop updated - '+bankLabel(account)+' • Shift '+n);
       return;
@@ -6044,6 +6104,7 @@ async function bankToMain(confirmed){
     CASH[bankKey(account)]=round2(bankBal(account)-amt); // may go minus
     CASH.bankToMain=round2(Number(CASH.bankToMain||0)+amt);
     CASH.bankMainEntries=[...(CASH.bankMainEntries||[]),entry];
+    cascadeBankMainCorrection(0,0,n,amt);
     const amtEl=document.getElementById('bankMainAmt'); if(amtEl) amtEl.value='';
     const accEl=document.getElementById('bankMainAccount'); if(accEl) accEl.value='';
     const sel=document.getElementById('bankMainShift'); if(sel) delete sel.dataset.touched;
@@ -6066,11 +6127,9 @@ function editBankMain(t){
 }
 function deleteBankMain(t,confirmed){
   const e=(CASH.bankMainEntries||[]).find(x=>Number(x.t)===Number(t)); if(!e) return;
-  const info=bankMainCorrectionInfo(Number(e.shift||0));
-  if(info&&!confirmed){
-    confirmBankMainCorrection(info,Number(e.amount||0),0,e.account,'',async()=>{
-      deleteBankMain(t,true);
-    });
+  if(!confirmed&&bankMainCorrectionNeeded(Number(e.shift||0),0)){
+    confirmBankMainCorrection('Bank to Shop (Cash) delete - Shift '+Number(e.shift||0),
+      Number(e.amount||0),0,async()=>{ deleteBankMain(t,true); });
     return;
   }
   confirmEdit('Delete this Bank to Shop entry? Bank balance will be restored exactly.',async()=>{
@@ -6078,6 +6137,7 @@ function deleteBankMain(t,confirmed){
     reverseBankMainEntry(e);
     CASH.bankToMain=round2(Number(CASH.bankToMain||0)-Number(e.amount||0));
     CASH.bankMainEntries=(CASH.bankMainEntries||[]).filter(x=>x!==e);
+    cascadeBankMainCorrection(Number(e.shift||0),Number(e.amount||0),0,0);
     await saveCash(); showToast('🗑 Bank to Shop deleted - bank restored');
   });
 }
