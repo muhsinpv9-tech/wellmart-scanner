@@ -428,30 +428,9 @@ button:active{filter:brightness(1.25)}
         <div class="text-[11px] text-slate-400 mt-1">OFF: staff cannot edit counter change / given cash at shift open (prefilled carryover stays). Admin can still edit.</div>
         <div class="text-[11px] text-slate-400 mt-1">Opening Balance (Cash Given to Counter): <b id="adminPettyCurrent" class="text-amber-400">0.00</b></div>
         <div id="adminBankTotal" class="text-[11px] text-slate-400 mt-1">Total Bank Balance: AED 0.00</div>
-        <div class="font-black tracking-wide text-sm mt-3">ADD TO SHIFT 1</div>
-        <div id="adminShift1Note" class="text-[11px] text-slate-400 mt-1">Set cash to give to Shift 1 before it starts.</div>
-        <div class="flex gap-2 mt-2">
-          <input id="adminShift1Amt" type="number" inputmode="decimal" placeholder="Cash given to Shift 1" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
-          <button id="adminShift1Btn" onclick="adminAddToShift(1)" class="px-4 rounded-full font-black text-sm shrink-0" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">ADD TO SHIFT 1</button>
-        </div>
-        <div class="flex gap-2 mt-2">
-          <input id="adminBankShift1Amt" type="number" inputmode="decimal" placeholder="Bank cash to Shift 1" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
-          <button id="adminBankShift1Btn" onclick="adminBankToShift(1)" class="px-3 py-2 rounded-full font-black text-xs leading-tight shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD FROM BANK TO SHIFT 1</button>
-        </div>
-        <div id="adminBankShift1List"></div>
-        <div id="adminShift2Block" class="hidden">
-        <div class="font-black tracking-wide text-sm mt-4 border-t border-slate-700 pt-3">ADD TO SHIFT 2</div>
-        <div id="adminShift2Note" class="text-[11px] text-slate-400 mt-1">Set cash to give to Shift 2 before it starts.</div>
-        <div class="flex gap-2 mt-2">
-          <input id="adminShift2Amt" type="number" inputmode="decimal" placeholder="Cash given to Shift 2" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
-          <button id="adminShift2Btn" onclick="adminAddToShift(2)" class="px-4 rounded-full font-black text-sm shrink-0" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">ADD TO SHIFT 2</button>
-        </div>
-        <div class="flex gap-2 mt-2">
-          <input id="adminBankShift2Amt" type="number" inputmode="decimal" placeholder="Bank cash to Shift 2" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none text-sm">
-          <button id="adminBankShift2Btn" onclick="adminBankToShift(2)" class="px-3 py-2 rounded-full font-black text-xs leading-tight shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD FROM BANK TO SHIFT 2</button>
-        </div>
-        <div id="adminBankShift2List"></div>
-        </div>
+        <div class="font-black tracking-wide text-sm mt-3">SHIFT OPENING (OPEN / CLOSED ONLY)</div>
+        <div class="text-[11px] text-slate-400 mt-1">Only a started shift is shown. EDIT changes its counter change and petty (given cash) in the same window.</div>
+        <div id="adminShiftControls" class="mt-2 space-y-2"></div>
       </div>
       </div>
     </div>
@@ -531,24 +510,97 @@ button:active{filter:brightness(1.25)}
     </div>
 
     <div id="cashTab-income" class="mt-3 hidden">
-      <div class="grid grid-cols-3 gap-2" id="otherButtons">
-        <button data-o="income" onclick="setOtherPanel('income')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">OTHER INCOME</button>
-        <button data-o="counter" onclick="setOtherPanel('counter')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">COUNTER CASH</button>
-        <button data-o="maincash" onclick="setOtherPanel('maincash')" class="aspect-square rounded-2xl font-black text-[11px] p-1 text-white" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">OPENING BALANCE</button>
+      <div class="grid grid-cols-2 gap-2" id="otherButtons">
+        <button data-o="income" onclick="setOtherPanel('income')" class="rounded-2xl font-black text-[12px] px-2 py-5" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">OTHER INCOME</button>
+        <button data-o="adminpay" id="otherAdminPayBtn" onclick="setOtherPanel('adminpay')" class="rounded-2xl font-black text-[12px] px-2 py-5" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">ADMIN PAYMENTS</button>
+        <button data-o="counter" onclick="setOtherPanel('counter')" class="rounded-2xl font-black text-[12px] px-2 py-5" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">COUNTER CASH</button>
+        <button data-o="maincash" onclick="setOtherPanel('maincash')" class="rounded-2xl font-black text-[12px] px-2 py-5" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">OPENING BALANCE</button>
       </div>
       <div id="otherPanel-income" class="mt-3">
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
           <div class="font-black text-sm mb-2">OTHER INCOME</div>
-          <input id="incFrom" placeholder="Particulars (e.g. Popcorn machine rent)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-          <input id="incAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <label class="block text-[11px] font-bold text-slate-400 mb-1">CATEGORY (mandatory)</label>
+          <select id="incCategory" onchange="updateIncomeFields()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <option value="">Select category</option><option value="Rent">Rent</option><option value="Mess Food">Mess Food</option><option value="Supplier">Supplier</option><option value="Other">Other</option>
+          </select>
+          <div id="incSubBox" class="hidden mt-2">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1" id="incSubLabel">SUB CATEGORY (mandatory)</label>
+            <select id="incSubcategory" onchange="updateIncomeFields()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"></select>
+          </div>
+          <div id="incSupplierBox" class="hidden mt-2 relative">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">SUPPLIER (mandatory)</label>
+            <input id="incSupplier" placeholder="Supplier name" autocomplete="off" oninput="incomeSupplierInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <div id="incSupplierDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-44 overflow-y-auto"></div>
+            <label class="block text-[11px] font-bold text-slate-400 mt-3 mb-1">SUPPLIER INCOME TYPE (mandatory)</label>
+            <select id="incSupplierType" onchange="updateIncomeFields()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+              <option value="">Select type</option><option value="Promotion Support">Promotion Support</option><option value="Display Rent">Display Rent</option><option value="Extra">Extra</option>
+            </select>
+            <input id="incExtra" placeholder="Extra detail (mandatory for Extra)" autocomplete="off" class="hidden w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          </div>
+          <input id="incRemark" placeholder="Remark (mandatory for Other)" autocomplete="off" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <label class="block text-[11px] font-bold text-slate-400 mt-3 mb-1">RECEIVED BY (mandatory)</label>
+          <select id="incMethod" onchange="updateIncomeFields()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <option value="">Select Cash / Bank</option><option value="cash">Cash (Counter)</option><option value="bank">Bank (Admin only)</option><option value="invoice">By Invoice (Supplier Support / Display Rent)</option>
+          </select>
+          <div id="incBankBox" class="hidden mt-2">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">BANK ACCOUNT (mandatory)</label>
+            <select id="incBankAccount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none font-black text-sm">
+              <option value="">Select bank account</option><option value="magnetic">Magnetic (RAK Bank)</option><option value="network">Network (Mashreq)</option>
+            </select>
+          </div>
+          <input id="incAmount" type="number" inputmode="decimal" placeholder="Amount (mandatory)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
           <button id="incSaveBtn" onclick="saveIncome()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">SAVE</button>
         </div>
         <div id="incomeHistory" class="mt-3 space-y-2"></div>
       </div>
+      <div id="otherPanel-adminpay" class="mt-3 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
+          <div class="font-black text-sm mb-2">ADMIN PAYMENTS <span class="text-[11px] text-slate-400">(Admin only)</span></div>
+          <label class="block text-[11px] font-bold text-slate-400 mb-1">CATEGORY (mandatory)</label>
+          <select id="admCategory" onchange="updateAdminPayFields()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <option value="">Select category</option><option value="Rent">Rent</option><option value="Supplier">Supplier</option><option value="Shop">Shop</option><option value="Mess">Mess</option><option value="Staff">Staff</option>
+          </select>
+          <div id="admSubBox" class="hidden mt-2">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1" id="admSubLabel">SUB CATEGORY (mandatory)</label>
+            <select id="admSubcategory" onchange="updateAdminPayFields()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"></select>
+          </div>
+          <div id="admSupplierBox" class="hidden mt-2 relative">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">SUPPLIER (mandatory)</label>
+            <input id="admSupplier" placeholder="Supplier name" autocomplete="off" oninput="adminSupplierInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <div id="admSupplierDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-44 overflow-y-auto"></div>
+          </div>
+          <div id="admStaffBox" class="hidden mt-2">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">STAFF MEMBER (mandatory)</label>
+            <select id="admStaff" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"><option value="">Select staff member</option></select>
+          </div>
+          <div id="admPayTypeBox" class="hidden mt-2">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">PAYMENT TYPE</label>
+            <select id="admPayType" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"><option value="SHOP BILL">SHOP BILL</option><option value="CASH PAY">CASH PAY</option></select>
+          </div>
+          <input id="admRemark" placeholder="Remark (mandatory for CASH PAY)" autocomplete="off" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <label class="block text-[11px] font-bold text-slate-400 mt-3 mb-1">PAID BY (mandatory)</label>
+          <select id="admMethod" onchange="updateAdminPayFields()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <option value="">Select Cash / Bank</option><option value="cash">Cash (Counter)</option><option value="bank">Bank</option>
+          </select>
+          <div id="admBankBox" class="hidden mt-2">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">BANK ACCOUNT (mandatory)</label>
+            <select id="admBankAccount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none font-black text-sm">
+              <option value="">Select bank account</option><option value="magnetic">Magnetic (RAK Bank)</option><option value="network">Network (Mashreq)</option>
+            </select>
+          </div>
+          <label class="block text-[11px] font-bold text-slate-400 mt-3 mb-1">DIRECT / INDIRECT (Admin decides)</label>
+          <select id="admClass" onchange="this.dataset.manual='1'" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
+            <option value="DIRECT">DIRECT</option><option value="INDIRECT:RENT">INDIRECT:RENT</option><option value="INDIRECT:SALARY">INDIRECT:SALARY</option><option value="INDIRECT:UTILITY">INDIRECT:UTILITY</option><option value="INDIRECT:MESS">INDIRECT:MESS</option><option value="INDIRECT:MAINTENANCE">INDIRECT:MAINTENANCE</option>
+          </select>
+          <input id="admAmount" type="number" inputmode="decimal" placeholder="Amount (mandatory)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
+          <button id="admSaveBtn" onclick="saveAdminPayment()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">SAVE</button>
+        </div>
+        <div id="adminPayHistory" class="mt-3 space-y-2"></div>
+      </div>
       <div id="otherPanel-counter" class="mt-3 hidden">
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
           <div class="font-black text-sm mb-1">COUNTER CASH HISTORY</div>
-          <div class="text-[11px] text-slate-400">Old counter transfers - edit / delete. All cash stays in the counter now: opening cash by Admin ADD TO SHIFT 1 / ADD TO SHIFT 2.</div>
+          <div class="text-[11px] text-slate-400">Old counter transfers - edit / delete. All cash stays in the counter now.</div>
         </div>
         <div id="transferHistory" class="mt-3 space-y-2"></div>
       </div>
@@ -586,7 +638,13 @@ button:active{filter:brightness(1.25)}
       <div id="otherPanel-bankmain" class="mt-3">
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
           <div class="font-black text-sm mb-2">BANK TO SHOP (CASH)</div>
-          <select id="bankMainShift" onchange="this.dataset.touched='1'" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2 font-black text-sm"><option value="1">SHIFT 1</option></select>
+          <label class="block text-[11px] font-bold text-slate-400 mb-1">SHIFT (OPEN / CLOSED ONLY)</label>
+          <select id="bankMainShift" onchange="this.dataset.touched='1'" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2 font-black text-sm"></select>
+          <label class="block text-[11px] font-bold text-slate-400 mb-1">BANK ACCOUNT (mandatory)</label>
+          <select id="bankMainAccount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mb-2 font-black text-sm">
+            <option value="">Select bank account</option><option value="magnetic">Magnetic (RAK Bank)</option><option value="network">Network (Mashreq)</option>
+          </select>
+          <div id="bankMainBalanceLine" class="text-[11px] text-slate-400 mb-2"></div>
           <div class="flex gap-2">
             <input id="bankMainAmt" type="number" inputmode="decimal" placeholder="Amount" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
             <button id="bankMainBtn" onclick="bankToMain()" class="px-5 rounded-xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">ADD</button>
@@ -598,7 +656,7 @@ button:active{filter:brightness(1.25)}
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3">
           <div class="font-black text-sm mb-2">BANK PAYMENTS (CHEQUE)</div>
           <input id="bankPayName" placeholder="Paid to" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-          <select id="bankPayAccount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2 font-black text-sm"><option value="magnetic">MAGNETIC ACCOUNT</option><option value="network">NETWORK ACCOUNT</option></select>
+          <select id="bankPayAccount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2 font-black text-sm"><option value="magnetic">Magnetic (RAK Bank)</option><option value="network">Network (Mashreq)</option></select>
           <input id="bankPayAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
           <button id="bankPaySaveBtn" onclick="saveBankPayment()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">SAVE BANK PAYMENT</button>
         </div>
@@ -608,12 +666,13 @@ button:active{filter:brightness(1.25)}
         <div class="bg-slate-800 border border-slate-700 rounded-3xl p-4 text-center">
           <div class="text-[11px] tracking-widest text-slate-400">BANK BALANCE</div>
           <div id="otherBankBalance" class="font-black text-3xl text-sky-400">AED 0.00</div>
-          <div id="otherBankMag" class="font-black text-sm mt-2">MAGNETIC AED 0.00</div>
-          <div id="otherBankNet" class="font-black text-sm">NETWORK AED 0.00</div>
-          <label class="text-[11px] text-slate-400 font-black tracking-widest block text-left mt-4" for="bankBalMagInput">MAGNETIC CURRENT BALANCE (AED)</label>
-          <input id="bankBalMagInput" type="number" inputmode="decimal" placeholder="0.00" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
-          <label class="text-[11px] text-slate-400 font-black tracking-widest block text-left mt-3" for="bankBalNetInput">NETWORK CURRENT BALANCE (AED)</label>
-          <input id="bankBalNetInput" type="number" inputmode="decimal" placeholder="0.00" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+          <div id="otherBankMag" class="font-black text-sm mt-2">Magnetic (RAK Bank) AED 0.00</div>
+          <div id="otherBankNet" class="font-black text-sm">Network (Mashreq) AED 0.00</div>
+          <div id="otherBankTotal" class="font-black text-sm text-sky-300">Total Bank Balance AED 0.00</div>
+          <label class="text-[11px] text-slate-400 font-black tracking-widest block text-left mt-4" for="bankBalMagInput">Magnetic (RAK Bank) CURRENT BALANCE (AED)</label>
+          <input id="bankBalMagInput" type="number" inputmode="decimal" placeholder="0.00" oninput="updateBankBalanceTotal()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+          <label class="text-[11px] text-slate-400 font-black tracking-widest block text-left mt-3" for="bankBalNetInput">Network (Mashreq) CURRENT BALANCE (AED)</label>
+          <input id="bankBalNetInput" type="number" inputmode="decimal" placeholder="0.00" oninput="updateBankBalanceTotal()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
           <button id="bankBalSaveBtn" onclick="saveBankBalance()" class="w-full mt-3 py-3 rounded-full font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">SAVE BANK BALANCE</button>
         </div>
       </div>
@@ -638,10 +697,10 @@ button:active{filter:brightness(1.25)}
         </div>
         <label class="text-[11px] text-slate-400 font-bold block mt-3">SHIFT CLOSING CASH (TOTAL IN DRAWER)</label>
         <input id="ccCash" type="number" inputmode="decimal" placeholder="Shift closing cash excl. change" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
-        <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - MAGNETIC</label>
-        <input id="ccCardMag" type="number" inputmode="decimal" placeholder="Magnetic machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
-        <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - NETWORK</label>
-        <input id="ccCardNet" type="number" inputmode="decimal" placeholder="Network machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - Magnetic (RAK Bank)</label>
+        <input id="ccCardMag" type="number" inputmode="decimal" placeholder="Magnetic (RAK Bank) machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - Network (Mashreq)</label>
+        <input id="ccCardNet" type="number" inputmode="decimal" placeholder="Network (Mashreq) machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">TOTAL CARD SALE</span><span id="ccCardTotal" class="font-black text-sky-400">0.00</span></div>
         <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span id="ccPaymentsLabel" class="font-bold text-sm">PAYMENTS (SHIFT 1)</span><span id="ccPayments" class="font-black text-amber-400">0.00</span></div>
         <div class="flex justify-between mt-2 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">LESS: CASH TO COUNTER</span><span class="font-black text-red-400">-<span id="ccGiven">0.00</span></span></div>
@@ -659,35 +718,14 @@ button:active{filter:brightness(1.25)}
         <div class="font-black text-sm mb-1">DAILY REPORT</div><div id="businessDayLine" class="font-black text-[13px] text-amber-300 mb-3"></div>
         <div class="flex gap-2 mb-3"><button onclick="printDailyReport()" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🖨 PRINT REPORT</button><button onclick="shareDailyReport()" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">↗ SHARE REPORT</button></div>
         <div id="closeSummary" class="space-y-1.5 text-sm"></div>
-        <div id="dayCloseAddExpenses" class="hidden mt-4 border-t border-slate-700 pt-3">
-          <div class="font-black text-sm">ADD EXPENSES (DAY CLOSE)</div>
-          <div class="text-[11px] text-slate-400 mt-1">Admin only. Extra expenses paid from drawer cash at day close.</div>
-          <div class="relative mt-2">
-            <input id="dcExpSupplier" placeholder="Supplier / category name" autocomplete="off" oninput="dcExpSupplierInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-            <div id="dcSupplierDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-slate-800 border border-slate-600 rounded-xl overflow-hidden shadow-2xl max-h-44 overflow-y-auto"></div>
+        <div id="dayCloseShortcuts" class="mt-4 border-t border-slate-700 pt-3">
+          <div class="font-black text-sm">OTHER INCOME / ADMIN PAYMENTS</div>
+          <div class="text-[11px] text-slate-400 mt-1">Main entry is in OTHER tab. These shortcuts open the same records - no duplicates. Old ADD EXPENSES entries are Admin Payments.</div>
+          <div class="flex gap-2 mt-3">
+            <button type="button" onclick="openOtherShortcut('income')" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">OTHER INCOME</button>
+            <button type="button" id="closeDayAdminPayBtn" onclick="openOtherShortcut('adminpay')" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">ADMIN PAYMENTS</button>
           </div>
-          <div id="dcExpStaffBox" class="hidden mt-2">
-            <label class="block text-[11px] font-bold text-slate-400 mb-1">STAFF MEMBER</label>
-            <select id="dcExpStaff" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"><option value="">Select staff member</option></select>
-          </div>
-          <input id="dcExpAmount" type="number" inputmode="decimal" placeholder="Amount" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
-          <div id="dcExpPayTypeBox" class="hidden mt-2">
-            <label class="block text-[11px] font-bold text-slate-400 mb-1">PAYMENT TYPE</label>
-            <select id="dcExpPayType" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none"><option value="SHOP BILL">SHOP BILL</option><option value="CASH PAY">CASH PAY</option></select>
-          </div>
-          <input id="dcExpRemark" placeholder="Remark (mandatory for CASH PAY)" autocomplete="off" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-2">
-          <label class="block text-[11px] font-bold text-slate-400 mt-3 mb-1">DIRECT / INDIRECT</label>
-          <select id="dcExpClass" onchange="dcExpClassChanged()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none">
-            <option value="DIRECT">DIRECT</option>
-            <option value="INDIRECT:RENT">INDIRECT:RENT</option>
-            <option value="INDIRECT:SALARY">INDIRECT:SALARY</option>
-            <option value="INDIRECT:UTILITY">INDIRECT:UTILITY</option>
-            <option value="INDIRECT:MESS">INDIRECT:MESS</option>
-            <option value="INDIRECT:MAINTENANCE">INDIRECT:MAINTENANCE</option>
-          </select>
-          <button type="button" id="dcExpSaveBtn" onclick="saveDayCloseExpense()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">ADD EXPENSE</button>
-          <button type="button" id="dcExpCancelBtn" onclick="cancelDcExpEdit()" class="hidden w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">✖ CANCEL EDIT</button>
-          <div id="dcExpList"></div>
+          <div id="dayCloseShortcutSummary" class="mt-3 space-y-1.5 text-sm"></div>
         </div>
         <label class="text-[11px] text-slate-400 font-bold block mt-4">PHYSICAL CASH (IN HAND)</label>
         <input id="physicalCash" type="number" inputmode="decimal" placeholder="Drawer cash excl. counter change" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
@@ -869,7 +907,7 @@ button:active{filter:brightness(1.25)}
   </div>
 </div>
 
-<script src="app.js?v=20261225z151"></script>
+<script src="app.js?v=20261225z152"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
