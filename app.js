@@ -3503,7 +3503,7 @@ function cardLoanReturnsToday(){
   return (CASH.tempPays||[]).filter(e=>e.returned&&returnedMethodOf(e)!=='cash'&&Number(e.returnedT||0)>(CASH.dayStartT||0))
     .reduce((a,e)=>a+Number(e.amount||0),0);
 }
-function cashMain(){ return (CASH.petty||0)+incomeCashTotal()+incomeInvoiceTotal()+(CASH.counter||0)+(CASH.bankToMain||0)+tempIn()-tempOut()-cardLoanReturnsToday()-(CASH.expenses||[]).reduce((a,e)=>a+expCashEffectAmt(e),0); }
+function cashMain(){ return dayOpeningInfo().main+incomeCashTotal()+incomeInvoiceTotal()+(CASH.counter||0)+(CASH.bankToMain||0)+tempIn()-tempOut()-cardLoanReturnsToday()-(CASH.expenses||[]).reduce((a,e)=>a+expCashEffectAmt(e),0); }
 
 const SHOP_CAT='SHOP EXPENSE & PAYMENTS', MESS_CAT='MESS EXPENSE & PAYMENTS', STAFF_CAT='STAFF EXPENSE & PAYMENTS';
 const CATEGORY_SUPPLIERS=[SHOP_CAT,MESS_CAT,STAFF_CAT];
@@ -3882,6 +3882,34 @@ function businessDateLineText(){ return 'BUSINESS DATE ('+fmtBusinessDate()+')';
 function businessDayLine(){ return '📅 '+businessDateLineText(); }
 function updateCashDateTime(){ const b=document.getElementById('businessDayLine'); if(b) b.textContent=businessDayLine(); const hd=document.getElementById('businessDateLine'); if(hd) hd.textContent=businessDateLineText(); const db=document.getElementById('dayOpenBtn'); const dw=document.getElementById('dayOpenTopWrap'); if(dw) dw.classList.toggle('hidden',!CASH.dayOpen); if(db){ db.textContent='✅ DAY OPENED • '+businessDateLineText(); db.style.background='#e0f2fe'; db.style.color='#155e86'; db.style.border='1px solid #7cc4ee'; } const cb=document.getElementById('counterDayOpenBtn'); if(cb) cb.textContent='▶ DAY OPEN • BUSINESS DATE ('+fmtBusinessDate(defaultBusinessDate(Date.now()))+')'; }
 setInterval(updateCashDateTime,1000);
+// Day opening (Muhsin, 2026-12-26): each shift's admin/day opening
+// is its givenCash EXCLUDING carry-forward-in from Shift 1, so the
+// carry is never counted twice. Starting day example: Faroon
+// Shift 1 given 800, Sruthi Shift 2 given 3526 = admin opening
+// 3300 + Faroon closing main 226 carry forward, counter change
+// 300 separate -> opening main 4100, total 4400. Normal carryover
+// day: Shift 1 given = yesterday physical, Shift 2 given = Shift 1
+// closing main, so Shift 2 admin opening is 0 (plus any extra admin
+// cash added at Shift 2 open) and opening main stays Shift 1 given.
+function dayOpeningInfo(){
+  const seen={}, starts=[];
+  todayShiftStarts().slice().sort((a,b)=>Number(a.shift)-Number(b.shift)||a.t-b.t)
+    .forEach(r=>{ const n=Number(r.shift); if(!seen[n]){seen[n]=1;starts.push(r);} });
+  const change=Number(CASH.openingChange||0);
+  if(!starts.length){
+    const amt=Number(CASH.petty||0);
+    return {lines:[{label:'Opening Petty / Main Cash',name:'',shift:0,given:amt,carry:0,amount:amt}],main:amt,change};
+  }
+  const close1=dayShifts().find(d=>Number(d.shift)===1);
+  const carry1=close1?closeMainCash(close1,CASH.openingChange):0;
+  const lines=starts.map(r=>{
+    const given=Number(r.givenCash||0);
+    const carry=(Number(r.shift)===2&&close1)?round2(carry1):0;
+    return {label:String(r.name||('Shift '+r.shift)).toUpperCase(),name:r.name||'',
+      shift:Number(r.shift),given,carry,amount:round2(given-carry)};
+  });
+  return {lines,main:round2(lines.reduce((a,x)=>a+x.amount,0)),change};
+}
 function pettyReport(){
   const shifts=dayShifts();
   let since=CASH.dayStartT||0; const shiftRows=[]; let shiftTotals=0;
@@ -3906,6 +3934,7 @@ function pettyReport(){
       ||todayShiftStarts().find(r=>Number(r.shift)===Number(d.shift||i+1))||null;
     shiftRows.push({n:d.shift?Number(d.shift):i+1,running:false,unified,ctx,payments,tempCredit,cashToCounter,tempLoan,addback,given,cashTotal,
       openingCounterChange:openRecForClose&&openRecForClose.counterChange!=null?Number(openRecForClose.counterChange):closeChangeOf(d,CASH.openingChange),
+      openingGiven:openRecForClose?Number(openRecForClose.givenCash||0):null,
       details:unified?paymentDetailsForCtx(ctx):(d.paymentDetails||[]),
       tempDetails:unified?tempCreditDetailsForCtx(ctx):(d.tempCreditDetails||[]),
       cashier:d.cashier||d.shiftName||'',closedBy:d.closedBy||'',drawerChangeMinus:!!d.drawerChangeMinus,
@@ -3956,7 +3985,8 @@ function pettyReport(){
   // Cash-effect expenses: bank part of split/bank admin payments is
   // in classification totals above, never in drawer/Final Match cash.
   const totalExpCash=round2((CASH.expenses||[]).reduce((a,e)=>a+expCashEffectAmt(e),0));
-  const grand=(CASH.petty||0)+shiftTotals;
+  const opening=dayOpeningInfo();
+  const grand=opening.main+shiftTotals;
   const incomeCash=incomeCashTotal(), incomeInvoice=incomeInvoiceTotal(), incomeBank=incomeBankTotal(), incomeGross=incomeGrossTotal();
   const income=round2(incomeCash+incomeInvoice); // cash + By Invoice only: Final Match / Cash in Hand once; bank income is in bank balance
   const bankToMain=CASH.bankToMain||0, tempCR=tempIn(), tempDB=tempOut();
@@ -4014,8 +4044,9 @@ function pettyReport(){
     return {account:a,label:bankLabel(a),opening:current+payments+toMain-bankIncome-(CASH.dayOpen?0:received),received,bankIncome,payments,adminPayments,toMain,current,closing:current+(CASH.dayOpen?received:0)};
   });
   const reportTotal=cashOfficeMatch+card+totalExpCash-income-bankToMain-tempCR+tempDB; // Final Match unchanged by the Cash-in-Hand add-back
-  const expected=(CASH.petty||0)+system;
-  return {shifts:shiftRows,closedShifts:shifts.length,groups,totalExp,totalExpCash,grand,income,incomeCash,incomeInvoice,incomeBank,incomeGross,adminEntries,adminCashTotal,adminBankTotal,adminTotal:round2(adminCashTotal+adminBankTotal),bankTotalCurrent:bankTotal(),bankToMain,bankToMainDayClose,tempCR,tempDB,cardLoanReturn,cashOffice,cashOfficeMatch,crossDayReturnAddback,tempCreditTotal:shiftRows.reduce((a,x)=>a+Number(x.tempCredit||0),0),loanDetails:shiftRows.flatMap(x=>x.tempDetails||[]),change,floatIn:Number(CASH.openingChange||0),cashTotal:cashOffice+change,cardMag,cardNet,card,system,banks,reportTotal,expected,diff:reportTotal-expected};
+  const expected=opening.main+system;
+  shiftRows.sort((a,b)=>a.n-b.n);
+  return {shifts:shiftRows,openingMain:opening.main,openingLines:opening.lines,closedShifts:shifts.length,groups,totalExp,totalExpCash,grand,income,incomeCash,incomeInvoice,incomeBank,incomeGross,adminEntries,adminCashTotal,adminBankTotal,adminTotal:round2(adminCashTotal+adminBankTotal),bankTotalCurrent:bankTotal(),bankToMain,bankToMainDayClose,tempCR,tempDB,cardLoanReturn,cashOffice,cashOfficeMatch,crossDayReturnAddback,tempCreditTotal:shiftRows.reduce((a,x)=>a+Number(x.tempCredit||0),0),loanDetails:shiftRows.flatMap(x=>x.tempDetails||[]),change,floatIn:Number(CASH.openingChange||0),cashTotal:cashOffice+change,cardMag,cardNet,card,system,banks,reportTotal,expected,diff:reportTotal-expected};
 }
 // Display clamp only: before a shift closes, counter-sale cash used for
 // payments can push the book summary balance below zero. Show 0 instead of
@@ -4043,11 +4074,16 @@ function liveSummaryBalance(R){
 function dailyReportSections(){
   const R=pettyReport(), S=[];
   const sec=(title,rows)=>S.push({title,rows});
-  sec('OPENING',[['Opening Petty / Main Cash (Cash Given to Counter)',CASH.petty],['Counter Change Carry Forward IN (separate, kept in counter)',R.floatIn],['TOTAL CASH (MAIN + COUNTER CHANGE)',(CASH.petty||0)+R.floatIn,1]]);
-  R.shifts.forEach(x=>sec((x.running?'🟢 SHIFT '+x.n+' — '+(x.paused?'LIVE (TEMPORARY CLOSED)':'LIVE'):'🔴 SHIFT '+x.n+' — CLOSED')+(x.cashier?' • '+x.cashier:''),[['Counter Change Carry Forward IN (at shift start)',x.openingCounterChange!=null?x.openingCounterChange:x.change],['Shift Closing Cash (Main Cash)',x.closing],['Main Cash for Next Shift',x.mainCashForNextShift!=null?x.mainCashForNextShift:x.closing],['Counter Change Carry Forward OUT',x.counterChangeCarryForward!=null?x.counterChangeCarryForward:x.change],['Total Cash',x.totalCash!=null?x.totalCash:(x.closing+x.change),1],['Card - Magnetic (RAK Bank)',x.cardMag],['Card - Network (Mashreq)',x.cardNet],['Total Card Sale',x.card],[paymentsLabel(x.n),x.payments],...(x.details||[]).map(d=>['  '+d.label,d.amount]),['Temp Credit (Give Loan)',x.tempCredit||0],...(x.tempDetails||[]).map(d=>['  '+d.label,d.amount]),['System Sale',x.system],[cashToCounterLabel(x.n),-(x.cashToCounter||0)],['Temp Loan (Get Cash Loan)',-(x.tempLoan||0)],...(!x.running&&x.expectedMainCash!=null?[['Expected Main Cash',x.expectedMainCash]]:[]),['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Difference',x.status||'LIVE',1,'status'],['Cashier: '+(x.cashier||'-'),x.cashier||'-',0,'status'],...(x.closedBy?[['Closed By: '+x.closedBy,x.closedBy,0,'status']]:[])]));
+  sec('OPENING BALANCE',[...(R.openingLines||[]).map(x=>[x.label,x.amount]),['Counter Change',R.floatIn],['OPENING MAIN CASH TOTAL',R.openingMain,1],['TOTAL CASH (MAIN + COUNTER CHANGE)',R.openingMain+R.floatIn,1]]);
+  R.shifts.forEach(x=>{ const ol=(R.openingLines||[]).find(o=>o.shift===x.n);
+    sec((x.cashier?String(x.cashier).toUpperCase()+' ':'SHIFT '+x.n+' ')+(x.running?'SHIFT REPORT — LIVE':'SHIFT CLOSING REPORT'),[...(ol?[['Admin Opening',ol.amount],...(ol.carry?[['Carry Forward',ol.carry]]:[])]:[]),['Counter Change',x.openingCounterChange!=null?x.openingCounterChange:x.change],['Shift Closing Cash (Main Cash)',x.closing],['Main Cash for Next Shift',x.mainCashForNextShift!=null?x.mainCashForNextShift:x.closing],['Counter Change Carry Forward OUT',x.counterChangeCarryForward!=null?x.counterChangeCarryForward:x.change],['Total Cash',x.totalCash!=null?x.totalCash:(x.closing+x.change),1],['Card - Magnetic (RAK Bank)',x.cardMag],['Card - Network (Mashreq)',x.cardNet],['Total Card Sale',x.card],[paymentsLabel(x.n),x.payments],...(x.details||[]).map(d=>['  '+d.label,d.amount]),['Temp Credit (Give Loan)',x.tempCredit||0],...(x.tempDetails||[]).map(d=>['  '+d.label,d.amount]),['System Sale',x.system],[cashToCounterLabel(x.n),-(x.cashToCounter||0)],['Temp Loan (Get Cash Loan)',-(x.tempLoan||0)],...(!x.running&&x.expectedMainCash!=null?[['Expected Main Cash',x.expectedMainCash]]:[]),['SHIFT '+x.n+' CASH TOTAL',x.total,1],['Difference',x.status||'LIVE',1,'status'],['Cashier: '+(x.cashier||'-'),x.cashier||'-',0,'status'],...(x.closedBy?[['Closed By: '+x.closedBy,x.closedBy,0,'status']]:[])]); });
   const startDiffs=shiftStartDiffs();
   if(startDiffs.length) sec('SHIFT START DIFFERENCE',startDiffs.map(r=>[shiftStartDiffLine(r),Number(r.startDiff)<0?'SHORT':'EXCESS',1,'status']));
   sec('GRAND TOTAL',[['Opening Balance + Shift Totals',dispBal(R.grand),1]]);
+  sec('ADMIN BANK CASH (BANK TO SHOP)',[...((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>[bankLabel(e.account)+bankMainEntryDestLabel(e)+adminSuffix(e),e.amount]):[['No entries',0]]),
+    ...(R.bankToMainDayClose?[['  of which MAIN / DAY CLOSE CASH (included in total once)',R.bankToMainDayClose,1]]:[]),
+    ['BANK TO SHOP (CASH) TOTAL',R.bankToMain,1]]);
+
   R.groups.forEach(g=>{ const list=isAdminLike()?g.list:g.list.filter(e=>!isAdminPaymentExpense(e));
     sec(expenseGroupLabel(g.name),list.length?[...list.map(e=>[expenseLabel(e),e.amount]),[g.name+' TOTAL',g.total,1]]:[['No entries',0]]); });
   sec('EXPENSE SUMMARY',[['DIRECT EXPENSE TOTAL',expenseDirectTotal(R),1],['INDIRECT EXPENSE TOTAL',expenseIndirectTotal(R),1],['EXPENSE TOTAL',R.totalExp,1],...(isAdminLike()?[['Less: Admin Payments (Admin Day Shift) paid by Bank (not from cash)',-R.adminBankTotal]]:[]),['CASH EXPENSES TOTAL',R.totalExpCash,1],['TOTAL CASH - CASH EXPENSES',dispBal(R.grand-R.totalExpCash),1]]);
@@ -4063,9 +4099,6 @@ function dailyReportSections(){
       ['ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',R.adminCashTotal,1],['ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',R.adminBankTotal,1],
       ['ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',R.adminTotal,1]]);
   }
-  sec('BANK TO SHOP (CASH)',[...((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>[bankLabel(e.account)+bankMainEntryDestLabel(e)+adminSuffix(e),e.amount]):[['No entries',0]]),
-    ...(R.bankToMainDayClose?[['  of which MAIN / DAY CLOSE CASH (included in total once)',R.bankToMainDayClose,1]]:[]),
-    ['BANK TO SHOP (CASH) TOTAL',R.bankToMain,1]]);
   const cr=(CASH.tempLoans||[]).filter(e=>!e.repaid), db=(CASH.tempPays||[]).filter(e=>!e.returned);
   sec('🫴 LOAN TO GIVE - CARRY FORWARD',[...(cr.length?cr.map(e=>[(displayCounterName(e.name)||'Get Cash Loan')+adminSuffix(e),e.amount]):[['No entries',0]]),['LOAN TO GIVE TOTAL',R.tempCR,1]]);
   sec('🤲 LOAN TO GET - CARRY FORWARD',[...(db.length?db.map(e=>[(loanDisplayName(e)||'Give Loan')+adminSuffix(e),e.amount]):[['No entries',0]]),['LOAN TO GET TOTAL',R.tempDB,1]]);
@@ -4074,7 +4107,7 @@ function dailyReportSections(){
     sec(b.label,[['Opening Balance',b.opening],['Bank Received (Card)',b.received],['Other Income (Bank)',b.bankIncome||0],['Bank Payments',-b.payments],...(isAdminLike()?[['  of which Admin Payments (Admin Day Shift, Bank)',-(b.adminPayments||0)]]:[]),['Bank to Shop (Cash)',-b.toMain],[b.label+' BALANCE',b.closing,1]]); });
   sec('TOTAL BANK BALANCE',[...R.banks.map(b=>[b.label,b.closing]),['TOTAL BANK BALANCE',R.banks.reduce((a,b)=>a+b.closing,0),1]]);
   sec('SALE SUMMARY',[['Cash Sale (Shift Totals)',R.shifts.reduce((a,x)=>a+(x.cashTotal!=null?x.cashTotal:x.total),0)],['Card Sale - Magnetic (RAK Bank)',R.cardMag],['Card Sale - Network (Mashreq)',R.cardNet],['TOTAL CARD SALE',R.card,1],['TOTAL SALE (CASH + CARD)',R.shifts.reduce((a,x)=>a+(x.cashTotal!=null?x.cashTotal:x.total),0)+R.card,1],['TOTAL SYSTEM SALE',R.system,1]]);
-  sec('CASH SUMMARY',[['Opening Petty / Main Cash (Cash Given to Counter)',CASH.petty],['Grand Total Cash',dispBal(R.grand)],['Less: Payments (Cash)',-R.totalExpCash],['Add: Other Income (Cash + By Invoice)',R.income],['Add: Bank to Shop (Cash)',R.bankToMain],['Add: Loan To Give (Get Cash Loan)',R.tempCR],['Less: Loan To Get (Give Loan)',-R.tempDB],...(R.crossDayReturnAddback?[['Add: Give Back Loan (previous-day loan)',R.crossDayReturnAddback]]:[]),['Main Cash in Hand (excl. counter change)',dispBal(R.cashOffice)],['Counter Change Carry Forward OUT (separate)',R.change],['TOTAL CASH',dispBal(R.cashTotal),1]]);
+  sec('CASH SUMMARY',[['Opening Balance (Main Cash)',R.openingMain],['Grand Total Cash',dispBal(R.grand)],['Less: Payments (Cash)',-R.totalExpCash],['Add: Other Income (Cash + By Invoice)',R.income],['Add: Bank to Shop (Cash)',R.bankToMain],['Add: Loan To Give (Get Cash Loan)',R.tempCR],['Less: Loan To Get (Give Loan)',-R.tempDB],...(R.crossDayReturnAddback?[['Add: Give Back Loan (previous-day loan)',R.crossDayReturnAddback]]:[]),['Main Cash in Hand (excl. counter change)',dispBal(R.cashOffice)],['Counter Change Carry Forward OUT (separate)',R.change],['TOTAL CASH',dispBal(R.cashTotal),1]]);
   const dc=dayCloseReportInfo(R);
   sec('DAY CLOSE',[...(isAdminLike()?[
     ['ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',dc.total,1],
@@ -4088,7 +4121,7 @@ function dailyReportSections(){
       ['Physical Difference ('+dc.status+')',dc.status+(dc.status==='MATCHED'?'':' AED '+fmt(Math.abs(dc.diff))),1,'status'],
       ['Opening Petty (Next Day) - Physical Main Cash',dc.phys,1]]:[])]);
   const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED':Math.abs(R.diff)<0.005?'MATCHED':R.diff<0?'SHORT AED '+fmt(-R.diff)+' - CHECK LOAN GIVEN (GIVE LOAN)':'EXCESS AED '+fmt(R.diff)+' - CHECK CASH LOAN TAKEN (GET CASH LOAN)';
-  sec('FINAL MATCH',[['Main Cash in Hand (excl. counter change)',R.cashOffice],['Add: Bank Received',R.card],['Add: Payments (Cash)',R.totalExpCash],['Less: Other Income (Cash + By Invoice)',-R.income],['Less: Bank to Shop (Cash)',-R.bankToMain],['Less: Loan To Give (Get Cash Loan)',-R.tempCR],['Add: Loan To Get (Give Loan)',R.tempDB],...(R.crossDayReturnAddback?[['Less: Give Back Loan (previous-day loan)',-R.crossDayReturnAddback]]:[]),['TOTAL',R.reportTotal,1],['Opening Petty / Main Cash (Cash Given to Counter)',CASH.petty],['Add: Total System Sale',R.system],['TOTAL',R.expected,1],['STATUS',status,1,'status']]);
+  sec('FINAL MATCH',[['Main Cash in Hand (excl. counter change)',R.cashOffice],['Add: Bank Received',R.card],['Add: Payments (Cash)',R.totalExpCash],['Less: Other Income (Cash + By Invoice)',-R.income],['Less: Bank to Shop (Cash)',-R.bankToMain],['Less: Loan To Give (Get Cash Loan)',-R.tempCR],['Add: Loan To Get (Give Loan)',R.tempDB],...(R.crossDayReturnAddback?[['Less: Give Back Loan (previous-day loan)',-R.crossDayReturnAddback]]:[]),['TOTAL',R.reportTotal,1],['Opening Balance (Main Cash)',R.openingMain],['Add: Total System Sale',R.system],['TOTAL',R.expected,1],['STATUS',status,1,'status']]);
   return {R,S,status,date:new Date()};
 }
 function dayLoanDetails(d){
@@ -4678,12 +4711,14 @@ function renderCash(){
     const line=(k,v,bold)=>`<div class="flex justify-between gap-3 ${bold?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span class="shrink-0">AED ${fmt(v)}</span></div>`;
     const sub=(k,v)=>`<div class="flex justify-between gap-3 text-[13px] text-slate-300 pl-4"><span>${k}</span><span class="shrink-0">AED ${fmt(v)}</span></div>`;
     const head=t=>`<div class="font-black text-[11px] tracking-widest text-slate-400 pt-3">${t}</div>`;
-    let h=head('OPENING')+line('Opening Petty / Main Cash (Cash Given to Counter)',CASH.petty)+line('Counter Change Carry Forward IN (separate, kept in counter)',R.floatIn)+line('TOTAL CASH (MAIN + COUNTER CHANGE)',(CASH.petty||0)+R.floatIn,true);
+    let h=head('OPENING BALANCE')+(R.openingLines||[]).map(x=>line(x.label,x.amount)).join('')+line('Counter Change',R.floatIn)+line('OPENING MAIN CASH TOTAL',R.openingMain,true)+line('TOTAL CASH (MAIN + COUNTER CHANGE)',R.openingMain+R.floatIn,true);
     R.shifts.forEach(x=>{
       // Full Close Day summary: no cashier name here (cashier shows on the
       // shift close summary / close page and in the report shift section).
-      h+=head((x.running?'🟢 SHIFT '+x.n+' — '+(x.paused?'LIVE (TEMPORARY CLOSED)':'LIVE'):'🔴 SHIFT '+x.n+' — CLOSED'))
-        +sub('Counter Change Carry Forward IN (at shift start)',x.openingCounterChange!=null?x.openingCounterChange:x.change)
+      const ol=(R.openingLines||[]).find(o=>o.shift===x.n);
+      h+=head((x.cashier?String(x.cashier).toUpperCase()+' ':'SHIFT '+x.n+' ')+(x.running?'SHIFT REPORT — LIVE':'SHIFT CLOSING REPORT'))
+        +(ol?sub('Admin Opening',ol.amount)+(ol.carry?sub('Carry Forward',ol.carry):''):'')
+        +sub('Counter Change',x.openingCounterChange!=null?x.openingCounterChange:x.change)
         +sub('Shift Closing Cash (Main Cash)',x.closing)
         +sub('Main Cash for Next Shift',x.mainCashForNextShift!=null?x.mainCashForNextShift:x.closing)
         +sub('Counter Change Carry Forward OUT',x.counterChangeCarryForward!=null?x.counterChangeCarryForward:x.change)
@@ -4701,6 +4736,10 @@ function renderCash(){
     });
     shiftStartDiffs().forEach(r=>{ h+=`<div class="font-black text-[13px] ${Number(r.startDiff)<0?'text-red-400':'text-amber-400'} pt-2">⚠️ ${escHtml(shiftStartDiffLine(r))}</div>`; });
     h+=line('GRAND TOTAL',dispBal(R.grand),true);
+    h+=head('ADMIN BANK CASH (BANK TO SHOP)')
+      +((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>sub(escHtml(bankLabel(e.account)+bankMainEntryDestLabel(e)+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
+      +(R.bankToMainDayClose?line('  of which MAIN / DAY CLOSE CASH (included in total once)',R.bankToMainDayClose,true):'')
+      +line('BANK TO SHOP (CASH) TOTAL',R.bankToMain,true);
     h+=head('EXPENSES');
     R.groups.forEach(g=>{
       h+=`<div class="font-black text-[12px] tracking-widest text-slate-300 pt-2">${expenseGroupLabel(g.name)}</div>`;
@@ -4726,10 +4765,6 @@ function renderCash(){
       +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',R.adminCashTotal,true)
       +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',R.adminBankTotal,true)
       +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',R.adminTotal,true):'')
-      +head('BANK TO SHOP (CASH)')
-      +((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>sub(escHtml(bankLabel(e.account)+bankMainEntryDestLabel(e)+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
-      +(R.bankToMainDayClose?line('  of which MAIN / DAY CLOSE CASH (included in total once)',R.bankToMainDayClose,true):'')
-      +line('BANK TO SHOP (CASH) TOTAL',R.bankToMain,true)
       +head('🫴 LOAN TO GIVE - CARRY FORWARD')
       +((CASH.tempLoans||[]).filter(e=>!e.repaid).length?(CASH.tempLoans||[]).filter(e=>!e.repaid).map(e=>sub(escHtml((displayCounterName(e.name)||'Get Cash Loan')+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
       +line('LOAN TO GIVE TOTAL',R.tempCR,true)
@@ -4766,7 +4801,7 @@ function renderCash(){
       +line('Less: Loan To Give (Get Cash Loan)',-R.tempCR)+line('Add: Loan To Get (Give Loan)',R.tempDB)
       +(R.crossDayReturnAddback?line('Less: Give Back Loan (previous-day loan)',-R.crossDayReturnAddback):'')
       +line('TOTAL',R.reportTotal,true)
-      +line('Opening Balance (Cash Given to Counter)',CASH.petty)
+      +line('Opening Balance (Main Cash)',R.openingMain)
       +line('Add: Total System Sale',R.system)+line('TOTAL',R.expected,true)
       +`<div class="text-center font-black rounded-xl py-3 mt-3 ${status.includes('MATCHED')?'bg-emerald-600':status.includes('SHORT')?'bg-red-700':status.includes('EXCESS')?'bg-amber-500 text-slate-900':'bg-slate-700'}">${status}</div>`;
     cs.innerHTML=h;
@@ -8082,7 +8117,7 @@ function closeDay(){
   // Deep-copy snapshot arrays/objects so later edits never alias the
   // live entry objects (expenses are reassigned below, objects shared).
   const snapshot=JSON.parse(JSON.stringify({petty:CASH.petty||0,income:incomeCashTotal(),counter:CASH.counter||0,expenses:CASH.expenses||[],incomes:CASH.incomes||[],transfers:CASH.transfers||[],bankToMain:CASH.bankToMain||0,bankMainEntries:CASH.bankMainEntries||[],openingChange:CASH.openingChange||0,counterAdds:CASH.counterAdds||[],shiftStarts:CASH.shiftStarts||[],adminShiftOpenings:CASH.adminShiftOpenings||[],carryMismatch:CASH.carryMismatch||null,businessDate:businessDateStr(),dayStartT:CASH.dayStartT||0,lastCounterCloseT:CASH.lastCounterCloseT||0}));
-  CASH.days=[...(CASH.days||[]),{date:fmtBusinessDate(),businessDate:businessDateStr(),businessDayT:businessDayT(),petty:CASH.petty||0,income:incomeCashTotal(),incomeCash:R.incomeCash,incomeInvoice:R.incomeInvoice,incomeBank:R.incomeBank,incomeGross:R.incomeGross,adminCashTotal:R.adminCashTotal,adminBankTotal:R.adminBankTotal,adminTotal:R.adminTotal,totalExpCash:R.totalExpCash,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,physicalMainCash:pst.phys,mainCashSeparate:true,mainCashOnly:true,counterChangeIn:Number(CASH.openingChange||0),counterChangeCarryForward:carryChange,totalCash:round2(pst.phys+carryChange),addExpensesTotal,bankToMain:R.bankToMain,bankToMainDayClose:R.bankToMainDayClose,expectedCash,expectedMainCash:expectedCash,physicalDiff,physicalStatus,openingPettyNext:pst.phys,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,bankMagBalance:CASH.bankMagBalance,bankNetBalance:CASH.bankNetBalance,bankBalance:bankTotal(),openingChange:CASH.openingChange||0,counterChange:carryChange,loanDetails:R.loanDetails,report:{grand:R.grand,totalExp:R.totalExp,totalExpCash:R.totalExpCash,incomeCash:R.incomeCash,incomeInvoice:R.incomeInvoice,incomeBank:R.incomeBank,incomeGross:R.incomeGross,adminCashTotal:R.adminCashTotal,adminBankTotal:R.adminBankTotal,adminTotal:R.adminTotal,cashOffice:R.cashOffice,cashTotal:R.cashTotal,system:R.system,reportTotal:R.reportTotal,expected:R.expected,diff:R.diff,tempCR:R.tempCR,tempDB:R.tempDB,crossDayReturnAddback:R.crossDayReturnAddback,tempCreditTotal:R.tempCreditTotal,addExpensesTotal,bankToMain:R.bankToMain,bankToMainDayClose:R.bankToMainDayClose,expectedCash,expectedMainCash:expectedCash,physicalMainCash:pst.phys,counterChangeCarryForward:carryChange,totalCash:round2(pst.phys+carryChange),physicalDiff,physicalStatus,openingPettyNext:pst.phys},t:Date.now(),snapshot}];
+  CASH.days=[...(CASH.days||[]),{date:fmtBusinessDate(),businessDate:businessDateStr(),businessDayT:businessDayT(),petty:R.openingMain,openingLines:R.openingLines,income:incomeCashTotal(),incomeCash:R.incomeCash,incomeInvoice:R.incomeInvoice,incomeBank:R.incomeBank,incomeGross:R.incomeGross,adminCashTotal:R.adminCashTotal,adminBankTotal:R.adminBankTotal,adminTotal:R.adminTotal,totalExpCash:R.totalExpCash,counter:CASH.counter||0,expense:totalExp,main:cashMain(),physicalCash:pst.phys,physicalMainCash:pst.phys,mainCashSeparate:true,mainCashOnly:true,counterChangeIn:Number(CASH.openingChange||0),counterChangeCarryForward:carryChange,totalCash:round2(pst.phys+carryChange),addExpensesTotal,bankToMain:R.bankToMain,bankToMainDayClose:R.bankToMainDayClose,expectedCash,expectedMainCash:expectedCash,physicalDiff,physicalStatus,openingPettyNext:pst.phys,card:dayCard,cardMag:dayCardMag,cardNet:dayCardNet,bankMagBalance:CASH.bankMagBalance,bankNetBalance:CASH.bankNetBalance,bankBalance:bankTotal(),openingChange:CASH.openingChange||0,counterChange:carryChange,loanDetails:R.loanDetails,report:{grand:R.grand,totalExp:R.totalExp,totalExpCash:R.totalExpCash,incomeCash:R.incomeCash,incomeInvoice:R.incomeInvoice,incomeBank:R.incomeBank,incomeGross:R.incomeGross,adminCashTotal:R.adminCashTotal,adminBankTotal:R.adminBankTotal,adminTotal:R.adminTotal,cashOffice:R.cashOffice,cashTotal:R.cashTotal,system:R.system,reportTotal:R.reportTotal,expected:R.expected,diff:R.diff,tempCR:R.tempCR,tempDB:R.tempDB,crossDayReturnAddback:R.crossDayReturnAddback,tempCreditTotal:R.tempCreditTotal,addExpensesTotal,bankToMain:R.bankToMain,bankToMainDayClose:R.bankToMainDayClose,expectedCash,expectedMainCash:expectedCash,physicalMainCash:pst.phys,counterChangeCarryForward:carryChange,totalCash:round2(pst.phys+carryChange),physicalDiff,physicalStatus,openingPettyNext:pst.phys},t:Date.now(),snapshot}];
   // Next opening petty = physical MAIN cash; counter change carries
   // forward OUT separately as next day carry forward IN. No drift.
   CASH.petty=pst.phys; CASH.openingChange=carryChange; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.counterAdds=[]; CASH.shiftStarts=[]; CASH.adminShiftOpenings=[]; CASH.carryMismatch=null; CASH.businessDate=''; CASH.lastCounterCloseT=Date.now();
