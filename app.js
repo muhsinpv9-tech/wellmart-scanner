@@ -4210,15 +4210,26 @@ function pettyReport(){
       total,cardMag:Number(d.cardMag||0),cardNet:Number(d.cardNet||0),card:Number(d.card||0),
       system:Number(d.system||0),status:d.status||''});
     shiftTotals+=cashTotal; since=d.t; });
-  // Running/paused shift, named by its real shift number (not closes+1).
-  // A temporary adminWork shift is not a normal running shift: it only
-  // appears here for the admin who is working in it, so its entries
-  // tally in the admin view and staff never see the temporary open.
-  const openRec=activeShiftRec()||pausedShiftRecs()[0]||null;
-  const awRec=adminWorkRec();
+  // Running/paused shifts, named by their real shift numbers (not
+  // closes+1). EVERY open shift gets a row regardless of the
+  // viewer's context (ADMIN SHIFT / picker / VIEW / EDIT / OPEN /
+  // staff): the active counter, a paused (temporary closed) shift
+  // beside it, and - for admin only - a temporary adminWork open
+  // even when admin is not currently working in it. Staff never
+  // see a temporary admin open. Previously only the first
+  // active-or-paused shift plus the shift admin was working in
+  // (ADMIN_WORK) got a row, so e.g. Shift 1 LIVE vanished from
+  // Close Day in ADMIN SHIFT mode and its tally came and went
+  // with the admin context.
   const runningRecs=[];
-  if(CASH.dayOpen&&openRec) runningRecs.push(openRec);
-  if(CASH.dayOpen&&awRec&&!isShiftClosed(awRec)&&!runningRecs.some(r=>r.t===awRec.t)) runningRecs.push(awRec);
+  if(CASH.dayOpen) todayShiftStarts().forEach(rec=>{
+    const n=Number(rec.shift);
+    if(n!==1&&n!==2) return;
+    if(isShiftClosed(rec)) return;
+    if(rec.adminWork&&!isAdminLike()) return; // temporary open: admin only
+    if(runningRecs.some(r=>Number(r.shift)===n)) return; // one row per shift
+    runningRecs.push(rec);
+  });
   if(runningRecs.length){
     runningRecs.forEach(rec=>{
       const ctx=ctxForRec(rec,null), calc=shiftCalc(ctx);
@@ -4806,6 +4817,51 @@ function closeDayModelLive(R){
   (R.shifts||[]).forEach(x=>{ shifts[x.n]={...x,
     bankEntries:(CASH.bankMainEntries||[]).filter(e=>e&&!e.dayCloseBank&&entryShiftNo(e)===Number(x.n))
       .map(e=>({label:bankLabel(e.account)+' - Bank to Shop (Cash)'+adminSuffix(e),amount:Number(e.amount||0)}))}; });
+  // Section visibility follows the shift record, never the admin
+  // context or the entry total (z173): every OPEN (live/paused/
+  // temporary admin open, admin only) or CLOSED Shift 1/2 shows
+  // its button in Close Day - in ADMIN SHIFT mode too - even if
+  // pettyReport produced no row for it (e.g. dayOpen flag off);
+  // a NOT OPEN shift (no start record today) never shows, so a
+  // legacy running row with no start record is dropped here
+  // (its money stays in the DAY CLOSE totals from pettyReport).
+  // A closed legacy close with no start record still shows.
+  [1,2].forEach(n=>{
+    const rec=shiftStartRec(n);
+    if(!rec){
+      if(shifts[n]&&shifts[n].running) delete shifts[n];
+      return;
+    }
+    if(rec.adminWork&&!isShiftClosed(rec)&&!isAdminLike()){
+      delete shifts[n]; return; // temporary admin open: staff never see it
+    }
+    if(shifts[n]) return;
+    const close=shiftCloseRec(rec), ctx=ctxForRec(rec,close?close.t:null);
+    const calc=shiftCalc(ctx);
+    shifts[n]={n,running:!close,paused:!!rec.paused,unified:true,ctx,
+      payments:calc.payments,tempCredit:calc.tempCredit,cashToCounter:calc.cashToCounter,
+      tempLoan:calc.tempLoan,addback:calc.addback,given:calc.given,
+      details:paymentDetailsForCtx(ctx),tempDetails:tempCreditDetailsForCtx(ctx),
+      incomeDetails:shiftIncomeDetails(ctx),invoiceDetails:shiftInvoiceDetails(ctx),
+      bankPayDetails:shiftBankPayDetails(ctx),getLoanDetails:shiftGetLoanDetails(ctx),
+      bankEntries:(CASH.bankMainEntries||[]).filter(e=>e&&!e.dayCloseBank&&entryShiftNo(e)===n)
+        .map(e=>({label:bankLabel(e.account)+' - Bank to Shop (Cash)'+adminSuffix(e),amount:Number(e.amount||0)})),
+      cashier:rec.name||'',closedBy:close?(close.closedBy||''):'',
+      openingCounterChange:rec.counterChange!=null?Number(rec.counterChange):finalChange(),
+      change:rec.counterChange!=null?Number(rec.counterChange):finalChange(),
+      closing:close?closeMainCash(close,CASH.openingChange):0,
+      closingMainCash:close?closeMainCash(close,CASH.openingChange):0,
+      mainCashForNextShift:close?closeMainCash(close,CASH.openingChange):0,
+      counterChangeCarryForward:close?closeChangeOf(close,CASH.openingChange)
+        :(rec.counterChange!=null?Number(rec.counterChange):finalChange()),
+      totalCash:close?closeTotalCash(close,CASH.openingChange)
+        :(rec.counterChange!=null?Number(rec.counterChange):finalChange()),
+      cardMag:close?Number(close.cardMag||0):0,cardNet:close?Number(close.cardNet||0):0,
+      card:close?Number(close.card||0):0,system:close?Number(close.system||0):0,
+      total:close?Number(close.total||0):windowAddback(null,null,false,ctx),
+      status:close?(close.status||'CLOSED')
+        :(rec.adminWork?'ADMIN WORK':(rec.paused?'LIVE (TEMPORARY CLOSED)':'LIVE'))};
+  });
   const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED'
     :Math.abs(R.diff)<0.005?'✅ MATCHED':R.diff<0?'🔴 SHORT AED '+fmt(-R.diff)+' - CHECK LOAN GIVEN (GIVE LOAN)'
     :'🟡 EXCESS AED '+fmt(R.diff)+' - CHECK CASH LOAN TAKEN (GET CASH LOAN)';
@@ -4951,13 +5007,22 @@ function closeDayModelDay(d,workingExpenses){
 }
 function closeDayShiftPanel(M,n){
   const x=M.shifts[n]; if(!x) return '';
-  const meaningful=[x.openingCounterChange,x.change,x.closing,x.mainCashForNextShift,
-    x.counterChangeCarryForward,x.totalCash,x.cardMag,x.cardNet,x.card,x.payments,
-    x.tempCredit,x.system,x.cashToCounter,x.tempLoan,x.expectedMainCash,x.total]
-    .some(v=>cdNz(v))||(x.details||[]).some(d=>cdNz(d.amount))
-    ||(x.tempDetails||[]).some(d=>cdNz(d.amount))||(x.bankEntries||[]).some(d=>cdNz(d.amount))||(x.incomeDetails||[]).some(d=>cdNz(d.amount))||(x.invoiceDetails||[]).some(d=>cdNz(d.amount))
-    ||x.closedBy||x.status||(M.startDiffs||[]).some(r=>Number(r.shift)===n)
-    ||(M.openingLines||[]).some(o=>o.label.endsWith('(SHIFT '+n+')')&&(cdNz(o.amount)||cdNz(o.carry)));
+  // Entry-based only: opening/counter-change figures and a LIVE
+  // status alone are not entries (they made the No entries branch
+  // unreachable). A closed shift's closing figures / Closed By /
+  // Difference are its report, so they count.
+  // cashToCounter is excluded: it includes the opening givenCash,
+  // so a live shift with only its opening would never say
+  // No entries. Bank-to-shop / counter adds still surface via
+  // bankEntries / their detail lines.
+  const meaningful=[x.closing,x.mainCashForNextShift,x.cardMag,x.cardNet,x.card,
+    x.payments,x.tempCredit,x.system,x.tempLoan,x.total]
+    .some(v=>cdNz(v))
+    ||[x.details,x.tempDetails,x.bankEntries,x.incomeDetails,x.invoiceDetails,
+      x.bankPayDetails,x.getLoanDetails]
+      .some(list=>(list||[]).some(d=>cdNz(d.amount)))
+    ||(!x.running&&(x.closedBy||x.status))
+    ||(M.startDiffs||[]).some(r=>Number(r.shift)===n);
   // Shift OPEN/LIVE or CLOSED: section always shows (button
   // included); expand with no entries says No entries. Only
   // NOT OPEN (no shift record at all) hides the section.
