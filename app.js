@@ -1822,7 +1822,15 @@ let ADMIN_ENTRY=null;
 // context, physical-cash input preserved, and the shortcuts row kept
 // at the same viewport position (anchored, so report growth above it
 // after a save does not move the user's place).
-let CLOSE_DAY_RETURN=null; // {kind:'income'|'adminpay'|'bankmain',scrollTop,anchorDelta,physicalCash,adminEntry}
+let CLOSE_DAY_RETURN=null; // {kind:'income'|'adminpay'|'bankmain',scrollTop,anchorDelta,physicalCash,adminEntry,pageTab}
+// z165 Close Day page tabs (OPENING/ADMIN SHIFT/SHIFT 1/SHIFT 2/BANK/
+// DAY CLOSE, default DAY CLOSE). State persists across re-renders and
+// shortcut save/cancel return; physical draft is the static input.
+let CLOSE_DAY_PAGE_TAB='dayclose';
+function setCloseDayPageTab(tab){
+  if(!['opening','admin','shift1','shift2','bank','dayclose'].includes(tab)) return;
+  CLOSE_DAY_PAGE_TAB=tab; renderCash();
+}
 function closeDayReturnTab(kind){ return kind==='income'?'income':kind==='adminpay'?'main':'bank'; }
 function captureCloseDayReturn(kind){
   const box=document.getElementById('pettyScreen');
@@ -1832,13 +1840,14 @@ function captureCloseDayReturn(kind){
     scrollTop:box?box.scrollTop:0,
     anchorDelta:(box&&anchor)?anchor.getBoundingClientRect().top-box.getBoundingClientRect().top:null,
     physicalCash:phys?phys.value:'',
-    adminEntry:ADMIN_ENTRY};
+    adminEntry:ADMIN_ENTRY,pageTab:CLOSE_DAY_PAGE_TAB};
 }
 function clearCloseDayReturn(){ CLOSE_DAY_RETURN=null; paintCloseDayReturnUI(); }
 function returnToCloseDay(kind){
   if(!CLOSE_DAY_RETURN||CLOSE_DAY_RETURN.kind!==kind) return false;
   const r=CLOSE_DAY_RETURN; CLOSE_DAY_RETURN=null;
   if(isAdminLike()&&!adminShiftContext()) ADMIN_ENTRY=r.adminEntry==='admin'?'admin':ADMIN_ENTRY;
+  if(r.pageTab) CLOSE_DAY_PAGE_TAB=r.pageTab;
   CASH_TAB='close'; CASH_TAB_FORCE=false;
   applyCashTabPermissions(); renderCash();
   const phys=document.getElementById('physicalCash');
@@ -1849,7 +1858,7 @@ function returnToCloseDay(kind){
     const box=document.getElementById('pettyScreen');
     const anchor=document.getElementById('dayCloseShortcuts');
     if(!box) return;
-    if(anchor&&r.anchorDelta!=null)
+    if(anchor&&anchor.offsetParent!==null&&r.anchorDelta!=null)
       box.scrollTop+=(anchor.getBoundingClientRect().top-box.getBoundingClientRect().top)-r.anchorDelta;
     else box.scrollTop=r.scrollTop||0;
   };
@@ -1905,7 +1914,7 @@ function ensureCloseDayShortcutButtons(){
     bankBtn.type='button'; bankBtn.id='closeDayBankMainBtn';
     bankBtn.textContent='BANK TO SHOP (CASH)';
     bankBtn.className='flex-1 py-3 rounded-full font-black text-xs';
-    bankBtn.style.cssText='background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc';
+    bankBtn.style.cssText='background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc;min-width:140px';
     bankBtn.onclick=()=>openCloseDayBankToShop();
     adminBtn.parentElement.appendChild(bankBtn);
     const head=document.querySelector('#dayCloseShortcuts > div');
@@ -1920,6 +1929,17 @@ function enterAdminShift(){
   if(!isAdminLike()) return;
   ADMIN_ENTRY='admin'; CASH_TAB='main'; CASH_TAB_FORCE=false;
   showScreen('pettyScreen'); renderCash();
+}
+// z165 DAY SALE HISTORY: 4th card beside SHIFT 1 / SHIFT 2 / ADMIN
+// SHIFT in the admin entry picker. Opens ADMIN SHIFT > Close Day
+// scrolled to the DAY SALE HISTORY list; tapping a day opens it
+// read-only in the same 6-tab Close Day layout, Back returns here.
+function openDaySaleHistory(){
+  if(!isAdminLike()) return;
+  ADMIN_ENTRY='admin'; CASH_TAB='close'; CASH_TAB_FORCE=false;
+  showScreen('pettyScreen'); applyCashTabPermissions(); renderCash();
+  const h=document.getElementById('dayHistoryHeading')||document.getElementById('dayHistory');
+  if(h) setTimeout(()=>h.scrollIntoView({behavior:'smooth',block:'start'}),60);
 }
 function exitToShiftPicker(){ ADMIN_ENTRY=null; CASH_TAB_FORCE=false; renderCash(); }
 function pettyBack(){
@@ -1970,6 +1990,12 @@ function renderAdminShiftPicker(){
         <div class="min-w-0"><div class="font-black text-base">ADMIN SHIFT</div>
         <div class="text-[11px] text-slate-400 mt-0.5">Admin Payments, Other, Bank, Close Counter, Close Day</div></div>
         <button type="button" onclick="enterAdminShift()" class="px-5 py-3 rounded-full font-black text-[12px] shrink-0" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">OPEN</button>
+      </div></div>`
+    +`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-4">
+      <div class="flex justify-between gap-2 items-center">
+        <div class="min-w-0"><div class="font-black text-base">DAY SALE HISTORY</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Past business days - view / edit day close</div></div>
+        <button type="button" onclick="openDaySaleHistory()" class="px-5 py-3 rounded-full font-black text-[12px] shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">VIEW</button>
       </div></div>`;
 }
 // Close Counter draft (z158): in-memory only, same session/shift/user.
@@ -2159,6 +2185,7 @@ function applyAdminModeLock(){
     tab.querySelectorAll('input,select,textarea,button').forEach(el=>{
       if(el.closest('#adminCounterShiftCard')) return;
       if(['ccExitViewBtn','expenseDetailsBtn','balanceDetailsBtn','closeDayCancel-income','closeDayCancel-adminpay','closeDayCancel-bankmain'].includes(el.id)) return;
+      if(el.classList&&el.classList.contains('cdPageTab')) return; // Close Day page tabs: read navigation
       if(locked){ if(!el.disabled){ el.disabled=true; el.dataset.adminModeLock='1'; } }
       else if(el.dataset.adminModeLock){ el.disabled=false; delete el.dataset.adminModeLock; }
     });
@@ -4220,6 +4247,315 @@ function dayCloseReportInfo(R){
     totalCash:phys==null?null:round2(phys+change),diff,
     status:diff==null?null:physicalStatusOf(diff)};
 }
+// ===== z165 Close Day page tabs + DAY SALE HISTORY =====
+// The Close Day PAGE (not the print/share report, which stays fully
+// detailed) is split into 6 tabs: OPENING | ADMIN SHIFT | SHIFT 1 |
+// SHIFT 2 | BANK | DAY CLOSE (default). Zero / no-entry lines and
+// sections are hidden on the page; bank balances and EXPECTED MAIN
+// CASH always show. The same panel builder renders the live page, a
+// past day from DAY SALE HISTORY (read-only, from snapshot/report)
+// and EDIT DAY CLOSE (prefilled, UPDATE + CANCEL EDIT, physical cash
+// last in the DAY CLOSE tab). Calculations are unchanged: every
+// figure comes from pettyReport() live, or the stored day record.
+const CD_TABS=[['opening','OPENING'],['admin','ADMIN SHIFT'],['shift1','SHIFT 1'],
+  ['shift2','SHIFT 2'],['bank','BANK'],['dayclose','DAY CLOSE']];
+function cdNz(v){ return Math.abs(Number(v||0))>=0.005; }
+function cdLine(k,v,bold,always){
+  if(!always&&!cdNz(v)) return '';
+  return `<div class="flex justify-between gap-3 ${bold?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span class="shrink-0">AED ${fmt(v)}</span></div>`;
+}
+function cdSub(k,v){
+  if(!cdNz(v)) return '';
+  return `<div class="flex justify-between gap-3 text-[13px] text-slate-300 pl-4"><span>${k}</span><span class="shrink-0">AED ${fmt(v)}</span></div>`;
+}
+function cdHead(t){ return `<div class="font-black text-[11px] tracking-widest text-slate-400 pt-3">${t}</div>`; }
+function cdText(t){ return `<div class="flex justify-between gap-3 text-[13px] text-slate-300 pl-4"><span>${t}</span><span></span></div>`; }
+function cdTabBarHtml(active,fn){
+  return '<div class="flex flex-wrap gap-1.5 mb-3" role="tablist">'
+    +CD_TABS.map(([k,label])=>`<button type="button" role="tab" aria-selected="${k===active}" onclick="${fn}('${k}')" class="cdPageTab flex-1 py-2.5 px-1 rounded-full font-black text-[11px] leading-tight" style="flex:1 1 30%;min-height:42px;${k===active?'background:#fde68a;color:#92400e;border:2px solid #d97706;outline:2px solid #f59e0b;outline-offset:1px':'background:#1e293b;color:#cbd5e1;border:1px solid #475569'}">${label}</button>`).join('')
+    +'</div>';
+}
+function cdBankMainMainEntries(list){
+  return (list||[]).filter(e=>e&&(e.dayCloseBank||e.adminDayShift)&&bankMainEntryIsAdminDay(e));
+}
+function cdEntryLines(list){
+  return (list||[]).filter(e=>cdNz(e.amount)).map(e=>cdSub(escHtml(e.label),e.amount)).join('');
+}
+function closeDayModelLive(R){
+  const dc=dayCloseReportInfo(R);
+  const shifts={};
+  (R.shifts||[]).forEach(x=>{ shifts[x.n]={...x,
+    bankEntries:(CASH.bankMainEntries||[]).filter(e=>e&&!e.dayCloseBank&&Number(e.shift)===Number(x.n))
+      .map(e=>({label:bankLabel(e.account)+' - Bank to Shop (Cash)'+adminSuffix(e),amount:Number(e.amount||0)}))}; });
+  const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED'
+    :Math.abs(R.diff)<0.005?'✅ MATCHED':R.diff<0?'🔴 SHORT AED '+fmt(-R.diff)+' - CHECK LOAN GIVEN (GIVE LOAN)'
+    :'🟡 EXCESS AED '+fmt(R.diff)+' - CHECK CASH LOAN TAKEN (GET CASH LOAN)';
+  return {
+    openingLines:(R.openingLines||[]).map(x=>({label:x.label+(x.shift?' (SHIFT '+x.shift+')':''),amount:x.amount,given:x.given,carry:x.carry})),
+    floatIn:R.floatIn,openingMain:R.openingMain,
+    loansGet:(CASH.tempPays||[]).filter(e=>!e.returned)
+      .map(e=>({label:(loanDisplayName(e)||'Give Loan')+adminSuffix(e),amount:Number(e.amount||0)})),
+    loansGive:(CASH.tempLoans||[]).filter(e=>!e.repaid)
+      .map(e=>({label:(displayCounterName(e.name)||'Get Cash Loan')+adminSuffix(e),amount:Number(e.amount||0)})),
+    loanGetTotal:R.tempDB,loanGiveTotal:R.tempCR,loanDetails:[],
+    adminEntries:isAdminLike()?(R.adminEntries||[]).map(e=>({label:adminPaymentTitle(e)+' ('+adminPaymentSourceLabel(e)+')'+adminSuffix(e),amount:Number(e.amount||0)})):[],
+    adminCash:R.adminCashTotal,adminBank:R.adminBankTotal,adminTotal:R.adminTotal,
+    incomes:(CASH.incomes||[]).map(e=>({label:incomeTitle(e)+' ('+incomeMethodLabel(e)+')'+adminSuffix(e),amount:Number(e.amount||0)})),
+    incomeCash:R.incomeCash,incomeInvoice:R.incomeInvoice,incomeBank:R.incomeBank,incomeGross:R.incomeGross,
+    bankMainMain:cdBankMainMainEntries(CASH.bankMainEntries)
+      .map(e=>({label:bankLabel(e.account)+bankMainEntryDestLabel(e)+adminSuffix(e),amount:Number(e.amount||0)})),
+    bankToMain:R.bankToMain,bankToMainDayClose:R.bankToMainDayClose,
+    shifts,startDiffs:shiftStartDiffs(),banks:R.banks,
+    grand:dispBal(R.grand),direct:expenseDirectTotal(R),indirect:expenseIndirectTotal(R),
+    totalExp:R.totalExp,totalExpCash:R.totalExpCash,cardMag:R.cardMag,cardNet:R.cardNet,card:R.card,
+    system:R.system,totalSale:R.shifts.reduce((a,x)=>a+(x.cashTotal!=null?x.cashTotal:x.total),0)+R.card,
+    bankBalance:R.banks.reduce((a,b)=>a+b.closing,0),crossDayReturnAddback:R.crossDayReturnAddback,
+    finalStatus:status,expected:dc.expectedCash,change:dc.change,phys:dc.phys,
+    isAdmin:isAdminLike()};
+}
+function closeDayModelDay(d,workingExpenses){
+  const sn=d.snapshot||{}, rep=d.report||{};
+  const snExp=Array.isArray(sn.expenses)?sn.expenses:[];
+  let adminSrc=snExp.filter(isAdminPaymentExpense);
+  if(workingExpenses)
+    adminSrc=[...adminSrc.filter(e=>!e.dayCloseExpense),...workingExpenses];
+  const hasSnExp=snExp.length>0||!!workingExpenses;
+  const from=Number(d.businessDayT||sn.dayStartT||0), to=Number(d.t||0)||Infinity;
+  const shifts={};
+  (CASH.counterCloses||[]).filter(c=>Number(c.t||0)>from&&Number(c.t||0)<=to).forEach(c=>{
+    const n=Number(c.shift||0); if(n!==1&&n!==2) return;
+    const main=closeMainCash(c,d.openingChange);
+    const tempDetails=c.tempCreditDetails||[];
+    shifts[n]={n,running:false,cashier:c.cashier||c.shiftName||'',closedBy:c.closedBy||'',
+      openingCounterChange:c.counterChangeIn!=null?Number(c.counterChangeIn):closeChangeOf(c,d.openingChange),
+      closing:main,mainCashForNextShift:main,
+      counterChangeCarryForward:closeChangeOf(c,d.openingChange),
+      totalCash:closeTotalCash(c,d.openingChange),
+      cardMag:Number(c.cardMag||0),cardNet:Number(c.cardNet||0),card:Number(c.card||0),
+      payments:Number(c.toPetty||0),details:c.paymentDetails||[],
+      tempCredit:tempDetails.reduce((a,x)=>a+Number(x.amount||0),0),tempDetails,
+      system:Number(c.system||0),cashToCounter:0,tempLoan:0,
+      expectedMainCash:c.expectedMainCash!=null?Number(c.expectedMainCash):null,
+      total:Number(c.total||0),status:c.status||'',
+      bankEntries:(sn.bankMainEntries||[]).filter(e=>e&&!e.dayCloseBank&&Number(e.shift)===n)
+        .map(e=>({label:bankLabel(e.account)+' - Bank to Shop (Cash)'+adminSuffix(e),amount:Number(e.amount||0)}))};
+  });
+  (sn.shiftStarts||[]).forEach(r=>{
+    const n=Number(r.shift||0);
+    if((n===1||n===2)&&!shifts[n])
+      shifts[n]={n,running:false,cashier:r.name||'',closedBy:'',stub:true,
+        openingCounterChange:r.counterChange!=null?Number(r.counterChange):null,
+        bankEntries:[]};
+  });
+  const groups=EXP_GROUPS.map(g=>{ const list=snExp.filter(e=>expenseGroup(e)===g);
+    return {name:g,list,total:list.reduce((a,e)=>a+Number(e.amount||0),0)}; });
+  const bankOf=(account,label,closing,received)=>{
+    const toMain=(sn.bankMainEntries||[]).reduce((x,e)=>{
+      if(e.account===account) return x+Number(e.amount||0);
+      if(e.account==='total') return x+Number(account==='magnetic'?e.deductMag||0:e.deductNet||0);
+      return x; },0);
+    const adminPayments=adminSrc.filter(e=>adminBankChannel(e)===account)
+      .reduce((x,e)=>x+adminBankAmt(e),0);
+    const bankIncome=incomeBankTotal(account,sn.incomes||[]);
+    const payments=adminPayments; // bankPayments are not in the snapshot
+    return {account,label,received,bankIncome,payments,adminPayments,toMain,
+      opening:closing+payments+toMain-bankIncome-received,closing};
+  };
+  const baseExpected=d.expectedCash!=null?Number(d.expectedCash)
+    :(rep.cashOffice!=null?Number(rep.cashOffice):Number(d.physicalCash||0));
+  let expected=baseExpected;
+  if(workingExpenses){ // same adjustment UPDATE applies
+    const oldAdd=dayCloseExpensesTotal(snExp);
+    const newAdd=round2(workingExpenses.reduce((a,e)=>a+adminCashAmt(e),0));
+    expected=round2(baseExpected-(newAdd-oldAdd));
+  }
+  const diff=rep.diff!=null?Number(rep.diff):null;
+  return {
+    openingLines:(d.openingLines&&d.openingLines.length?d.openingLines
+      :[{label:'Opening Balance',amount:Number(d.petty||0)}])
+      .map(x=>({label:x.label+(x.shift?' (SHIFT '+x.shift+')':''),amount:x.amount,given:x.given,carry:x.carry})),
+    floatIn:d.openingChange!=null?Number(d.openingChange):Number(sn.openingChange||0),
+    openingMain:Number(d.petty||0),
+    loansGet:[],loansGive:[],
+    loanGetTotal:Number(rep.tempDB||0),loanGiveTotal:Number(rep.tempCR||0),
+    loanDetails:dayLoanDetails(d).map(x=>({label:x.label,amount:Number(x.amount||0)})),
+    adminEntries:isAdminLike()?adminSrc.map(e=>({label:adminPaymentTitle(e)+' ('+adminPaymentSourceLabel(e)+')'+adminSuffix(e),amount:Number(e.amount||0)})):[],
+    adminCash:hasSnExp?round2(adminSrc.reduce((a,e)=>a+adminCashAmt(e),0)):Number(d.adminCashTotal||0),
+    adminBank:hasSnExp?round2(adminSrc.reduce((a,e)=>a+adminBankAmt(e),0)):Number(d.adminBankTotal||0),
+    adminTotal:hasSnExp?round2(adminSrc.reduce((a,e)=>a+Number(e.amount||0),0)):Number(d.adminTotal||0),
+    incomes:(sn.incomes||[]).map(e=>({label:incomeTitle(e)+' ('+incomeMethodLabel(e)+')'+adminSuffix(e),amount:Number(e.amount||0)})),
+    incomeCash:Number(d.incomeCash!=null?d.incomeCash:(d.income||0)),
+    incomeInvoice:Number(d.incomeInvoice||0),incomeBank:Number(d.incomeBank||0),
+    incomeGross:Number(d.incomeGross||0),
+    bankMainMain:cdBankMainMainEntries(sn.bankMainEntries)
+      .map(e=>({label:bankLabel(e.account)+bankMainEntryDestLabel(e)+adminSuffix(e),amount:Number(e.amount||0)})),
+    bankToMain:Number(d.bankToMain||0),bankToMainDayClose:Number(d.bankToMainDayClose||0),
+    shifts,startDiffs:[],
+    banks:[bankOf('magnetic','Magnetic (RAK Bank)',Number(d.bankMagBalance||0),Number(d.cardMag||0)),
+      bankOf('network','Network (Mashreq)',Number(d.bankNetBalance||0),Number(d.cardNet||0))],
+    grand:Number(rep.grand||0),
+    direct:snExp.length?expenseDirectTotal({groups}):0,
+    indirect:snExp.length?expenseIndirectTotal({groups}):0,
+    totalExp:Number(d.expense||0),
+    totalExpCash:Number(d.totalExpCash!=null?d.totalExpCash:(rep.totalExpCash||0)),
+    cardMag:Number(d.cardMag||0),cardNet:Number(d.cardNet||0),card:Number(d.card||0),
+    system:Number(rep.system||0),
+    totalSale:0,bankBalance:Number(d.bankBalance||0),
+    crossDayReturnAddback:Number(rep.crossDayReturnAddback||0),
+    finalStatus:diff==null?'':Math.abs(diff)<0.005?'✅ MATCHED'
+      :diff<0?'🔴 SHORT AED '+fmt(-diff)+' - CHECK LOAN GIVEN (GIVE LOAN)'
+      :'🟡 EXCESS AED '+fmt(diff)+' - CHECK CASH LOAN TAKEN (GET CASH LOAN)',
+    expected,change:d.counterChange!=null?Number(d.counterChange):0,
+    phys:d.physicalCash!=null?Number(d.physicalCash):null,
+    isAdmin:isAdminLike()};
+}
+function closeDayShiftPanel(M,n){
+  const x=M.shifts[n]; if(!x) return '';
+  const ol=(M.openingLines||[]).find(o=>o.label.endsWith('(SHIFT '+n+')'));
+  let h=cdHead((x.cashier?escHtml(String(x.cashier).toUpperCase())+' - ':'')+'SHIFT '+n
+    +(x.stub?'':x.running?' SHIFT REPORT — LIVE':' SHIFT CLOSING REPORT'));
+  if(ol){ h+=cdSub('Admin Opening',ol.amount);
+    if(cdNz(ol.carry)) h+=cdSub('Carry Forward',ol.carry); }
+  if(x.stub){
+    if(x.openingCounterChange!=null) h+=cdSub('Counter Change',x.openingCounterChange);
+    return h;
+  }
+  h+=cdSub('Counter Change',x.openingCounterChange!=null?x.openingCounterChange:x.change)
+    +cdSub('Shift Closing Cash (Main Cash)',x.closing)
+    +cdSub('Main Cash for Next Shift',x.mainCashForNextShift!=null?x.mainCashForNextShift:x.closing)
+    +cdSub('Counter Change Carry Forward OUT',x.counterChangeCarryForward!=null?x.counterChangeCarryForward:x.change)
+    +cdSub('Total Cash',x.totalCash!=null?x.totalCash:(x.closing+x.change))
+    +cdSub('Card - Magnetic (RAK Bank)',x.cardMag)
+    +cdSub('Card - Network (Mashreq)',x.cardNet)
+    +cdSub('Total Card Sale',x.card)
+    +cdSub(paymentsLabel(n),x.payments)
+    +(x.details||[]).filter(d=>cdNz(d.amount)).map(d=>
+      `<div class="flex justify-between gap-3 text-[12px] text-slate-400 pl-8"><span>${escHtml(d.label)}</span><span class="shrink-0">AED ${fmt(d.amount)}</span></div>`).join('')
+    +cdSub('Temp Credit (Give Loan)',x.tempCredit||0)
+    +(x.tempDetails||[]).filter(d=>cdNz(d.amount)).map(d=>
+      `<div class="flex justify-between gap-3 text-[12px] text-slate-400 pl-8"><span>${escHtml(d.label)}</span><span class="shrink-0">AED ${fmt(d.amount)}</span></div>`).join('')
+    +cdEntryLines(x.bankEntries)
+    +cdSub('System Sale',x.system)
+    +cdSub(cashToCounterLabel(n),-(x.cashToCounter||0))
+    +cdSub('Temp Loan (Get Cash Loan)',-(x.tempLoan||0))
+    +(!x.running&&x.expectedMainCash!=null?cdSub('Expected Main Cash',x.expectedMainCash):'')
+    +cdLine('SHIFT '+n+' TOTAL',x.total,true);
+  if(x.closedBy) h+=cdText('Closed By: '+escHtml(x.closedBy));
+  if(x.status) h+=cdText('Difference: '+escHtml(x.status));
+  (M.startDiffs||[]).filter(r=>Number(r.shift)===n).forEach(r=>{
+    h+=`<div class="font-black text-[13px] ${Number(r.startDiff)<0?'text-red-400':'text-amber-400'} pt-2">⚠️ ${escHtml(shiftStartDiffLine(r))}</div>`; });
+  return h;
+}
+function closeDayPanelHtml(M,tab,opts){
+  opts=opts||{};
+  if(tab==='opening'){
+    let h='';
+    const lines=(M.openingLines||[]).filter(x=>cdNz(x.amount)||cdNz(x.carry));
+    if(lines.length||cdNz(M.floatIn)||cdNz(M.openingMain)){
+      h+=cdHead('OPENING BALANCE')
+        +lines.map(x=>cdLine(escHtml(x.label),x.amount)
+          +(cdNz(x.carry)?cdSub('Given '+fmt(x.given)+' incl. Carry Forward',x.carry):'')).join('')
+        +cdLine('Counter Change',M.floatIn)
+        +cdLine('OPENING MAIN CASH TOTAL',M.openingMain,true)
+        +cdLine('TOTAL CASH (MAIN + COUNTER CHANGE)',Number(M.openingMain||0)+Number(M.floatIn||0),true);
+    }
+    if(M.loansGet.length||cdNz(M.loanGetTotal))
+      h+=cdHead('🤲 LOAN TO GET - CARRY FORWARD')+cdEntryLines(M.loansGet)
+        +cdLine('LOAN TO GET TOTAL',M.loanGetTotal,true);
+    if(M.loansGive.length||cdNz(M.loanGiveTotal))
+      h+=cdHead('🫴 LOAN TO GIVE - CARRY FORWARD')+cdEntryLines(M.loansGive)
+        +cdLine('LOAN TO GIVE TOTAL',M.loanGiveTotal,true);
+    return h;
+  }
+  if(tab==='admin'){
+    let h='';
+    if(M.incomes.length||cdNz(M.incomeGross))
+      h+=cdHead('OTHER INCOME')+cdEntryLines(M.incomes)
+        +cdLine('OTHER INCOME - CASH (COUNTER) TOTAL',M.incomeCash,true)
+        +cdLine('OTHER INCOME - BY INVOICE TOTAL',M.incomeInvoice,true)
+        +cdLine('OTHER INCOME - BANK TOTAL',M.incomeBank,true)
+        +cdLine('OTHER INCOME TOTAL',M.incomeGross,true);
+    if(M.isAdmin&&!opts.editAdmin&&(M.adminEntries.length||cdNz(M.adminTotal)))
+      h+=cdHead('ADMIN PAYMENTS (ADMIN DAY SHIFT)')+cdEntryLines(M.adminEntries)
+        +cdLine('ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',M.adminCash,true)
+        +cdLine('ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',M.adminBank,true)
+        +cdLine('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',M.adminTotal,true);
+    if(M.bankMainMain.length||cdNz(M.bankToMainDayClose))
+      h+=cdHead('BANK TO SHOP - MAIN / DAY CLOSE CASH')+cdEntryLines(M.bankMainMain)
+        +cdLine('BANK TO SHOP - MAIN / DAY CLOSE CASH TOTAL',M.bankToMainDayClose,true);
+    if(opts.editAdmin) h+='<div id="dayEditExpenses"></div>';
+    return h;
+  }
+  if(tab==='shift1') return closeDayShiftPanel(M,1);
+  if(tab==='shift2') return closeDayShiftPanel(M,2);
+  if(tab==='bank'){
+    let h=cdHead('BANK ACCOUNTS');
+    (M.banks||[]).forEach(b=>{
+      h+=`<div class="font-black text-[12px] tracking-widest text-slate-300 pt-2">${escHtml(b.label)}</div>`
+        +cdSub('Opening Balance',b.opening)
+        +cdSub('Bank Received (Card)',b.received)
+        +cdSub('Other Income (Bank)',b.bankIncome||0)
+        +cdSub('Bank Payments',-Number(b.payments||0))
+        +(M.isAdmin?cdSub('  of which Admin Payments (Admin Day Shift, Bank)',-Number(b.adminPayments||0)):'')
+        +cdSub('Bank to Shop (Cash)',-Number(b.toMain||0))
+        +cdLine(b.label+' BALANCE',b.closing,true,true);
+    });
+    h+=cdLine('TOTAL BANK BALANCE',M.bankBalance,true,true);
+    return h;
+  }
+  // DAY CLOSE: totals only (non-zero), then expected / change / total.
+  let h=cdHead('DAY CLOSE TOTALS')
+    +cdLine('Opening Main Cash Total',M.openingMain)
+    +(M.shifts[1]?cdLine('Shift 1 Total',M.shifts[1].total):'')
+    +(M.shifts[2]?cdLine('Shift 2 Total',M.shifts[2].total):'')
+    +cdLine('GRAND TOTAL',M.grand,true)
+    +cdLine('DIRECT EXPENSE TOTAL',M.direct,true)
+    +cdLine('INDIRECT EXPENSE TOTAL',M.indirect,true)
+    +cdLine('EXPENSE TOTAL',M.totalExp,true)
+    +cdLine('CASH EXPENSES TOTAL',M.totalExpCash,true)
+    +cdLine('OTHER INCOME - CASH (COUNTER) TOTAL',M.incomeCash,true)
+    +cdLine('OTHER INCOME - BY INVOICE TOTAL',M.incomeInvoice,true)
+    +cdLine('OTHER INCOME - BANK TOTAL',M.incomeBank,true)
+    +cdLine('OTHER INCOME TOTAL',M.incomeGross,true)
+    +(M.isAdmin?cdLine('ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',M.adminCash,true)
+      +cdLine('ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',M.adminBank,true)
+      +cdLine('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',M.adminTotal,true):'')
+    +cdLine('BANK TO SHOP (CASH) TOTAL',M.bankToMain,true)
+    +cdLine('  of which MAIN / DAY CLOSE CASH (included in total once)',M.bankToMainDayClose,true)
+    +cdLine('LOAN TO GIVE TOTAL',M.loanGiveTotal,true)
+    +cdLine('LOAN TO GET TOTAL',M.loanGetTotal,true)
+    +cdLine('Add: Give Back Loan (previous-day loan)',M.crossDayReturnAddback)
+    +cdLine('Card - Magnetic (RAK Bank)',M.cardMag)
+    +cdLine('Card - Network (Mashreq)',M.cardNet)
+    +cdLine('TOTAL CARD SALE',M.card,true)
+    +cdLine('TOTAL SYSTEM SALE',M.system,true)
+    +cdLine('TOTAL SALE (CASH + CARD)',M.totalSale,true)
+    +cdLine('TOTAL BANK BALANCE',M.bankBalance,true);
+  if((M.loanDetails||[]).some(x=>cdNz(x.amount)))
+    h+=cdHead('GIVE LOAN / GIVE BACK LOAN')+cdEntryLines(M.loanDetails);
+  if(M.finalStatus)
+    h+=`<div class="text-center font-black rounded-xl py-3 mt-3 ${M.finalStatus.includes('MATCHED')?'bg-emerald-600':M.finalStatus.includes('SHORT')?'bg-red-700':M.finalStatus.includes('EXCESS')?'bg-amber-500 text-slate-900':'bg-slate-700'}">FINAL MATCH: ${escHtml(M.finalStatus)}</div>`;
+  h+=cdLine('EXPECTED MAIN CASH (EXCL. COUNTER CHANGE)',M.expected,true,true)
+    +cdLine('Counter Change Carry Forward OUT (separate)',M.change)
+    +cdLine('TOTAL CASH (EXPECTED MAIN + COUNTER CHANGE)',Number(M.expected||0)+Number(M.change||0),true);
+  if(opts.physicalMode==='view'&&M.phys!=null){
+    const diff=round2(Number(M.phys)-Number(M.expected||0));
+    const st=physicalStatusOf(diff);
+    h+=cdLine('Physical Main Cash (excl. counter change)',M.phys,false,true)
+      +cdLine('Total Cash (Physical Main + Counter Change)',Number(M.phys)+Number(M.change||0),true)
+      +`<div class="text-center font-black rounded-xl py-2 mt-2 ${st==='MATCHED'?'bg-emerald-600':st==='SHORT'?'bg-red-700':'bg-amber-500 text-slate-900'}">${st}${st==='MATCHED'?'':' AED '+fmt(Math.abs(diff))}</div>`
+      +cdLine('Opening Petty (Next Day) - Physical Main Cash',M.phys,true);
+  }
+  if(opts.physicalMode==='edit'){
+    h+='<label class="text-[11px] text-slate-400 font-bold block mt-4">PHYSICAL MAIN CASH (EXCL. COUNTER CHANGE)</label>'
+      +`<input id="dayEditPhysical" type="number" inputmode="decimal" placeholder="Physical main cash excl. counter change" value="${escHtml(opts.physicalValue!=null?String(opts.physicalValue):'')}" oninput="dayEditPhysicalInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">`
+      +'<div id="dayEditPhysicalStatus" class="hidden"></div>'
+      +'<div class="text-[11px] text-slate-400 mt-2">Tap UPDATE DAY CLOSE below to apply physical cash + Admin Payments.</div>';
+  }
+  if(opts.showEditButton)
+    h+=`<button type="button" onclick="editDay(${Number(opts.dayT)})" class="w-full mt-4 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">✏️ EDIT DAY CLOSE</button>`;
+  return h;
+}
 function fmt(n){ return Number(n||0).toFixed(2); }
 let CASH_LOAD_COUNT=0;
 /* Refresh spin: rotate smoothly while loading, and when loading ends let
@@ -4707,104 +5043,21 @@ function renderCash(){
   }
   const cs=document.getElementById('closeSummary');
   if(cs){
+    // z165: 6 page tabs only; zero/no-entry lines hidden (panel
+    // builder). Shortcuts show on ADMIN SHIFT + DAY CLOSE; physical
+    // cash (last), CLOSE DAY and PRINT/SHARE only on DAY CLOSE. The
+    // physical input/shortcuts/buttons are static HTML nodes toggled
+    // here, never re-created, so the physical draft and its status
+    // listener survive every re-render.
     const R=pettyReport();
-    const line=(k,v,bold)=>`<div class="flex justify-between gap-3 ${bold?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span class="shrink-0">AED ${fmt(v)}</span></div>`;
-    const sub=(k,v)=>`<div class="flex justify-between gap-3 text-[13px] text-slate-300 pl-4"><span>${k}</span><span class="shrink-0">AED ${fmt(v)}</span></div>`;
-    const head=t=>`<div class="font-black text-[11px] tracking-widest text-slate-400 pt-3">${t}</div>`;
-    let h=head('OPENING BALANCE')+(R.openingLines||[]).map(x=>line(x.label,x.amount)).join('')+line('Counter Change',R.floatIn)+line('OPENING MAIN CASH TOTAL',R.openingMain,true)+line('TOTAL CASH (MAIN + COUNTER CHANGE)',R.openingMain+R.floatIn,true);
-    R.shifts.forEach(x=>{
-      // Full Close Day summary: no cashier name here (cashier shows on the
-      // shift close summary / close page and in the report shift section).
-      const ol=(R.openingLines||[]).find(o=>o.shift===x.n);
-      h+=head((x.cashier?String(x.cashier).toUpperCase()+' ':'SHIFT '+x.n+' ')+(x.running?'SHIFT REPORT — LIVE':'SHIFT CLOSING REPORT'))
-        +(ol?sub('Admin Opening',ol.amount)+(ol.carry?sub('Carry Forward',ol.carry):''):'')
-        +sub('Counter Change',x.openingCounterChange!=null?x.openingCounterChange:x.change)
-        +sub('Shift Closing Cash (Main Cash)',x.closing)
-        +sub('Main Cash for Next Shift',x.mainCashForNextShift!=null?x.mainCashForNextShift:x.closing)
-        +sub('Counter Change Carry Forward OUT',x.counterChangeCarryForward!=null?x.counterChangeCarryForward:x.change)
-        +sub('Total Cash',x.totalCash!=null?x.totalCash:(x.closing+x.change))
-        +sub('Card - Magnetic (RAK Bank)',x.cardMag)+sub('Card - Network (Mashreq)',x.cardNet)+sub('Total Card Sale',x.card)
-        +sub(paymentsLabel(x.n),x.payments)
-        +(x.details||[]).map(d=>`<div class="flex justify-between gap-3 text-[12px] text-slate-400 pl-8"><span>${escHtml(d.label)}</span><span class="shrink-0">AED ${fmt(d.amount)}</span></div>`).join('')
-        +sub('Temp Credit (Give Loan)',x.tempCredit||0)
-        +(x.tempDetails||[]).map(d=>`<div class="flex justify-between gap-3 text-[12px] text-slate-400 pl-8"><span>${escHtml(d.label)}</span><span class="shrink-0">AED ${fmt(d.amount)}</span></div>`).join('')
-        +sub('System Sale',x.system)
-        +sub(cashToCounterLabel(x.n),-(x.cashToCounter||0))+sub('Temp Loan (Get Cash Loan)',-(x.tempLoan||0))+(!x.running&&x.expectedMainCash!=null?sub('Expected Main Cash',x.expectedMainCash):'')
-        +line('Shift '+x.n+' Total',x.total,true)
-        +(x.closedBy?`<div class="flex justify-between gap-3 text-[13px] text-slate-300 pl-4"><span>Closed By: ${escHtml(x.closedBy)}</span><span></span></div>`:'')
-        +sub('Difference: '+(x.status||'LIVE'),0);
-    });
-    shiftStartDiffs().forEach(r=>{ h+=`<div class="font-black text-[13px] ${Number(r.startDiff)<0?'text-red-400':'text-amber-400'} pt-2">⚠️ ${escHtml(shiftStartDiffLine(r))}</div>`; });
-    h+=line('GRAND TOTAL',dispBal(R.grand),true);
-    h+=head('ADMIN BANK CASH (BANK TO SHOP)')
-      +((CASH.bankMainEntries||[]).length?(CASH.bankMainEntries||[]).map(e=>sub(escHtml(bankLabel(e.account)+bankMainEntryDestLabel(e)+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
-      +(R.bankToMainDayClose?line('  of which MAIN / DAY CLOSE CASH (included in total once)',R.bankToMainDayClose,true):'')
-      +line('BANK TO SHOP (CASH) TOTAL',R.bankToMain,true);
-    h+=head('EXPENSES');
-    R.groups.forEach(g=>{
-      h+=`<div class="font-black text-[12px] tracking-widest text-slate-300 pt-2">${expenseGroupLabel(g.name)}</div>`;
-      const glist=isAdminLike()?g.list:g.list.filter(e=>!isAdminPaymentExpense(e));
-      if(glist.length){ h+=glist.map(e=>sub(escHtml(expenseLabel(e)),e.amount)).join(''); h+=line(g.name+' TOTAL',g.total,true); } else h+=sub('No entries',0);
-    });
-    h+=line('DIRECT EXPENSE TOTAL',expenseDirectTotal(R),true)
-      +line('INDIRECT EXPENSE TOTAL',expenseIndirectTotal(R),true)
-      +line('EXPENSE TOTAL',R.totalExp,true)
-      +(isAdminLike()?line('Less: Admin Payments (Admin Day Shift) paid by Bank (not from cash)',-R.adminBankTotal):'')
-      +line('CASH EXPENSES TOTAL',R.totalExpCash,true)
-      +line('TOTAL CASH - CASH EXPENSES',dispBal(R.grand-R.totalExpCash),true)
-      +head('OTHER INCOME')
-      +((CASH.incomes||[]).length?(CASH.incomes||[]).map(e=>sub(escHtml(incomeTitle(e)+' ('+incomeMethodLabel(e)+')'+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
-      +categoryTotals(CASH.incomes||[],incomeCategoryLabel).map(c=>line('  '+escHtml(c.label)+' TOTAL',c.total,true)).join('')
-      +line('OTHER INCOME - CASH (COUNTER) TOTAL',R.incomeCash,true)
-      +line('OTHER INCOME - BY INVOICE TOTAL',R.incomeInvoice,true)
-      +line('OTHER INCOME - BANK TOTAL',R.incomeBank,true)
-      +line('OTHER INCOME TOTAL',R.incomeGross,true)
-      +(isAdminLike()?head('ADMIN PAYMENTS (ADMIN DAY SHIFT)')
-      +((R.adminEntries||[]).length?R.adminEntries.map(e=>sub(escHtml(adminPaymentTitle(e)+' ('+adminPaymentSourceLabel(e)+')'+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
-      +categoryTotals(R.adminEntries||[],adminCategoryLabel).map(c=>line('  '+escHtml(c.label)+' TOTAL',c.total,true)).join('')
-      +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',R.adminCashTotal,true)
-      +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',R.adminBankTotal,true)
-      +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',R.adminTotal,true):'')
-      +head('🫴 LOAN TO GIVE - CARRY FORWARD')
-      +((CASH.tempLoans||[]).filter(e=>!e.repaid).length?(CASH.tempLoans||[]).filter(e=>!e.repaid).map(e=>sub(escHtml((displayCounterName(e.name)||'Get Cash Loan')+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
-      +line('LOAN TO GIVE TOTAL',R.tempCR,true)
-      +head('🤲 LOAN TO GET - CARRY FORWARD')
-      +((CASH.tempPays||[]).filter(e=>!e.returned).length?(CASH.tempPays||[]).filter(e=>!e.returned).map(e=>sub(escHtml((loanDisplayName(e)||'Give Loan')+adminSuffix(e)),e.amount)).join(''):sub('No entries',0))
-      +line('LOAN TO GET TOTAL',R.tempDB,true)
-      +(R.crossDayReturnAddback?sub('Add: Give Back Loan (previous-day loan)',R.crossDayReturnAddback):'')
-      +line('MAIN CASH IN HAND (EXCL. COUNTER CHANGE)',dispBal(R.cashOffice),true)
-      +line('Counter Change Carry Forward OUT (separate)',R.change)
-      +line('TOTAL CASH',dispBal(R.cashTotal),true);
-    const dcInfo=dayCloseReportInfo(R);
-    h+=head('DAY CLOSE')
-      +(isAdminLike()?line('ADMIN PAYMENTS (ADMIN DAY SHIFT) - CASH TOTAL',dcInfo.total,true)
-      +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) - BANK TOTAL',dcInfo.totalBank||0,true)
-      +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',dcInfo.totalAll!=null?dcInfo.totalAll:dcInfo.total,true):'')
-      +(R.bankToMainDayClose?line('Add: Bank to Shop - MAIN / DAY CLOSE CASH (in Expected Main Cash once)',R.bankToMainDayClose,true):'')
-      +line('Expected Main Cash (excl. counter change)',dcInfo.expectedCash)
-      +line('Counter Change Carry Forward OUT (separate)',dcInfo.change)
-      +(dcInfo.phys!=null?line('Physical Main Cash (excl. counter change)',dcInfo.phys)
-        +line('Total Cash (Physical Main + Counter Change)',dcInfo.totalCash,true)
-        +`<div class="text-center font-black rounded-xl py-2 mt-2 ${dcInfo.status==='MATCHED'?'bg-emerald-600':dcInfo.status==='SHORT'?'bg-red-700':'bg-amber-500 text-slate-900'}">${dcInfo.status}${dcInfo.status==='MATCHED'?'':' AED '+fmt(Math.abs(dcInfo.diff))}</div>`
-        +line('Opening Petty (Next Day) - Physical Main Cash',dcInfo.phys,true):'')
-      +head('BANK ACCOUNTS');
-    R.banks.forEach(b=>{
-      h+=`<div class="font-black text-[12px] tracking-widest text-slate-300 pt-2">${b.label}</div>`
-        +sub('Opening Balance',b.opening)+sub('Bank Received (Card)',b.received)+sub('Other Income (Bank)',b.bankIncome||0)+sub('Bank Payments',-b.payments)+(isAdminLike()?sub('  of which Admin Payments (Admin Day Shift, Bank)',-(b.adminPayments||0)):'')+sub('Bank to Shop (Cash)',-b.toMain)
-        +line(b.label+' BALANCE',b.closing,true);
-    });
-    h+=line('TOTAL BANK BALANCE',R.banks.reduce((a,b)=>a+b.closing,0),true);
-  const status=!R.shifts.some(x=>!x.running)?'NO COUNTER CLOSED':Math.abs(R.diff)<0.005?'✅ MATCHED':R.diff<0?'🔴 SHORT AED '+fmt(-R.diff)+' - CHECK LOAN GIVEN (GIVE LOAN)':'🟡 EXCESS AED '+fmt(R.diff)+' - CHECK CASH LOAN TAKEN (GET CASH LOAN)';
-    h+=head('FINAL MATCH')
-      +line('Main Cash in Hand (excl. counter change)',R.cashOffice)+line('Add: Bank Received',R.card)+line('Add: Payments (Cash)',R.totalExpCash)
-       +line('Less: Other Income (Cash + By Invoice)',-R.income)+line('Less: Bank to Shop (Cash)',-R.bankToMain)
-      +line('Less: Loan To Give (Get Cash Loan)',-R.tempCR)+line('Add: Loan To Get (Give Loan)',R.tempDB)
-      +(R.crossDayReturnAddback?line('Less: Give Back Loan (previous-day loan)',-R.crossDayReturnAddback):'')
-      +line('TOTAL',R.reportTotal,true)
-      +line('Opening Balance (Main Cash)',R.openingMain)
-      +line('Add: Total System Sale',R.system)+line('TOTAL',R.expected,true)
-      +`<div class="text-center font-black rounded-xl py-3 mt-3 ${status.includes('MATCHED')?'bg-emerald-600':status.includes('SHORT')?'bg-red-700':status.includes('EXCESS')?'bg-amber-500 text-slate-900':'bg-slate-700'}">${status}</div>`;
-    cs.innerHTML=h;
+    cs.innerHTML=cdTabBarHtml(CLOSE_DAY_PAGE_TAB,'setCloseDayPageTab')
+      +closeDayPanelHtml(closeDayModelLive(R),CLOSE_DAY_PAGE_TAB,{physicalMode:'live'});
+    const sc=document.getElementById('dayCloseShortcuts');
+    if(sc) sc.style.display=(CLOSE_DAY_PAGE_TAB==='admin'||CLOSE_DAY_PAGE_TAB==='dayclose')?'':'none';
+    const pb=document.getElementById('dayClosePhysicalBox');
+    if(pb) pb.style.display=CLOSE_DAY_PAGE_TAB==='dayclose'?'':'none';
+    const rb=document.getElementById('dayCloseReportBtns');
+    if(rb) rb.style.display=CLOSE_DAY_PAGE_TAB==='dayclose'?'':'none';
   }
   const pcs=document.getElementById('physicalCashStatus'), cdb=document.getElementById('closeDayBtn');
   if(pcs||cdb){
@@ -5187,7 +5440,24 @@ function renderCash(){
     :'<div class="text-center text-slate-400 text-sm py-3">No counter closed yet today</div>';
   }
   const dh=document.getElementById('dayHistory');
-  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>{const ld=dayLoanDetails(d); const addback=d.report&&d.report.crossDayReturnAddback?Number(d.report.crossDayReturnAddback):0; return `<div class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3"><div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}Closed ${escHtml(d.date)}</div><div class="font-black text-amber-400 text-sm">AED ${fmt(d.main)}</div></div><div class="text-xs text-slate-400 mt-1">Opening Balance ${fmt(d.petty)} • Other Income ${fmt(d.income)} • Expense ${fmt(d.expense)} • Card ${fmt(d.card)} • Magnetic (RAK Bank) ${fmt(d.bankMagBalance)} • Network (Mashreq) ${fmt(d.bankNetBalance)} • Total Bank Balance ${fmt(d.bankBalance)}${d.physicalCash!=null?' • Physical Main Cash '+fmt(d.physicalCash):''}${d.counterChange!=null?' • Counter Change Carry Forward OUT '+fmt(d.counterChange):''}${d.physicalCash!=null&&d.counterChange!=null?' • Total Cash '+fmt(Number(d.physicalCash)+Number(d.counterChange)):''}${d.report&&d.report.cashOffice!=null?' • Expected Main Cash '+fmt(d.expectedCash!=null?d.expectedCash:d.report.cashOffice):''}${(isAdminLike()&&(d.addExpensesTotal!=null||dayCloseExpenses(d.snapshot&&d.snapshot.expenses).length))?' • ADMIN PAYMENTS (ADMIN DAY SHIFT) '+fmt(d.addExpensesTotal!=null?d.addExpensesTotal:dayCloseExpensesTotal(d.snapshot&&d.snapshot.expenses)):''}${d.physicalCash!=null?(()=>{const expCash=d.expectedCash!=null?Number(d.expectedCash):(d.report&&d.report.cashOffice!=null?Number(d.report.cashOffice):null); const pd=d.physicalDiff!=null?Number(d.physicalDiff):(expCash!=null?round2(Number(d.physicalCash)-expCash):null); const ps=d.physicalStatus||(pd!=null?physicalStatusOf(pd):null); return ps?' • '+ps+(ps==='MATCHED'?'':' '+fmt(Math.abs(pd))):'';})():''}${(d.openingPettyNext!=null||d.physicalCash!=null)?' • Opening Petty (Next Day) - Physical Main Cash '+fmt(d.openingPettyNext!=null?d.openingPettyNext:d.physicalCash):''}</div>${ld.length?`<div class="mt-2 space-y-1"><div class="text-[11px] font-black tracking-widest text-slate-400">GIVE LOAN / GIVE BACK LOAN</div>${ld.map(x=>`<div class="flex justify-between gap-3 text-[12px] text-slate-300 pl-4"><span>${escHtml(x.label)}</span><span class="shrink-0">AED ${fmt(x.amount)}</span></div>`).join('')}<div class="flex justify-between gap-3 text-[12px] font-black text-amber-400 pl-4"><span>Temp Credit (Give Loan) Total</span><span class="shrink-0">AED ${fmt(ld.reduce((a,x)=>a+Number(x.amount||0),0))}</span></div>${addback?`<div class="flex justify-between gap-3 text-[12px] text-slate-300 pl-4"><span>Add: Give Back Loan (previous-day loan) - Cash in Hand</span><span class="shrink-0">AED ${fmt(addback)}</span></div>`:''}</div>`:''}<button onclick="editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button> <button onclick="deleteDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button></div>`;}).join(''):'';
+  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>{
+    const expCash=d.expectedCash!=null?Number(d.expectedCash)
+      :(d.report&&d.report.cashOffice!=null?Number(d.report.cashOffice):null);
+    const pd=d.physicalDiff!=null?Number(d.physicalDiff)
+      :(d.physicalCash!=null&&expCash!=null?round2(Number(d.physicalCash)-expCash):null);
+    const ps=d.physicalStatus||(pd!=null?physicalStatusOf(pd):null);
+    const system=d.report&&d.report.system!=null?Number(d.report.system):null;
+    const fld=(label,v)=>cdNz(v)?`<span>${label} <b class="text-slate-200">AED ${fmt(v)}</b></span>`:'';
+    return `<div onclick="viewDayClose(${d.t})" class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3 cursor-pointer">
+      <div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}${escHtml(d.date)}</div>
+      ${ps?`<div class="font-black text-[11px] px-2.5 py-1 rounded-full shrink-0 ${ps==='MATCHED'?'bg-emerald-600':ps==='SHORT'?'bg-red-700':'bg-amber-500 text-slate-900'}">${ps}${ps==='MATCHED'?'':' AED '+fmt(Math.abs(pd))}</div>`:''}</div>
+      <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400 mt-1.5">
+        ${fld('Opening',d.petty)}${fld('System Sale',system)}${fld('Payments',d.expense)}
+        ${fld('Expected',expCash)}${fld('Physical',d.physicalCash)}
+      </div>
+      <button onclick="event.stopPropagation();editDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button>
+      <button onclick="event.stopPropagation();deleteDay(${d.t})" class="mt-2 px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button>
+    </div>`;}).join(''):'';
   renderDayCloseAddExpenses();
   refreshCashEditUI(); // UPDATE / CANCEL EDIT survive re-renders; entered values untouched
   paintAdminDayShiftUI();
@@ -5198,6 +5468,10 @@ function renderCash(){
 let EDIT_CB=null, EDIT_FIELDS=[];
 function openEdit(title,fields,cb,saveLabel){
   EDIT_CB=cb; EDIT_FIELDS=fields;
+  const cancelBtn=document.getElementById('editModalCancel');
+  if(cancelBtn) cancelBtn.textContent='CANCEL';
+  const modalBox=document.getElementById('editModalTitle')?.parentElement;
+  if(modalBox) modalBox.style.maxWidth='';
   document.getElementById('editModalTitle').textContent=title;
   document.getElementById('editModalSave').textContent=saveLabel||'SAVE';
   document.getElementById('editModalFields').innerHTML=fields.map((f,i)=>f.type==='select'
@@ -5207,7 +5481,11 @@ function openEdit(title,fields,cb,saveLabel){
   const m=document.getElementById('editModal'); m.classList.remove('hidden'); m.classList.add('flex');
 }
 function closeEditModal(){ const m=document.getElementById('editModal'); m.classList.add('hidden'); m.classList.remove('flex'); EDIT_CB=null; }
+// CANCEL / CANCEL EDIT / BACK: a cancelled day-close edit discards its
+// working copies (save path keeps DAY_EDIT until its callback reads it).
+function cancelEditModal(){ DAY_EDIT=null; closeEditModal(); }
 async function saveEditModal(){
+  if(DAY_EDIT&&DAY_EDIT.mode==='view'){ DAY_EDIT=null; closeEditModal(); return; }
   if(adminViewBlocked()) return;
   const vals={}; EDIT_FIELDS.forEach((f,i)=>{ const el=document.getElementById('ef_'+i); vals[f.key]=f.type==='number'?Number(el.value):el.value; });
   const cb=EDIT_CB; closeEditModal(); if(cb) await cb(vals);
@@ -5234,7 +5512,7 @@ function cancelEditShift(){ if(ADMIN_WORK&&ADMIN_WORK.wasClosed){ exitAdminWork(
 // record is recomputed and, only when this is the LAST day close,
 // cascaded to the next/current day opening petty. Older closes update
 // the record only, with a warning.
-let DAY_EDIT=null; // {t, expenses:[working copies], editT}
+let DAY_EDIT=null; // {t, mode:'view'|'edit', tab, expenses:[working copies], editT, physical, formDraft}
 function dayEditEl(id){ return document.getElementById(id); }
 function renderDayEditExpenses(){
   const box=dayEditEl('dayEditExpenses'); if(!box||!DAY_EDIT) return;
@@ -5247,10 +5525,10 @@ function renderDayEditExpenses(){
   box.innerHTML='<div class="font-black text-sm mt-4 border-t border-slate-700 pt-3">ADMIN PAYMENTS (ADMIN DAY SHIFT)</div>'
     +(DAY_EDIT.expenses.length?DAY_EDIT.expenses.map(e=>
       `<div class="bg-slate-700/60 rounded-xl px-3 py-2.5 flex justify-between gap-2 items-center mt-2"><div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${escHtml(expenseLabel(e))}</div><div class="text-[11px] text-slate-400">${escHtml(expenseGroup(e))} • ADMIN DAY SHIFT • ${escHtml(e.expenseClass||'DIRECT')}</div></div><div class="flex items-center gap-2 shrink-0"><div class="font-black text-red-400">-${fmt(e.amount)}</div><button type="button" onclick="dayEditEditExpense(${e.t})" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button><button type="button" onclick="dayEditDeleteExpense(${e.t})" class="px-2.5 py-1.5 rounded-lg bg-red-700 font-black text-[11px]">DELETE</button></div></div>`).join('')
-      :'<div class="text-center text-slate-400 text-sm py-2">No Admin Day Shift payments</div>')
-    +`<div class="flex justify-between text-[12px] font-bold text-slate-300 mt-2"><span>Cash Total</span><span>AED ${fmt(DAY_EDIT.expenses.reduce((a,e)=>a+adminCashAmt(e),0))}</span></div>`
-    +`<div class="flex justify-between text-[12px] font-bold text-slate-300"><span>Bank Total</span><span>AED ${fmt(DAY_EDIT.expenses.reduce((a,e)=>a+adminBankAmt(e),0))}</span></div>`
-    +`<div class="flex justify-between font-black text-amber-400 mt-1"><span>ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL</span><span>AED ${fmt(DAY_EDIT.expenses.reduce((a,e)=>a+Number(e.amount||0),0))}</span></div>`
+      :'')
+    +(cdNz(DAY_EDIT.expenses.reduce((a,e)=>a+adminCashAmt(e),0))?`<div class="flex justify-between text-[12px] font-bold text-slate-300 mt-2"><span>Cash Total</span><span>AED ${fmt(DAY_EDIT.expenses.reduce((a,e)=>a+adminCashAmt(e),0))}</span></div>`:'')
+    +(cdNz(DAY_EDIT.expenses.reduce((a,e)=>a+adminBankAmt(e),0))?`<div class="flex justify-between text-[12px] font-bold text-slate-300"><span>Bank Total</span><span>AED ${fmt(DAY_EDIT.expenses.reduce((a,e)=>a+adminBankAmt(e),0))}</span></div>`:'')
+    +(cdNz(DAY_EDIT.expenses.reduce((a,e)=>a+Number(e.amount||0),0))?`<div class="flex justify-between font-black text-amber-400 mt-1"><span>ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL</span><span>AED ${fmt(DAY_EDIT.expenses.reduce((a,e)=>a+Number(e.amount||0),0))}</span></div>`:'')
     +'<label class="text-[11px] text-slate-400 font-bold block mt-3">SUPPLIER / CATEGORY</label>'
     +`<input id="dayEditExpSupplier" list="dayEditSupplierList" placeholder="Supplier name" autocomplete="off" oninput="dayEditExpInput()" value="${escHtml(cur?expenseTitle(cur):'')}" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">`
     +'<datalist id="dayEditSupplierList">'+supplierOpts.map(n=>`<option value="${escHtml(n)}"></option>`).join('')+'</datalist>'
@@ -5295,17 +5573,20 @@ function dayEditExpInput(){
 function dayEditEditExpense(t){
   if(adminViewBlocked()) return;
   if(!DAY_EDIT) return;
+  DAY_EDIT.formDraft=null;
   DAY_EDIT.editT=t;
   renderDayEditExpenses();
 }
 function dayEditCancelEdit(){
   if(!DAY_EDIT) return;
+  DAY_EDIT.formDraft=null;
   DAY_EDIT.editT=null;
   renderDayEditExpenses();
 }
 function dayEditDeleteExpense(t){
   if(adminViewBlocked()) return;
   if(!DAY_EDIT) return;
+  DAY_EDIT.formDraft=null;
   DAY_EDIT.expenses=DAY_EDIT.expenses.filter(e=>e.t!==t);
   if(DAY_EDIT.editT===t) DAY_EDIT.editT=null;
   renderDayEditExpenses();
@@ -5363,38 +5644,96 @@ function dayEditSaveExpense(){
     if(payType) entry.payType=payType;
     DAY_EDIT.expenses=[...DAY_EDIT.expenses,entry];
   }
-  DAY_EDIT.editT=null;
+  DAY_EDIT.editT=null; DAY_EDIT.formDraft=null;
   renderDayEditExpenses();
   showToast('Expense saved in edit window - tap UPDATE DAY CLOSE to apply');
 }
-function editDay(t){ if(adminViewBlocked()) return; const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
-  const autoFields=[
-    {key:'petty',label:'Opening Balance (Cash Given to Counter) (auto)',value:d.petty||0,type:'number',readonly:true},
-    {key:'income',label:'Other Income - Cash (Counter) (auto)',value:d.incomeCash!=null?d.incomeCash:(d.income||0),type:'number',readonly:true},
-    ...(d.incomeGross!=null?[{key:'incomeGross',label:'Other Income Total (auto)',value:d.incomeGross,type:'number',readonly:true}]:[]),
-    ...(d.adminTotal!=null?[{key:'adminTotal',label:'Admin Payments Total (auto)',value:d.adminTotal,type:'number',readonly:true}]:[]),
-    {key:'expense',label:'Expense (auto)',value:d.expense||0,type:'number',readonly:true},
-    {key:'card',label:'Card Total (auto)',value:d.card||0,type:'number',readonly:true},
-    {key:'bankMag',label:'Magnetic (RAK Bank) (auto)',value:d.bankMagBalance||0,type:'number',readonly:true},{key:'bankNet',label:'Network (Mashreq) (auto)',value:d.bankNetBalance||0,type:'number',readonly:true},{key:'bank',label:'Bank Balance (auto)',value:d.bankBalance||0,type:'number',readonly:true},
-    ...(d.report&&d.report.cashOffice!=null?[{key:'cashOffice',label:'Expected Main Cash (excl. counter change) (auto)',value:d.expectedCash!=null?d.expectedCash:d.report.cashOffice,type:'number',readonly:true}]:[]),
-    ...(d.counterChange!=null?[{key:'counterChangeCarry',label:'Counter Change Carry Forward (separate) (auto)',value:d.counterChange,type:'number',readonly:true},
-      {key:'totalCashDay',label:'Total Cash (Physical Main + Counter Change) (auto)',value:round2(Number(d.physicalCash||0)+Number(d.counterChange||0)),type:'number',readonly:true}]:[]),
-    ...(d.report&&d.report.crossDayReturnAddback?[{key:'crossDayReturn',label:'Give Back Loan (previous-day loan) added in Cash in Hand (auto)',value:d.report.crossDayReturnAddback,type:'number',readonly:true}]:[]),
-    ...(dayLoanDetails(d).map((x,i)=>({key:'loan'+i,label:x.label+' (auto)',value:x.amount,type:'number',readonly:true})))];
-  if(!isAdminLike()){
-    DAY_EDIT=null;
-    openEdit('DAY CLOSE DETAILS (auto)',autoFields,async()=>{});
-    return;
+// z165: every closed-day route (DAY SALE HISTORY tap = read-only,
+// history EDIT button, EDIT inside the history view, any editDay
+// caller) opens the same Close Day 6-tab layout. Edit is prefilled
+// (physical cash last in DAY CLOSE, Admin Payments form in ADMIN
+// SHIFT) with UPDATE DAY CLOSE + CANCEL EDIT; the update/cascade
+// logic below is unchanged.
+function editDay(t){ if(adminViewBlocked()) return; openDayCloseModal(t,'edit'); }
+function viewDayClose(t){ openDayCloseModal(t,'view'); }
+const DAY_EDIT_FORM_IDS=['dayEditExpSupplier','dayEditExpStaff','dayEditExpAmount',
+  'dayEditExpSource','dayEditExpCash','dayEditExpBank','dayEditExpChannel',
+  'dayEditExpPayType','dayEditExpRemark'];
+function captureDayEditDraft(){
+  if(!DAY_EDIT) return;
+  const phys=document.getElementById('dayEditPhysical');
+  if(phys) DAY_EDIT.physical=phys.value;
+  if(DAY_EDIT_FORM_IDS.some(id=>document.getElementById(id))){
+    const draft={};
+    DAY_EDIT_FORM_IDS.forEach(id=>{ const el=document.getElementById(id);
+      if(el) draft[id]=el.value; });
+    DAY_EDIT.formDraft=draft;
   }
-  DAY_EDIT={t:d.t,editT:null,
+}
+function setDayEditTab(tab){
+  if(!DAY_EDIT||!CD_TABS.some(([k])=>k===tab)) return;
+  captureDayEditDraft();
+  DAY_EDIT.tab=tab;
+  renderDayEditModal();
+}
+function dayEditPhysicalInput(){
+  if(!DAY_EDIT) return;
+  const el=document.getElementById('dayEditPhysical');
+  if(el) DAY_EDIT.physical=el.value;
+  const box=document.getElementById('dayEditPhysicalStatus');
+  if(!box) return;
+  const d=(CASH.days||[]).find(x=>x.t===DAY_EDIT.t);
+  const raw=String(DAY_EDIT.physical||'').trim();
+  if(!d||raw===''||!(Number(raw)>=0)){ box.textContent=''; box.className='hidden'; return; }
+  const M=closeDayModelDay(d,DAY_EDIT.expenses);
+  const phys=round2(Number(raw)), diff=round2(phys-M.expected);
+  const st=physicalStatusOf(diff);
+  const base='Expected Main Cash AED '+fmt(M.expected)+' • Physical Main Cash AED '+fmt(phys)
+    +' • Counter Change Carry Forward AED '+fmt(M.change)
+    +' • Total Cash AED '+fmt(phys+Number(M.change||0))+' • ';
+  if(st==='MATCHED'){ box.textContent=base+'✅ MATCHED'; box.className='mt-3 text-center font-black rounded-xl py-3 bg-emerald-600'; }
+  else if(st==='SHORT'){ box.textContent=base+'🔴 SHORT AED '+fmt(Math.abs(diff)); box.className='mt-3 text-center font-black rounded-xl py-3 bg-red-700'; }
+  else { box.textContent=base+'🟡 EXCESS AED '+fmt(diff); box.className='mt-3 text-center font-black rounded-xl py-3 bg-amber-500 text-slate-900'; }
+}
+function renderDayEditModal(){
+  if(!DAY_EDIT) return;
+  captureDayEditDraft();
+  const d=(CASH.days||[]).find(x=>x.t===DAY_EDIT.t);
+  const fields=document.getElementById('editModalFields');
+  if(!d||!fields) return;
+  const edit=DAY_EDIT.mode==='edit';
+  const M=closeDayModelDay(d,edit?DAY_EDIT.expenses:null);
+  fields.innerHTML='<div class="space-y-1.5 text-sm">'
+    +cdTabBarHtml(DAY_EDIT.tab,'setDayEditTab')
+    +closeDayPanelHtml(M,DAY_EDIT.tab,{physicalMode:edit?'edit':'view',
+      physicalValue:DAY_EDIT.physical,editAdmin:edit,
+      showEditButton:!edit&&isAdminLike(),dayT:d.t})
+    +'</div>';
+  if(edit&&DAY_EDIT.tab==='admin'){
+    renderDayEditExpenses();
+    if(DAY_EDIT.formDraft){
+      DAY_EDIT_FORM_IDS.forEach(id=>{ const el=document.getElementById(id);
+        if(el&&DAY_EDIT.formDraft[id]!=null) el.value=DAY_EDIT.formDraft[id]; });
+      DAY_EDIT.formDraft=null;
+      dayEditExpInput();
+    }
+  }
+  if(edit&&DAY_EDIT.tab==='dayclose') dayEditPhysicalInput();
+}
+function openDayCloseModal(t,mode){
+  const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
+  if(mode==='edit'&&!isAdminLike()) mode='view'; // non-admin: read-only details
+  DAY_EDIT={t:d.t,mode,tab:'dayclose',editT:null,formDraft:null,
+    physical:d.physicalCash!=null?String(d.physicalCash):'',
     expenses:JSON.parse(JSON.stringify(dayCloseExpenses(d.snapshot&&d.snapshot.expenses)))};
-  openEdit('EDIT DAY CLOSE',[
-    {key:'physicalCash',label:'Physical Main Cash (excl. counter change)',value:d.physicalCash!=null?d.physicalCash:'',type:'text'},
-    ...autoFields],async v=>{
+  openEdit(mode==='edit'?'EDIT DAY CLOSE':'DAY SALE HISTORY - '+(d.date||''),[],async v=>{
+    if(mode==='view'){ DAY_EDIT=null; return; }
+    const physRaw=(document.getElementById('dayEditPhysical')?.value
+      ??(DAY_EDIT?DAY_EDIT.physical:''));
     const working=DAY_EDIT?JSON.parse(JSON.stringify(DAY_EDIT.expenses)):[];
     DAY_EDIT=null;
-    if(String(v.physicalCash).trim()===''||!(Number(v.physicalCash)>=0)){ showToast('Enter physical main cash'); return; }
-    const newPhys=round2(Number(v.physicalCash));
+    if(String(physRaw).trim()===''||!(Number(physRaw)>=0)){ showToast('Enter physical main cash'); return; }
+    const newPhys=round2(Number(physRaw));
     await loadCash();
     const days=CASH.days||[];
     const rec=days.find(x=>x.t===t);
@@ -5483,16 +5822,17 @@ function editDay(t){ if(adminViewBlocked()) return; const d=(CASH.days||[]).find
     await saveCash();
     showToast('✅ Day close updated - '+rec.physicalStatus
       +(rec.physicalStatus==='MATCHED'?'':' AED '+fmt(Math.abs(rec.physicalDiff)))+cascadeMsg);
-  },'UPDATE DAY CLOSE');
-  const fields=dayEditEl('editModalFields');
-  if(fields){
-    const div=document.createElement('div'); div.id='dayEditExpenses';
-    fields.appendChild(div);
-    renderDayEditExpenses();
-    loadStaffConfig().then(()=>{ if(DAY_EDIT&&!(dayEditEl('dayEditExpSupplier')?.value||'').trim()) renderDayEditExpenses(); }).catch(()=>{});
-  }
+  },mode==='edit'?'UPDATE DAY CLOSE':'CLOSE');
+  const cancelBtn=document.getElementById('editModalCancel');
+  if(cancelBtn) cancelBtn.textContent=mode==='edit'?'✖ CANCEL EDIT':'← BACK TO HISTORY';
+  const modalBox=document.getElementById('editModalTitle')?.parentElement;
+  if(modalBox) modalBox.style.maxWidth='560px';
+  renderDayEditModal();
+  if(mode==='edit'){ try{
+    loadStaffConfig().then(()=>{ if(DAY_EDIT&&DAY_EDIT.mode==='edit'&&DAY_EDIT.tab==='admin'
+      &&!(dayEditEl('dayEditExpSupplier')?.value||'').trim()) renderDayEditExpenses(); }).catch(()=>{});
+  }catch(e){} }
 }
-
 function deleteShift(t){
   if(adminViewBlocked()) return;
   // Shift 1 cannot be deleted while a shift-2 give-back depends on it.
@@ -5841,17 +6181,11 @@ function editDayCloseExpense(idx){ editAdminPaymentCash(idx); }
 function deleteDayCloseExpense(idx){ deleteAdminPaymentCash(idx); }
 async function saveDayCloseExpense(){ openOtherShortcut('adminpay'); }
 function renderDayCloseAddExpenses(){
-  const box=document.getElementById('dayCloseShortcutSummary'); if(!box) return;
-  const R=pettyReport();
-  const line=(k,v,bold)=>`<div class="flex justify-between gap-3 ${bold?'font-black text-amber-400 border-t border-slate-700 pt-2':''}"><span>${k}</span><span class="shrink-0">AED ${fmt(v)}</span></div>`;
-  box.innerHTML=line('Other Income - Cash (Counter)',R.incomeCash)
-    +line('Other Income - By Invoice',R.incomeInvoice)
-    +line('Other Income - Bank',R.incomeBank)
-    +line('OTHER INCOME TOTAL',R.incomeGross,true)
-    +(isAdminLike()?line('Admin Payments (Admin Day Shift) - Cash',R.adminCashTotal)
-    +line('Admin Payments (Admin Day Shift) - Bank',R.adminBankTotal)
-    +line('ADMIN PAYMENTS (ADMIN DAY SHIFT) TOTAL',R.adminTotal,true)
-    +line('Bank to Shop - MAIN / DAY CLOSE CASH TOTAL',R.bankToMainDayClose||0,true):'');
+  // z165: Other Income / Admin Payments / Bank to Shop totals are in
+  // the ADMIN SHIFT and DAY CLOSE tabs; no duplicate summary (and no
+  // zero lines) under the shortcut buttons.
+  const box=document.getElementById('dayCloseShortcutSummary');
+  if(box) box.innerHTML='';
 }
 
 function supplierFocus(){
