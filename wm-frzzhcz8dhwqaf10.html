@@ -429,7 +429,7 @@ button:active{filter:brightness(1.25)}
         <div class="text-[11px] text-slate-400 mt-1">Opening Balance (Cash Given to Counter): <b id="adminPettyCurrent" class="text-amber-400">0.00</b></div>
         <div id="adminBankTotal" class="text-[11px] text-slate-400 mt-1">Total Bank Balance: AED 0.00</div>
         <div class="font-black tracking-wide text-sm mt-3">ADMIN SHIFT WORK</div>
-        <div class="text-[11px] text-slate-400 mt-1">VIEW is read-only. Pressing EDIT turns ADMIN WORKING mode ON immediately for that shift (live shift direct, closed shift temporary edit) - entries show (admin). OPEN on a not-open shift selects the user and opens it temporarily for admin work; staff cannot see it.</div>
+        <div class="text-[11px] text-slate-400 mt-1">VIEW shows the same layout below LIVE SHIFT, read-only (VIEW ONLY). Pressing EDIT turns ADMIN WORKING mode ON immediately for that shift (live shift direct, closed shift temporary edit) - entries show (admin). On a NOT OPEN shift, Select user and carry-forward fields stay hidden until OPEN reveals them (admin only, prefilled separate, editable); staff cannot see them or the temporary open.</div>
         <div id="adminShiftControls" class="mt-2 space-y-2"></div>
       </div>
       </div>
@@ -704,20 +704,20 @@ button:active{filter:brightness(1.25)}
         <div id="ccCloseHeading" class="font-black text-sm mb-2 mt-4">CLOSE COUNTER (SHIFT)</div>
         <label class="text-[11px] text-slate-400 font-bold">COUNTER CHANGE CARRY FORWARD OUT (SEPARATE - NEVER LESS)</label>
         <div class="flex gap-2 mt-1">
-          <input id="ccChange" type="number" inputmode="decimal" value="300.00" readonly oninput="renderCash()" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none opacity-70">
-          <button type="button" onclick="toggleCcChangeEdit()" title="Edit counter change" aria-label="Edit counter change" class="w-12 shrink-0 rounded-xl font-black text-lg" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">✎</button>
+          <input id="ccChange" type="number" inputmode="decimal" value="300.00" readonly oninput="ccDraftInput()" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-3 text-white outline-none opacity-70">
+          <button type="button" id="ccChangeEditBtn" onclick="toggleCcChangeEdit()" title="Edit counter change" aria-label="Edit counter change" class="w-12 shrink-0 rounded-xl font-black text-lg" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">✎</button>
         </div>
         <label class="text-[11px] text-slate-400 font-bold block mt-3">SHIFT CLOSING CASH (MAIN CASH)</label>
-        <input id="ccCash" type="number" inputmode="decimal" placeholder="Main cash only - excl. counter change" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <input id="ccCash" type="number" inputmode="decimal" placeholder="Main cash only - excl. counter change" oninput="ccDraftInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - Magnetic (RAK Bank)</label>
-        <input id="ccCardMag" type="number" inputmode="decimal" placeholder="Magnetic (RAK Bank) machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <input id="ccCardMag" type="number" inputmode="decimal" placeholder="Magnetic (RAK Bank) machine" oninput="ccDraftInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <label class="text-[11px] text-slate-400 font-bold block mt-3">CARD SALE - Network (Mashreq)</label>
-        <input id="ccCardNet" type="number" inputmode="decimal" placeholder="Network (Mashreq) machine" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <input id="ccCardNet" type="number" inputmode="decimal" placeholder="Network (Mashreq) machine" oninput="ccDraftInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">TOTAL CARD SALE</span><span id="ccCardTotal" class="font-black text-sky-400">0.00</span></div>
         <div class="flex justify-between mt-3 bg-slate-700/60 rounded-xl px-3 py-3"><span id="ccPaymentsLabel" class="font-bold text-sm">PAYMENTS (SHIFT 1)</span><span id="ccPayments" class="font-black text-amber-400">0.00</span></div>
         <div class="flex justify-between mt-2 bg-slate-700/60 rounded-xl px-3 py-3"><span class="font-bold text-sm">LESS: CASH TO COUNTER</span><span class="font-black text-red-400">-<span id="ccGiven">0.00</span></span></div>
         <label class="text-[11px] text-slate-400 font-bold block mt-3">SYSTEM SALE</label>
-        <input id="ccSystem" type="number" inputmode="decimal" placeholder="System sale" oninput="renderCash()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <input id="ccSystem" type="number" inputmode="decimal" placeholder="System sale" oninput="ccDraftInput()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <div id="ccStatus" class="mt-3 text-center font-black rounded-xl py-3 bg-slate-700">Enter amounts</div>
         <button onclick="closeCounter()" class="w-full mt-3 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">CLOSE COUNTER</button>
       </div>
@@ -919,7 +919,7 @@ button:active{filter:brightness(1.25)}
   </div>
 </div>
 
-<script src="app.js?v=20261225z157"></script>
+<script src="app.js?v=20261225z158"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

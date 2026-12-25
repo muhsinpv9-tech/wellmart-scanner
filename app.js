@@ -1164,6 +1164,7 @@ async function staffEmailLogin(email,password,remember=true){
     if(mapped.role==='admin' && mustChange){ mustChange=false;
       try{ await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).set({mustChangePassword:false},{merge:true}); }catch(e2){} }
   }catch(e){ if(e.message==='inactive') throw e; }
+  if(HOME_EMAIL&&HOME_EMAIL!==email&&typeof clearCcSessionState==='function') clearCcSessionState();
   CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
   return {mapped,mustChange};
 }
@@ -1211,6 +1212,7 @@ async function homeLogin(){
 async function homeLogout(){
   HOME_EMAIL=''; CURRENT_UID=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={};
   if(typeof ADMIN_WORK!=='undefined') ADMIN_WORK=null;
+  if(typeof clearCcSessionState==='function') clearCcSessionState(); // draft/view/open form die with the session
   try{ if(AUTH) await AUTH.signOut(); }catch(e){}
   applyHomePermissions(); paintNotifBadge(0); showScreen('homeScreen');
 }
@@ -1259,6 +1261,7 @@ window.__wellmartNativeAuth=async function(token,email,section){
       if(ad.exists&&ad.data().role) mapped.role=ad.data().role;
       CURRENT_PERMISSIONS=parseDesignations(ad.exists&&ad.data().designations).length?designationRights(ad.data().designations):((ad.exists&&ad.data().permissions)||{});
     }catch(e){}
+    if(HOME_EMAIL&&HOME_EMAIL!==email&&typeof clearCcSessionState==='function') clearCcSessionState();
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
     applyHomePermissions(); refreshNotifBadge();
     const target=section||'home';
@@ -1285,6 +1288,7 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
       mustChange=ad.exists?ad.data().mustChangePassword===true:mapped.role!=='admin';
       if(mapped.role==='admin') mustChange=false;
     }catch(e){}
+    if(HOME_EMAIL&&HOME_EMAIL!==email&&typeof clearCcSessionState==='function') clearCcSessionState();
     CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; HOME_EMAIL=email; initMyList();
     const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();maybeOpenRequestedSection(mapped);
       if(NATIVE_SECTION&&NATIVE_SECTION!=='home'&&(NATIVE_SECTION==='profile'?canOpenStaffProfile(mapped):permAllowed(TAB_PERM[NATIVE_SECTION],mapped))){window.__wmNativeDone=true;proceedSection(NATIVE_SECTION);}};
@@ -1781,6 +1785,80 @@ let CASH_TAB='main';
 // carry adminEntry:true and display " (admin)".
 let ADMIN_WORK=null;
 let ADMIN_WORK_USER={}; // shift -> selected user in Admin controls
+// z158: NOT OPEN admin fields stay hidden until OPEN is pressed;
+// VIEW is a read-only overlay below LIVE SHIFT (never ADMIN_WORK).
+let ADMIN_OPEN_FORM=null; // {shift,user,petty,change} admin only
+let ADMIN_VIEW=null; // {shift,startT} admin only, read-only
+// Close Counter draft (z158): in-memory only, same session/shift/user.
+// Captured on every input/render, restored across Daily Sale tabs and
+// back navigation; never saved to the ledger until close/update.
+let CC_DRAFT=null; // {key,values:{id:value},changeEditable}
+let CC_RENDER_KEY=null; // context the on-screen Close Counter inputs belong to
+let CC_RENDER_MODE='none'; // 'edit' | 'view' | 'none'
+const CC_DRAFT_IDS=['ccChange','ccCash','ccCardMag','ccCardNet','ccSystem','ccOpenName','ccOpenChange','ccOpenGiven'];
+function ccUserKey(){ return (HOME_EMAIL||CURRENT_STAFF||'').toLowerCase(); }
+function ccKeyFor(rec){ return rec?ccUserKey()+'|'+Number(rec.shift)+'|'+Number(rec.t):null; }
+function ccEditableContext(){
+  if(!HOME_EMAIL||ADMIN_VIEW) return null;
+  const editClose=EDIT_SHIFT_T?(CASH.counterCloses||[]).find(x=>x.t===EDIT_SHIFT_T)||null:null;
+  const editRec=editClose?(openingRecForClose(editClose)
+    ||{shift:editClose.shift||1,name:editClose.cashier||editClose.shiftName||'',t:editClose.shiftStartT||editClose.t}):null;
+  const awRec=adminWorkRec();
+  const rec=editRec||awRec||activeShiftRec()||pausedShiftRecs()[0]||null;
+  if(!rec) return null;
+  const mine=!!editClose||!!(awRec&&Number(rec.t)===Number(awRec.t))||canFullCloseShift(rec);
+  return mine?{rec,editClose,key:ccKeyFor(rec)}:null;
+}
+function captureCcDraft(){
+  if(CC_RENDER_MODE!=='edit'||!CC_RENDER_KEY||ADMIN_VIEW||!HOME_EMAIL) return;
+  const values={};
+  CC_DRAFT_IDS.forEach(id=>{ const el=document.getElementById(id); if(el) values[id]=el.value; });
+  const ch=document.getElementById('ccChange');
+  CC_DRAFT={key:CC_RENDER_KEY,values,changeEditable:!!(ch&&!ch.readOnly)};
+}
+function ccDraftInput(){ captureCcDraft(); renderCash(); }
+function clearCcDraft(blank){
+  CC_DRAFT=null; CC_RENDER_KEY=null; CC_RENDER_MODE='none';
+  if(blank){
+    ['ccCash','ccCardMag','ccCardNet','ccSystem','ccOpenName','ccOpenChange','ccOpenGiven']
+      .forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+    const ch=document.getElementById('ccChange');
+    if(ch){ ch.readOnly=true; ch.classList.add('opacity-70'); }
+  }
+}
+function clearCcSessionState(){
+  ADMIN_VIEW=null; ADMIN_OPEN_FORM=null; clearCcDraft(true);
+  const cc=document.getElementById('closeCounterCard');
+  if(cc){ delete cc.dataset.viewFor; delete cc.dataset.editFor;
+    delete cc.dataset.prefilledFor; delete cc.dataset.adminWorkFor; }
+}
+function restoreCcDraft(key){
+  if(!CC_DRAFT||CC_DRAFT.key!==key) return false;
+  CC_DRAFT_IDS.forEach(id=>{ const el=document.getElementById(id);
+    if(el&&CC_DRAFT.values[id]!=null&&el.value!==CC_DRAFT.values[id]) el.value=CC_DRAFT.values[id]; });
+  const ch=document.getElementById('ccChange');
+  if(ch){ ch.readOnly=!CC_DRAFT.changeEditable; ch.classList.toggle('opacity-70',ch.readOnly); }
+  return true;
+}
+function exitAdminView(render){
+  if(!ADMIN_VIEW) return;
+  ADMIN_VIEW=null;
+  const cc=document.getElementById('closeCounterCard');
+  if(cc){ delete cc.dataset.viewFor; delete cc.dataset.editFor;
+    delete cc.dataset.prefilledFor; delete cc.dataset.adminWorkFor; }
+  // Viewed figures must not leak into the editable form: blank them;
+  // the draft (if any) or the saved prefill restores on next render.
+  ['ccCash','ccCardMag','ccCardNet','ccSystem','ccOpenName','ccOpenChange','ccOpenGiven']
+    .forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  const ch=document.getElementById('ccChange');
+  if(ch){ ch.readOnly=true; ch.classList.add('opacity-70'); }
+  CC_RENDER_KEY=null; CC_RENDER_MODE='none';
+  if(render!==false) renderCash();
+}
+function adminOpenFormInput(n,field,value){
+  if(ADMIN_OPEN_FORM&&Number(ADMIN_OPEN_FORM.shift)===Number(n)) ADMIN_OPEN_FORM[field]=value;
+  if(field==='user') ADMIN_WORK_USER[Number(n)]=value;
+}
 let EDIT_SHIFT_T=null; // closed shift edited in same Close Counter window
 let CLOSE_COUNTER_BUSY=false;
 // Daily Sale edits use the same entry window the details were entered in:
@@ -2172,10 +2250,13 @@ function renderAdminShiftControls(){
       <button type="button" onclick="editAdminShift(1)" class="w-full mt-2 py-2.5 rounded-full font-black text-[12px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT SHIFT 1 (ADMIN WORK)</button>
     </div>`:'';
   // Admin Shift Work = ONLY two rows (Shift 1 / Shift 2 status).
-  // LIVE or CLOSED: VIEW (read-only) + EDIT (pressing EDIT turns
-  // ADMIN WORKING mode ON immediately for that shift - no extra
-  // work button/step). NOT OPEN: OPEN (select user, temporary
-  // admin open, then ADMIN WORKING mode). No big work buttons.
+  // LIVE or CLOSED: VIEW (read-only layout below LIVE SHIFT) + EDIT
+  // (pressing EDIT turns ADMIN WORKING mode ON immediately for that
+  // shift - no extra work button/step). NOT OPEN: Select user and
+  // carry-forward fields stay hidden until OPEN is pressed; OPEN
+  // reveals them (admin only, prefilled separate, editable), then
+  // OPEN SHIFT creates the temporary admin open. Staff never sees
+  // this section or these fields.
   box.innerHTML=mismatchHtml+[1,2].map(n=>{
     const rec=shiftStartRec(n);
     const kind=shiftStatusKind(rec);
@@ -2189,15 +2270,29 @@ function renderAdminShiftControls(){
         +(diff!=null&&Math.abs(diff)>=0.005?' • <b class="'+(diff<0?'text-red-300':'text-amber-300')+'">Difference AED '+fmt(Math.abs(diff))+' '+(diff<0?'SHORT':'EXCESS')+'</b>':diff!=null?' • Difference MATCHED':'')
         +(inWork?' • <b>ADMIN WORKING</b>':'');
     const buttons=kind==='notopen'
-      ?`<button type="button" ${CASH.dayOpen?'':'disabled'} onclick="openAdminWorkShift(${n})" class="px-5 py-2.5 rounded-full font-black text-[12px] shrink-0 ${CASH.dayOpen?'':'opacity-40'}" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">OPEN</button>`
+      ?`<button type="button" ${CASH.dayOpen?'':'disabled'} onclick="revealAdminOpenForm(${n})" class="px-5 py-2.5 rounded-full font-black text-[12px] shrink-0 ${CASH.dayOpen?'':'opacity-40'}" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">OPEN</button>`
       :`<button type="button" onclick="viewAdminShift(${n})" class="px-4 py-2.5 rounded-full font-black text-[12px] shrink-0" style="background:#e2e8f0;color:#334155;border:1px solid #94a3b8">VIEW</button>
         <button type="button" onclick="editAdminShift(${n})" class="px-4 py-2.5 rounded-full font-black text-[12px] shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">EDIT</button>`;
+    const openForm=(kind==='notopen'&&CASH.dayOpen&&ADMIN_OPEN_FORM&&Number(ADMIN_OPEN_FORM.shift)===n)
+      ?`<div class="mt-3 border-t border-slate-600 pt-3">
+        <label class="text-[11px] text-slate-300 font-bold block">SELECT USER</label>
+        <select id="adminOpenUser${n}" onchange="adminOpenFormInput(${n},'user',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">${allStaffNames().map(nm=>`<option value="${escHtml(nm)}" ${nm===ADMIN_OPEN_FORM.user?'selected':''}>${escHtml(nm.toUpperCase())}</option>`).join('')}</select>
+        <label class="text-[11px] text-slate-300 font-bold block mt-3">CARRY FORWARD PETTY (MAIN CASH, SEPARATE)</label>
+        <input id="adminOpenPetty${n}" type="number" inputmode="decimal" value="${escHtml(String(ADMIN_OPEN_FORM.petty??''))}" oninput="adminOpenFormInput(${n},'petty',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <label class="text-[11px] text-slate-300 font-bold block mt-3">CARRY FORWARD CHANGE (COUNTER CHANGE, SEPARATE - NEVER LESS)</label>
+        <input id="adminOpenChange${n}" type="number" inputmode="decimal" value="${escHtml(String(ADMIN_OPEN_FORM.change??''))}" oninput="adminOpenFormInput(${n},'change',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <div class="text-[11px] text-slate-400 mt-1">Prefilled carryover, each editable separately. Staff cannot see this temporary open.</div>
+        <div class="flex gap-2 mt-3">
+          <button type="button" onclick="confirmAdminOpenShift(${n})" class="flex-1 py-3 rounded-full font-black text-[12px]" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">OPEN SHIFT ${n}</button>
+          <button type="button" onclick="cancelAdminOpenForm()" class="px-5 py-3 rounded-full font-black text-[12px]" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">CANCEL</button>
+        </div>
+      </div>`:'';
     return `<div class="bg-slate-700/60 rounded-2xl px-3 py-3">
       <div class="flex justify-between gap-2 items-center">
         <div class="min-w-0"><div class="font-black text-sm">${escHtml(shiftStatusLine(n,rec))}</div>
         <div class="text-[11px] text-slate-300 mt-0.5">${detail}</div></div>
         <div class="flex gap-1.5 shrink-0">${buttons}</div>
-      </div>
+      </div>${openForm}
     </div>`;
   }).join('');
 }
@@ -2409,6 +2504,7 @@ function visibleCashEntry(e,kind){
   return !rec||shiftOwnerIsMe(rec);
 }
 function startShift(n){
+  if(ADMIN_VIEW){ showToast('Exit VIEW ONLY first'); return; }
   if(ADMIN_WORK&&isAdminLike()){ showToast('Exit ADMIN WORK first - Shift '+ADMIN_WORK.shift+' ('+ADMIN_WORK.userName+')'); return; }
   if(!CASH.dayOpen){ openDayPopup(); return; }
   if(shiftStartRec(n)){ showToast(shiftStatusLine(n,shiftStartRec(n))); return; }
@@ -2483,12 +2579,14 @@ function startShift(n){
           {amount:Number(r.givenCash),shift:Number(r.shift),shiftStartT:r.t,by:r.adminBy||'',adminEntry:true,t:r.t}]; });
       ['ccCash','ccCardMag','ccCardNet','ccSystem'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';});
       const cc=document.getElementById('closeCounterCard'); if(cc) delete cc.dataset.prefilledFor;
+      clearCcDraft(); // new shift: previous Close Counter draft is gone
       await saveCash(); showToast('🟢 LIVE SHIFT '+n+' started - '+name);
     };
     await attempt(false);
   },'START LIVE SHIFT '+n);
 }
 function temporaryCloseShift(){
+  if(ADMIN_VIEW){ showToast('VIEW ONLY - temporary close is disabled'); return; }
   const rec=activeShiftRec();
   if(!rec){ showToast('No shift open'); return; }
   const mine=canFullCloseShift(rec);
@@ -2508,6 +2606,7 @@ function temporaryCloseShift(){
     r.tempClose={change:Number(v.change),cash:Number(v.cash),mag:Number(v.mag),net:Number(v.net),t:now,by,
       ...mainCashFields(Number(v.cash),Number(v.change),null)};
     const cc=document.getElementById('closeCounterCard'); if(cc) delete cc.dataset.prefilledFor;
+    clearCcDraft(); // saved as tempClose; Close Counter prefills from it
     await saveCash(); showToast('⏸ Shift '+r.shift+' temporary closed');
   },'TEMPORARY CLOSE');
 }
@@ -2521,6 +2620,7 @@ async function resumeShift(){
   if(!r||!r.paused||isShiftClosed(r)){ showToast('Shift is not paused'); return; }
   if(activeShiftRec()){ showToast('Another shift is open'); return; }
   delete r.paused; delete r.pausedT; delete r.pausedBy; // tempClose kept as history
+  clearCcDraft();
   await saveCash(); showToast('▶ Shift '+r.shift+' resumed - '+r.name);
 }
 // ===== ADMIN SHIFT WORK (z154) =====
@@ -2569,6 +2669,7 @@ async function openAdminWorkShift(n){
   if(ADMIN_WORK&&Number(ADMIN_WORK.shift)!==n){
     showToast('Exit ADMIN WORK first - Shift '+ADMIN_WORK.shift+' ('+ADMIN_WORK.userName+')'); return;
   }
+  exitAdminView(false); ADMIN_OPEN_FORM=null; // EDIT: ADMIN WORKING immediately, editable
   await loadCash();
   if(!CASH.dayOpen){ showToast('Open the day first, then OPEN the shift for admin work'); return; }
   const rec=shiftStartRec(n);
@@ -2592,83 +2693,94 @@ async function openAdminWorkShift(n){
     showToast('🛠️ ADMIN WORKING - Shift '+n+' ('+(rec.name||'')+')');
     return;
   }
-  // Not-open shift: select the shift user, confirm carryover prefill.
+  // Not-open shift: fields stay hidden until OPEN reveals them in
+  // the Admin Shift Work row (revealAdminOpenForm below).
+  return revealAdminOpenForm(n);
+}
+// OPEN on a NOT OPEN shift: reveal Select user + Carry Forward Petty
+// + Carry Forward Change (prefilled separate, editable) in the admin
+// row only. Nothing is created/saved until OPEN SHIFT is pressed.
+async function revealAdminOpenForm(n){
+  n=Number(n);
+  if(!isAdminLike()){ showToast('Admin only'); return; }
+  if(ADMIN_WORK&&Number(ADMIN_WORK.shift)!==n){
+    showToast('Exit ADMIN WORK first - Shift '+ADMIN_WORK.shift+' ('+ADMIN_WORK.userName+')'); return;
+  }
+  await loadCash();
+  if(!CASH.dayOpen){ showToast('Open the day first, then OPEN the shift for admin work'); return; }
+  if(shiftStartRec(n)){ showToast(shiftStatusLine(n,shiftStartRec(n))); renderCash(); return; }
   await loadStaffConfig().catch(()=>{});
   const names=allStaffNames();
-  const selUser=ADMIN_WORK_USER[n]&&names.includes(ADMIN_WORK_USER[n])?ADMIN_WORK_USER[n]:(names[0]||'');
   const pre=adminWorkPrefill(n);
-  openEdit('OPEN SHIFT '+n+' - ADMIN WORK',[
-    {key:'user',label:'Shift user',value:selUser,type:'select',options:names},
-    {key:'change',label:'Counter Change Carry Forward IN (carryover, editable)',value:pre.change,type:'text'},
-    {key:'given',label:'Given Cash / Petty Main Cash (carryover, editable)',value:pre.given,type:'text'}],async v=>{
-    const user=String(v.user||'').trim();
-    if(!user){ showToast('Select shift user'); return; }
-    if(String(v.change).trim()===''||!(Number(v.change)>=0)){ showToast('Enter counter change'); return; }
-    if(String(v.given).trim()===''||!(Number(v.given)>=0)){ showToast('Enter given cash'); return; }
-    await loadCash();
-    if(!CASH.dayOpen){ showToast('Open the day first'); return; }
-    if(shiftStartRec(n)){ showToast(shiftStatusLine(n,shiftStartRec(n))); renderCash(); return; }
-    const change=round2(Number(v.change)), given=round2(Number(v.given));
-    const now=Date.now();
-    const firstStart=todayShiftStarts().length===0;
-    const prev=pre.prevClose?dayShifts().find(d=>d.t===pre.prevClose.t)||null:null;
-    const prevChange=prev?(prev.counterChange!=null?Number(prev.counterChange):Number(CASH.openingChange||0)):0;
-    const prevMainCash=prev?closeMainCash(prev,CASH.openingChange):null;
-    const prevCloseTotal=prev?round2(prevMainCash+prevChange):null;
-    const rec2={shift:n,name:user,counterChange:change,givenCash:given,t:now,
-      adminWork:true,adminBy:CURRENT_STAFF||'',
-      ...(prev?{prevCloseTotal,prevMainCash,
-        startDiff:round2(given+change-prevCloseTotal)}:{})};
-    CASH.shiftStarts=[...(CASH.shiftStarts||[]),rec2];
-    if(firstStart){ CASH.petty=given; CASH.openingChange=change; }
-    else if(given>0) CASH.counterAdds=[...(CASH.counterAdds||[]),
-      {amount:given,shift:n,shiftStartT:now,by:CURRENT_STAFF||'',adminEntry:true,t:now}];
-    ADMIN_WORK={shift:n,userName:user,startT:now,wasClosed:false,wasNotOpen:true};
-    EDIT_SHIFT_T=null;
-    const cc=document.getElementById('closeCounterCard');
-    if(cc){ delete cc.dataset.editFor; delete cc.dataset.prefilledFor; delete cc.dataset.adminWorkFor; }
-    try{ await saveCash(); }catch(e){ ADMIN_WORK=null; throw e; }
-    goAdminWorkCounter();
-    showToast('🛠️ ADMIN WORKING - Shift '+n+' ('+user+') - staff cannot see this temporary open');
-  },'OPEN');
+  ADMIN_OPEN_FORM={shift:n,
+    user:ADMIN_WORK_USER[n]&&names.includes(ADMIN_WORK_USER[n])?ADMIN_WORK_USER[n]:(names[0]||''),
+    petty:pre.given,change:pre.change};
+  renderCash();
+  const el=document.getElementById('adminOpenUser'+n);
+  if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function cancelAdminOpenForm(){ ADMIN_OPEN_FORM=null; renderCash(); }
+async function confirmAdminOpenShift(n){
+  n=Number(n);
+  if(!isAdminLike()){ showToast('Admin only'); return; }
+  const form=ADMIN_OPEN_FORM&&Number(ADMIN_OPEN_FORM.shift)===n?ADMIN_OPEN_FORM:null;
+  if(!form){ showToast('Press OPEN first'); return; }
+  const userEl=document.getElementById('adminOpenUser'+n);
+  const pettyEl=document.getElementById('adminOpenPetty'+n);
+  const changeEl=document.getElementById('adminOpenChange'+n);
+  const user=String(userEl?userEl.value:form.user||'').trim();
+  const pettyVal=pettyEl?pettyEl.value:form.petty;
+  const changeVal=changeEl?changeEl.value:form.change;
+  if(!user){ showToast('Select user'); return; }
+  if(String(changeVal).trim()===''||!(Number(changeVal)>=0)){ showToast('Enter carry forward change'); return; }
+  if(String(pettyVal).trim()===''||!(Number(pettyVal)>=0)){ showToast('Enter carry forward petty'); return; }
+  await loadCash();
+  if(!CASH.dayOpen){ showToast('Open the day first'); return; }
+  if(shiftStartRec(n)){ ADMIN_OPEN_FORM=null; showToast(shiftStatusLine(n,shiftStartRec(n))); renderCash(); return; }
+  const change=round2(Number(changeVal)), given=round2(Number(pettyVal));
+  const now=Date.now();
+  const firstStart=todayShiftStarts().length===0;
+  const pre=adminWorkPrefill(n);
+  const prev=pre.prevClose?dayShifts().find(d=>d.t===pre.prevClose.t)||null:null;
+  const prevChange=prev?(prev.counterChange!=null?Number(prev.counterChange):Number(CASH.openingChange||0)):0;
+  const prevMainCash=prev?closeMainCash(prev,CASH.openingChange):null;
+  const prevCloseTotal=prev?round2(prevMainCash+prevChange):null;
+  const rec2={shift:n,name:user,counterChange:change,givenCash:given,t:now,
+    adminWork:true,adminBy:CURRENT_STAFF||'',
+    ...(prev?{prevCloseTotal,prevMainCash,
+      startDiff:round2(given+change-prevCloseTotal)}:{})};
+  CASH.shiftStarts=[...(CASH.shiftStarts||[]),rec2];
+  if(firstStart){ CASH.petty=given; CASH.openingChange=change; }
+  else if(given>0) CASH.counterAdds=[...(CASH.counterAdds||[]),
+    {amount:given,shift:n,shiftStartT:now,by:CURRENT_STAFF||'',adminEntry:true,t:now}];
+  ADMIN_WORK={shift:n,userName:user,startT:now,wasClosed:false,wasNotOpen:true};
+  EDIT_SHIFT_T=null; ADMIN_OPEN_FORM=null; exitAdminView(false);
+  clearCcDraft(true); // new shift context: old draft never carries over
+  const cc=document.getElementById('closeCounterCard');
+  if(cc){ delete cc.dataset.editFor; delete cc.dataset.prefilledFor; delete cc.dataset.adminWorkFor; }
+  try{ await saveCash(); }catch(e){ ADMIN_WORK=null; throw e; }
+  goAdminWorkCounter();
+  showToast('🛠️ ADMIN WORKING - Shift '+n+' ('+user+') - staff cannot see this temporary open');
 }
 // Admin row EDIT: ADMIN WORKING mode turns ON immediately for that
 // shift (live = direct, closed = temporary closed edit) - banner
 // shows and entries carry (admin). No extra work button/step.
 function editAdminShift(n){ return openAdminWorkShift(n); }
-// Admin row VIEW: read-only shift detail. Never enters work mode.
+// Admin row VIEW: same Close Counter layout below LIVE SHIFT, fully
+// read-only with a VIEW ONLY banner. Never enters ADMIN WORKING,
+// never saves; Close Temporary / Full Close / pencil are hidden or
+// disabled in renderCash while ADMIN_VIEW is set. Unsaved draft
+// values for that shift/user show read-only (overlay in renderCash).
 function viewAdminShift(n){
   n=Number(n);
   if(!isAdminLike()){ showToast('Admin only'); return; }
   const rec=shiftStartRec(n);
   if(!rec){ showToast(shiftStatusLine(n,null)); return; }
-  const closed=isShiftClosed(rec), closeRec=closed?shiftCloseRec(rec):null;
-  const ctx=closeRec?ctxForClose(closeRec,Math.max(0,dayShifts().findIndex(x=>x.t===closeRec.t)),CASH.dayStartT||0):ctxForRec(rec,null);
-  const calc=shiftCalc(ctx);
-  const dets=paymentDetailsForCtx(ctx), tdets=tempCreditDetailsForCtx(ctx);
-  const row=(k,v)=>'<div class="flex justify-between gap-3 py-1"><span class="text-slate-300">'+k+'</span><b class="shrink-0">'+v+'</b></div>';
-  openEdit(shiftStatusLine(n,rec)+' (VIEW ONLY)',[],async()=>{},'CLOSE');
-  const fields=document.getElementById('editModalFields');
-  if(fields) fields.innerHTML='<div class="text-sm text-slate-200">'
-    +row('Shift user',escHtml(rec.name||'-'))
-    +row('Opened',escHtml(new Date(rec.t).toLocaleString()))
-    +(closeRec?row('Closed',escHtml(new Date(closeRec.t).toLocaleString()))+row('Closed By',escHtml(closeRec.closedBy||'-')):'')
-    +row('Counter Change Carry Forward IN (at shift start)','AED '+fmt(rec.counterChange))
-    +row('Petty (Given Cash)','AED '+fmt(rec.givenCash))
-    +(rec.startDiff!=null?row('Start Difference',Math.abs(Number(rec.startDiff))<0.005?'MATCHED':'AED '+fmt(Math.abs(Number(rec.startDiff)))+' '+(Number(rec.startDiff)<0?'SHORT':'EXCESS')):'')
-    +(closeRec?row('Shift Closing Cash (Main Cash)','AED '+fmt(closeMainCash(closeRec,CASH.openingChange)))
-      +row('Main Cash for Next Shift','AED '+fmt(closeMainCash(closeRec,CASH.openingChange)))
-      +row('Counter Change Carry Forward OUT','AED '+fmt(closeChangeOf(closeRec,CASH.openingChange)))
-      +row('Total Cash','AED '+fmt(closeTotalCash(closeRec,CASH.openingChange)))
-      +row('Card - Magnetic (RAK Bank)','AED '+fmt(closeRec.cardMag))
-      +row('Card - Network (Mashreq)','AED '+fmt(closeRec.cardNet))
-      +row('System Sale','AED '+fmt(closeRec.system))
-      +row('Difference',escHtml(closeRec.status||'-')):'')
-    +row(paymentsLabel(n),'AED '+fmt(calc.payments))
-    +dets.map(d=>'<div class="flex justify-between gap-3 py-0.5 pl-4 text-[12px] text-slate-400"><span>'+escHtml(d.label)+'</span><span class="shrink-0">AED '+fmt(d.amount)+'</span></div>').join('')
-    +row('Temp Credit (Give Loan)','AED '+fmt(calc.tempCredit))
-    +tdets.map(d=>'<div class="flex justify-between gap-3 py-0.5 pl-4 text-[12px] text-slate-400"><span>'+escHtml(d.label)+'</span><span class="shrink-0">AED '+fmt(d.amount)+'</span></div>').join('')
-    +'<div class="text-[11px] text-slate-400 mt-2">VIEW is read-only. Press EDIT on the shift row to work in this shift (ADMIN WORKING mode).</div></div>';
+  captureCcDraft(); // keep any typed draft before the read-only overlay
+  ADMIN_OPEN_FORM=null;
+  ADMIN_VIEW={shift:n,startT:rec.t};
+  goAdminWorkCounter();
+  showToast('👁 VIEW ONLY - Shift '+n+' ('+(rec.name||'')+')');
 }
 // Opening counter change / petty edit inside ADMIN WORKING mode
 // (same window): UPDATE OPENING saves immediately and stays in
@@ -2676,6 +2788,7 @@ function viewAdminShift(n){
 // cascades, exactly like the old Admin opening edit.
 let ADMIN_OPENING_BUSY=false;
 async function saveAdminWorkOpening(confirmed){
+  if(ADMIN_VIEW){ showToast('VIEW ONLY - opening cannot be updated'); return; }
   if(ADMIN_OPENING_BUSY||!ADMIN_WORK||!isAdminLike()) return;
   const aw=ADMIN_WORK;
   const name=(document.getElementById('ccOpenName')?.value||'').trim();
@@ -2707,6 +2820,7 @@ async function saveAdminWorkOpening(confirmed){
     applyShiftOpening(rec,name,newChange,newGiven);
     ADMIN_WORK.userName=name;
     if(closed) cascadeLaterShift(rec.shift,deltaGiven,deltaChange);
+    captureCcDraft(); // opening now saved; close figures stay draft-only
     await saveCash();
     showToast('✅ Shift '+rec.shift+' opening updated - Petty Main Cash AED '+fmt(newGiven)+' • Counter Change Carry Forward IN AED '+fmt(newChange));
   }finally{ ADMIN_OPENING_BUSY=false; }
@@ -2723,7 +2837,7 @@ function exitAdminWork(){
     [{key:'note',label:note,value:'',type:'text',readonly:true}],async()=>{
     ADMIN_WORK=null;
     if(aw.wasClosed) EDIT_SHIFT_T=null;
-    ['ccCash','ccCardMag','ccCardNet','ccSystem'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';});
+    clearCcDraft(true); // shift context ends: admin draft never carries on
     const cc=document.getElementById('closeCounterCard');
     if(cc){ delete cc.dataset.editFor; delete cc.dataset.prefilledFor; delete cc.dataset.adminWorkFor; }
     renderCash();
@@ -3797,12 +3911,12 @@ function ensureCloseLayout(rec){
     openingGroup.className='mt-3 bg-slate-700/40 border border-slate-600 rounded-2xl px-3 py-3';
     openingGroup.innerHTML='<div id="ccOpeningTitle" class="font-black text-sm mb-2">OPENING SHIFT</div>'
       +'<label class="text-[11px] text-slate-400 font-bold">NAME</label>'
-      +'<input id="ccOpenName" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1 mb-2">'
+      +'<input id="ccOpenName" type="text" oninput="captureCcDraft()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1 mb-2">'
       +'<div id="ccOpenWhen" class="text-[12px] text-slate-400 mb-2"></div>'
       +'<label class="text-[11px] text-slate-400 font-bold">COUNTER CHANGE CARRY FORWARD IN (OPENING)</label>'
-      +'<input id="ccOpenChange" type="number" inputmode="decimal" oninput="updateOpeningTotal()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1 mb-2">'
+      +'<input id="ccOpenChange" type="number" inputmode="decimal" oninput="captureCcDraft();updateOpeningTotal()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1 mb-2">'
       +'<label class="text-[11px] text-slate-400 font-bold">GIVEN CASH (MAIN CASH TO COUNTER)</label>'
-      +'<input id="ccOpenGiven" type="number" inputmode="decimal" oninput="updateOpeningTotal()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">'
+      +'<input id="ccOpenGiven" type="number" inputmode="decimal" oninput="captureCcDraft();updateOpeningTotal()" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">'
       +'<div class="flex justify-between py-2 mt-1"><span class="font-bold text-sm">TOTAL (GIVEN + CHANGE)</span><span id="ccOpenTotal" class="font-black text-emerald-400">0.00</span></div>'
       +'<button type="button" id="ccOpenSaveBtn" onclick="saveAdminWorkOpening()" class="w-full mt-1 py-3 rounded-2xl font-black hidden" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">💾 UPDATE OPENING</button>';
   }
@@ -3827,6 +3941,7 @@ function updateOpeningTotal(){ const el=document.getElementById('ccOpenTotal');
 function openingRecForClose(d){ return todayShiftStarts().find(x=>d.shiftStartT&&Number(x.t)===Number(d.shiftStartT))
   ||todayShiftStarts().find(x=>Number(x.shift)===Number(d.shift||0))||null; }
 function renderCash(){
+  captureCcDraft(); // typed Close Counter values survive tab/back/re-render
   paintTestMode();
   paintAdminWorkBanners();
   updateCashDateTime();
@@ -4078,10 +4193,22 @@ function renderCash(){
     }
   } else if(admDiffEl) admDiffEl.remove();
   const actRec=activeShiftRec(), pauRecs=pausedShiftRecs();
+  // VIEW ONLY overlay (admin): validated every render; a stale view
+  // (day closed / shift gone / no longer admin) drops silently.
+  let viewRec=null, viewClose=null;
+  if(ADMIN_VIEW){
+    if(!isAdminLike()) ADMIN_VIEW=null;
+    else{
+      viewRec=shiftStartRec(ADMIN_VIEW.shift);
+      if(!viewRec||Number(viewRec.t)!==Number(ADMIN_VIEW.startT)){ ADMIN_VIEW=null; viewRec=null; }
+      else viewClose=isShiftClosed(viewRec)?shiftCloseRec(viewRec):null;
+    }
+  }
+  const viewMode=!!viewRec;
   { // Open shift only: TEMPORARY CLOSE takes the other shift button's place.
     const row1=document.getElementById('startShift1Btn')?.parentElement;
     let tcb=document.getElementById('tempCloseShiftBtn');
-    if(actRec&&row1&&!(ADMIN_WORK&&Number(ADMIN_WORK.startT)!==Number(actRec.t))){
+    if(actRec&&row1&&!viewMode&&!(ADMIN_WORK&&Number(ADMIN_WORK.startT)!==Number(actRec.t))){
       if(!tcb){ tcb=document.createElement('button'); tcb.id='tempCloseShiftBtn'; tcb.type='button';
         tcb.className='flex-1 py-3 rounded-full font-black text-xs';
         tcb.onclick=()=>temporaryCloseShift(); row1.appendChild(tcb); }
@@ -4093,13 +4220,13 @@ function renderCash(){
     [1,2].forEach(n=>{ const st=document.getElementById('startShift'+n+'Status');
       if(st) st.style.display=(actRec&&Number(actRec.shift)!==n)?'none':''; });
   }
-  const editClose=EDIT_SHIFT_T?(CASH.counterCloses||[]).find(x=>x.t===EDIT_SHIFT_T)||null:null;
-  if(EDIT_SHIFT_T&&!editClose) EDIT_SHIFT_T=null;
+  const editClose=viewMode?viewClose:(EDIT_SHIFT_T?(CASH.counterCloses||[]).find(x=>x.t===EDIT_SHIFT_T)||null:null);
+  if(!viewMode&&EDIT_SHIFT_T&&!editClose) EDIT_SHIFT_T=null;
   const editRec=editClose?(todayShiftStarts().find(x=>editClose.shiftStartT&&Number(x.t)===Number(editClose.shiftStartT))
     ||todayShiftStarts().find(x=>Number(x.shift)===Number(editClose.shift||0))
     ||{shift:editClose.shift||1,name:editClose.cashier||editClose.shiftName||'',t:editClose.shiftStartT||editClose.t}):null;
   const awRec=adminWorkRec();
-  const openRec=editRec||awRec||actRec||pauRecs[0]||null;
+  const openRec=viewMode?viewRec:(editRec||awRec||actRec||pauRecs[0]||null);
   [1,2].forEach(n=>{ const recAll=shiftStartRec(n);
     const rec=(recAll&&recAll.adminWork&&!isShiftClosed(recAll)&&!isAdminLike())?null:recAll;
     const btn=document.getElementById('startShift'+n+'Btn'); const st=document.getElementById('startShift'+n+'Status');
@@ -4109,7 +4236,7 @@ function renderCash(){
       // A temporary adminWork start never blocks the other shift and
       // is not shown to staff at all.
       btn.style.display=(!rec&&actRec)?'none':'';
-      btn.disabled=!!rec||!!ADMIN_WORK;
+      btn.disabled=!!rec||!!ADMIN_WORK||viewMode;
       btn.textContent=!rec?'▶ START LIVE SHIFT '+n
         :shiftStatusLine(n,(!closed&&!canFullCloseShift(rec))?{...rec,name:''}:rec);
       btn.style.opacity=rec?'0.65':'1';
@@ -4143,13 +4270,13 @@ function renderCash(){
   const ccN=openRec?Number(openRec.shift):(activeShiftRec()?Number(activeShiftRec().shift):1);
   const layout=openRec?ensureCloseLayout(openRec):null;
   if(layout&&openRec){
-    const showOpening=!!editClose||!!(ADMIN_WORK&&awRec&&openRec.t===awRec.t);
+    const showOpening=viewMode||!!editClose||!!(ADMIN_WORK&&awRec&&openRec.t===awRec.t);
     if(layout.openingGroup&&!showOpening) layout.openingGroup.style.display='none';
     ['ccOpenChange','ccOpenGiven'].forEach(id=>{ const el=document.getElementById(id);
       if(el){ el.readOnly=shiftOpenLocked(); el.classList.toggle('opacity-70',shiftOpenLocked()); } });
     const openSaveBtn0=document.getElementById('ccOpenSaveBtn');
-    if(openSaveBtn0) openSaveBtn0.classList.toggle('hidden',!(ADMIN_WORK&&awRec&&openRec.t===awRec.t));
-    const mine=!!editClose||!!(awRec&&openRec.t===awRec.t)||canFullCloseShift(openRec);
+    if(openSaveBtn0) openSaveBtn0.classList.toggle('hidden',viewMode||!(ADMIN_WORK&&awRec&&openRec.t===awRec.t));
+    const mine=viewMode||!!editClose||!!(awRec&&openRec.t===awRec.t)||canFullCloseShift(openRec);
     // Other user's open shift: only "Shift N not closed", no details/payments.
     [...layout.card.children].forEach(el=>{
       if(el===layout.dyn) { el.style.display=''; return; }
@@ -4159,6 +4286,36 @@ function renderCash(){
     if(!mine){
       layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3 bg-slate-700">Shift ${openRec.shift} not closed</div>`
         +(!openRec.paused?`<button type="button" onclick="temporaryCloseShift()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#dcfce7;color:#166534;border:1px solid #86efac">⏸ CLOSE TEMPORARY</button>`:'');
+    } else if(viewMode){
+      // Same layout as EDIT below LIVE SHIFT, fully read-only: saved
+      // close / temporary-close figures, with any unsaved draft for
+      // this shift+user overlaid read-only. No save path exists here.
+      if(layout.openingGroup){ layout.openingGroup.style.display='';
+        const ot=document.getElementById('ccOpeningTitle'); if(ot) ot.textContent='OPENING SHIFT (SHIFT '+openRec.shift+')';
+        const ow=document.getElementById('ccOpenWhen'); if(ow) ow.textContent='Opened: '+new Date(openRec.t).toLocaleString(); }
+      layout.dyn.style.display='';
+      layout.dyn.innerHTML=`<div class="text-center font-black rounded-xl py-3" style="background:#e2e8f0;color:#334155;border:1px solid #94a3b8">👁 VIEW ONLY — Shift ${openRec.shift} (${escHtml(openRec.name||'')}) - ${escHtml(shiftStateLabel(openRec))}</div>`
+        +`<button type="button" id="ccExitViewBtn" onclick="exitAdminView()" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">EXIT VIEW</button>`;
+      const setVal=(id,v)=>{const el=document.getElementById(id); if(el) el.value=(v==null?'':fmt(v));};
+      const on=document.getElementById('ccOpenName'); if(on) on.value=openRec.name||'';
+      setVal('ccOpenChange',openRec.counterChange); setVal('ccOpenGiven',openRec.givenCash);
+      if(viewClose){
+        setVal('ccChange',closeChangeOf(viewClose,CASH.openingChange));
+        setVal('ccCash',closeMainCash(viewClose,CASH.openingChange));
+        setVal('ccCardMag',viewClose.cardMag); setVal('ccCardNet',viewClose.cardNet);
+        setVal('ccSystem',viewClose.system);
+      }else if(openRec.paused&&openRec.tempClose){
+        const tc=openRec.tempClose;
+        setVal('ccChange',tc.change); setVal('ccCash',tempMainCash(tc));
+        setVal('ccCardMag',tc.mag); setVal('ccCardNet',tc.net); setVal('ccSystem',null);
+      }else{
+        setVal('ccChange',openRec.counterChange);
+        ['ccCash','ccCardMag','ccCardNet','ccSystem'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';});
+      }
+      if(CC_DRAFT&&CC_DRAFT.key===ccKeyFor(openRec))
+        CC_DRAFT_IDS.forEach(id=>{ const el=document.getElementById(id);
+          if(el&&CC_DRAFT.values[id]!=null) el.value=CC_DRAFT.values[id]; });
+      if(layout.card) layout.card.dataset.viewFor=String(openRec.t);
     } else if(editClose){
       if(layout.openingGroup){ layout.openingGroup.style.display='';
         const ot=document.getElementById('ccOpeningTitle'); if(ot) ot.textContent='OPENING SHIFT (SHIFT '+openRec.shift+')';
@@ -4215,10 +4372,12 @@ function renderCash(){
     } else {
       layout.dyn.innerHTML=''; layout.dyn.style.display='none';
     }
-    if(layout.title) layout.title.textContent=(ADMIN_WORK&&awRec&&openRec.t===awRec.t)
+    if(layout.title) layout.title.textContent=viewMode
+      ?('VIEW ONLY - CLOSE COUNTER (SHIFT '+openRec.shift+') • Cashier: '+(openRec.name||''))
+      :(ADMIN_WORK&&awRec&&openRec.t===awRec.t)
       ?('ADMIN WORK - CLOSE COUNTER (SHIFT '+openRec.shift+') • Cashier: '+(ADMIN_WORK.userName||openRec.name||''))
       :editClose?('EDIT CLOSED SHIFT '+openRec.shift+' • Cashier: '+(openRec.name||'')):('CLOSE COUNTER (SHIFT '+openRec.shift+') • Cashier: '+(openRec.name||''));
-    if(layout.closeBtn) layout.closeBtn.textContent=(ADMIN_WORK&&awRec&&openRec.t===awRec.t)
+    if(layout.closeBtn) layout.closeBtn.textContent=viewMode?'CLOSE COUNTER':(ADMIN_WORK&&awRec&&openRec.t===awRec.t)
       ?'🔒 CLOSE SHIFT '+openRec.shift+' (ADMIN WORK)'
       :editClose?'💾 UPDATE SHIFT '+openRec.shift+' CLOSE':'CLOSE COUNTER';
     if(layout.cashier){ layout.cashier.textContent=''; layout.cashier.style.display='none'; }
@@ -4235,6 +4394,33 @@ function renderCash(){
         :'<div class="text-[12px] text-slate-500 pl-4">No payments this shift</div>';
     }
   }
+  // Draft persistence: restore only for the same session/shift/user;
+  // a different editable context (shift change / other user / no
+  // shift) clears it. VIEW never captures and never clears it.
+  let ccDraftRestored=false;
+  {
+    const ccCtx=viewMode?null:ccEditableContext();
+    if(!viewMode&&CC_DRAFT&&(!ccCtx||CC_DRAFT.key!==ccCtx.key)) CC_DRAFT=null;
+    if(ccCtx) ccDraftRestored=restoreCcDraft(ccCtx.key);
+    CC_RENDER_KEY=viewMode?ccKeyFor(viewRec):(ccCtx?ccCtx.key:null);
+    CC_RENDER_MODE=viewMode?'view':(ccCtx?'edit':'none');
+    const card=document.getElementById('closeCounterCard');
+    if(card){
+      card.querySelectorAll('input,select,textarea').forEach(el=>{
+        if(viewMode){ el.disabled=true; el.readOnly=true; el.classList.add('opacity-70'); }
+        else if(el.disabled){ el.disabled=false;
+          if(el.id!=='ccChange'&&el.id!=='ccOpenChange'&&el.id!=='ccOpenGiven'){
+            el.readOnly=false; el.classList.remove('opacity-70'); } }
+      });
+      const pencil=document.getElementById('ccChangeEditBtn');
+      if(pencil){ pencil.style.display=viewMode?'none':''; pencil.disabled=viewMode; }
+      const closeBtn=document.getElementById('ccCloseBtn');
+      if(closeBtn){ closeBtn.style.display=viewMode?'none':''; closeBtn.disabled=viewMode; }
+      if(viewMode) card.querySelectorAll('button').forEach(b=>{
+        if(b.id!=='ccExitViewBtn') b.disabled=true; });
+      else card.querySelectorAll('button').forEach(b=>{ if(b.id!=='ccExitViewBtn') b.disabled=false; });
+    }
+  }
   set('ccPayments',fmt(ccCalc.payments)); set('ccGiven',fmt(ccCalc.cashToCounter));
   set('ccTempCredit',fmt(ccCalc.tempCredit)); set('ccTempLoan','-'+fmt(ccCalc.tempLoan));
   { const ccCashV=Number(document.getElementById('ccCash')?.value||0), ccChangeV=Number(document.getElementById('ccChange')?.value||0);
@@ -4243,7 +4429,7 @@ function renderCash(){
     set('ccNextMain',fmt(ccCashV)); set('ccChangeCarry',fmt(ccChangeV)); set('ccTotalCash',fmt(ccCashV+ccChangeV)); }
   set('ccPaymentsLabel',paymentsLabel(ccN).toUpperCase()); if(editClose||ADMIN_WORK) updateOpeningTotal();
   const ccChangeEl=document.getElementById('ccChange');
-  if(ccChangeEl&&ccChangeEl.readOnly&&document.activeElement!==ccChangeEl&&!editClose&&!(openRec&&openRec.paused)&&!(ADMIN_WORK&&ADMIN_WORK.wasNotOpen)) ccChangeEl.value=fmt(counterChangeDefault());
+  if(ccChangeEl&&ccChangeEl.readOnly&&document.activeElement!==ccChangeEl&&!viewMode&&!ccDraftRestored&&!editClose&&!(openRec&&openRec.paused)&&!(ADMIN_WORK&&ADMIN_WORK.wasNotOpen)) ccChangeEl.value=fmt(counterChangeDefault());
   const ccS=document.getElementById('ccStatus');
   if(ccS){
     const cash=Number(document.getElementById('ccCash')?.value||0), card=Number(document.getElementById('ccCardMag')?.value||0)+Number(document.getElementById('ccCardNet')?.value||0), sys=Number(document.getElementById('ccSystem')?.value||0); set('ccCardTotal',fmt(card));
@@ -4329,6 +4515,7 @@ async function saveEditModal(){
 function confirmEdit(title,cb){ openEdit(title,[],cb,'DELETE'); }
 
 function editShift(t){ const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d) return;
+  exitAdminView(false);
   if(isAdminLike()){
     const rec=openingRecForClose(d);
     if(rec&&isShiftClosed(rec)){ openAdminWorkShift(Number(rec.shift)); return; }
@@ -4337,7 +4524,7 @@ function editShift(t){ const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d)
   const card=document.getElementById('closeCounterCard');
   if(card) card.scrollIntoView({behavior:'smooth',block:'start'}); }
 function cancelEditShift(){ if(ADMIN_WORK&&ADMIN_WORK.wasClosed){ exitAdminWork(); return; } EDIT_SHIFT_T=null;
-  ['ccCash','ccCardMag','ccCardNet','ccSystem'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';});
+  clearCcDraft(true);
   const cc=document.getElementById('closeCounterCard'); if(cc){delete cc.dataset.editFor; delete cc.dataset.prefilledFor;}
   renderCash(); }
 // ===== DAY CLOSE EDIT (admin) =====
@@ -4605,7 +4792,7 @@ function deleteShift(t){
   // Shift 1 cannot be deleted while a shift-2 give-back depends on it.
   const today=dayShifts();
   if(today.length&&today[0].t===t&&shift2Added()){ showToast('Shift 2 cash already given to counter - delete the old Shift 2 entry in ADMIN first'); return; }
-  confirmEdit('Delete this counter close?',async()=>{ CASH.counterCloses=(CASH.counterCloses||[]).filter(x=>x.t!==t); const rem=dayShifts(); CASH.lastCounterCloseT=rem.length?Math.max(...rem.map(x=>x.t)):(CASH.dayStartT||0); await saveCash(); showToast('🗑 Counter close deleted'); }); }
+  confirmEdit('Delete this counter close?',async()=>{ ADMIN_VIEW=null; clearCcDraft(true); CASH.counterCloses=(CASH.counterCloses||[]).filter(x=>x.t!==t); const rem=dayShifts(); CASH.lastCounterCloseT=rem.length?Math.max(...rem.map(x=>x.t)):(CASH.dayStartT||0); await saveCash(); showToast('🗑 Counter close deleted'); }); }
 function deleteDay(t){ const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
   const isLast=(CASH.days||[])[(CASH.days||[]).length-1]===d;
   confirmEdit(isLast&&d.snapshot&&!CASH.dayOpen?'Delete this day close and restore the day as it was before closing? Opening petty/change revert to that day.':(isLast&&CASH.dayOpen?'Delete this day close? Next day is already open, so its opening petty will NOT be changed.':'Delete this day close?'),async()=>{
@@ -4620,6 +4807,7 @@ function deleteDay(t){ const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
       CASH.petty=sn.petty; CASH.income=sn.income; CASH.counter=sn.counter; CASH.expenses=sn.expenses; CASH.incomes=sn.incomes; CASH.transfers=sn.transfers; CASH.bankToMain=sn.bankToMain; CASH.bankMainEntries=sn.bankMainEntries; CASH.openingChange=sn.openingChange||0; CASH.counterAdds=sn.counterAdds||[]; CASH.shiftStarts=sn.shiftStarts||[]; CASH.adminShiftOpenings=sn.adminShiftOpenings||[]; CASH.carryMismatch=sn.carryMismatch||null; CASH.businessDate=sn.businessDate||d.businessDate||''; CASH.dayStartT=sn.dayStartT; CASH.lastCounterCloseT=sn.lastCounterCloseT; CASH.dayOpen=true;
       const pe=document.getElementById('physicalCash'); if(pe) pe.value='';
     }
+    clearCcSessionState();
     await saveCash(); showToast('🗑 Day close deleted'); }); }
 function deleteExpense(idx){ const e=(CASH.expenses||[])[idx]; if(!e) return;
   if(e.supplierSupportInvoice){ deleteIncome(e.linkedIncomeT); return; }
@@ -4698,6 +4886,7 @@ function openDayPopup(){
     CASH.petty=Number(v.opening); CASH.openingChange=Number(v.change);
     CASH.businessDate=v.businessDate;
     CASH.dayOpen=true; CASH.dayStartT=t; CASH.lastCounterCloseT=t;
+    clearCcSessionState();
     await saveCash(); setCashTab('counter'); showToast('✅ Day open - '+businessDateLineText()+' - Start Live Shift 1');
   },'DAY OPEN');
 }
@@ -4712,6 +4901,7 @@ async function addPettyCash(){ // ADD TO COUNTER: previous day total cash given 
   else { CASH.petty=(CASH.petty||0)+amt; CASH.openingChange=300; }
   CASH.businessDate=defaultBusinessDate(Date.now()); CASH.dayOpen=true; CASH.dayStartT=Date.now(); CASH.lastCounterCloseT=CASH.dayStartT;
   document.getElementById('pettyAddAmt').value='';
+  clearCcSessionState();
   await saveCash(); showToast('✅ Day open - cash given to counter');
 }
 // Supplier list + indirect expense categories live OUTSIDE the app in
@@ -6795,6 +6985,7 @@ function deleteBankMain(t,confirmed){
 function deleteCounterAdd(t){ const e=(CASH.counterAdds||[]).find(x=>x.t===t); if(!e) return;
   confirmEdit('Delete old Shift 2 cash entry?',async()=>{ clearCashEditIf('counterAdd',t); CASH.counterAdds=(CASH.counterAdds||[]).filter(x=>x.t!==t); await saveCash(); showToast('🗑 Entry deleted'); }); }
 function toggleCcChangeEdit(){
+  if(ADMIN_VIEW){ showToast('VIEW ONLY - counter change cannot be edited'); return; }
   const el=document.getElementById('ccChange'); if(!el) return;
   el.readOnly=!el.readOnly;
   el.classList.toggle('opacity-70',el.readOnly);
@@ -6908,7 +7099,7 @@ async function applyAdminWorkClose(updateShift2,form,opening){
       }
     }
     ADMIN_WORK=null; EDIT_SHIFT_T=null;
-    ['ccCash','ccCardMag','ccCardNet','ccSystem'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';});
+    clearCcDraft(true); // closed/updated: draft is now saved, never kept
     const cc=document.getElementById('closeCounterCard');
     if(cc){ delete cc.dataset.editFor; delete cc.dataset.prefilledFor; delete cc.dataset.adminWorkFor; }
     await saveCash();
@@ -6974,6 +7165,7 @@ async function closeCounter(){
   try{ await closeCounterInner(); } finally { CLOSE_COUNTER_BUSY=false; }
 }
 async function closeCounterInner(){
+  if(ADMIN_VIEW){ showToast('VIEW ONLY - close is disabled'); return; }
   if(ADMIN_WORK){ await closeAdminWorkShift(); return; }
   if(EDIT_SHIFT_T){ const d=(CASH.counterCloses||[]).find(x=>x.t===EDIT_SHIFT_T);
     if(!d){ EDIT_SHIFT_T=null; renderCash(); return; }
@@ -7016,7 +7208,7 @@ async function closeCounterInner(){
       else delete CASH.carryMismatch;
     }
     EDIT_SHIFT_T=null;
-    ['ccCash','ccCardMag','ccCardNet','ccSystem'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';});
+    clearCcDraft(true); // updated: draft is now saved, never kept
     const cc=document.getElementById('closeCounterCard'); if(cc){delete cc.dataset.editFor; delete cc.dataset.prefilledFor;}
     await saveCash();
     await upsertShiftCloseNotification({id:notifId('sc'),t:Date.now(),type:'shift-close',
@@ -7058,7 +7250,7 @@ async function closeCounterInner(){
     counterChange,...mainCashFields(cash,counterChange,tally),system:sys,total,diff,status,t:now,
     shift:Number(rec.shift),shiftName:rec.name,cashier:rec.name,shiftStartT:rec.t,closedBy:(CURRENT_STAFF||'')+(isAdminLike()?' (admin)':''),by:CURRENT_STAFF||'',...(isAdminLike()?{adminEntry:true}:{})}];
   CASH.lastCounterCloseT=now;
-  document.getElementById('ccCash').value=''; document.getElementById('ccCardMag').value=''; document.getElementById('ccCardNet').value=''; document.getElementById('ccSystem').value='';
+  clearCcDraft(true); // closed: draft is now saved, never kept
   const changeEl=document.getElementById('ccChange');
   if(changeEl){ changeEl.readOnly=true; changeEl.classList.add('opacity-70'); changeEl.value=fmt(counterChange); }
   const cc=document.getElementById('closeCounterCard'); if(cc) delete cc.dataset.prefilledFor;
@@ -7135,6 +7327,7 @@ function closeDay(){
   CASH.petty=pst.phys; CASH.openingChange=carryChange; CASH.dayOpen=false; CASH.income=0; CASH.counter=0; CASH.expenses=[]; CASH.incomes=[]; CASH.transfers=[]; CASH.bankToMain=0; CASH.bankMainEntries=[]; CASH.counterAdds=[]; CASH.shiftStarts=[]; CASH.adminShiftOpenings=[]; CASH.carryMismatch=null; CASH.businessDate=''; CASH.lastCounterCloseT=Date.now();
   clearDcExpForm();
   const pe=document.getElementById('physicalCash'); if(pe) pe.value='';
+  clearCcSessionState(); // day close: draft/view/open form all end
   await saveCash();
   await appendNotification(dayNotif);
   showToast('✅ Day closed - '+physicalStatus+(physicalStatus==='MATCHED'?'':' AED '+fmt(Math.abs(physicalDiff)))+' • Opening petty (physical main) AED '+fmt(pst.phys)+' • Counter Change Carry Forward OUT AED '+fmt(carryChange)); },'CLOSE DAY');
