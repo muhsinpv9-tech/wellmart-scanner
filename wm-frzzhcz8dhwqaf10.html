@@ -692,6 +692,10 @@ button:active{filter:brightness(1.25)}
 
     <div id="cashTab-counter" class="mt-3 hidden">
       <button type="button" id="counterDayOpenBtn" onclick="openDayPopup()" class="w-full h-14 rounded-full font-black text-base hidden" style="background:#dcfce7;color:#15803d;border:2px solid #22c55e">▶ DAY OPEN</button>
+      <div id="adminCounterShiftCard" class="bg-slate-800 border border-slate-700 rounded-2xl p-3 mb-3 hidden">
+        <div class="font-black text-sm mb-2">ADMIN SHIFT WORK</div>
+        <div id="adminCounterShiftControls" class="space-y-2"></div>
+      </div>
       <div id="startShiftCard" class="bg-slate-800 border border-slate-700 rounded-2xl p-3 mb-3">
         <div class="font-black text-sm mb-2">LIVE SHIFT</div>
         <div class="flex gap-2">
@@ -919,7 +923,7 @@ button:active{filter:brightness(1.25)}
   </div>
 </div>
 
-<script src="app.js?v=20261225z158"></script>
+<script src="app.js?v=20261225z159"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

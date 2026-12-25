@@ -1787,6 +1787,13 @@ let ADMIN_WORK=null;
 let ADMIN_WORK_USER={}; // shift -> selected user in Admin controls
 // z158: NOT OPEN admin fields stay hidden until OPEN is pressed;
 // VIEW is a read-only overlay below LIVE SHIFT (never ADMIN_WORK).
+// z159: Admin Close Counter starts with ONLY the ADMIN SHIFT WORK
+// two rows; the lower LIVE SHIFT section stays hidden for admin
+// until VIEW / EDIT / OPEN is pressed, and EXIT VIEW / EXIT ADMIN
+// WORK / cancelling OPEN hides it again. Staff see LIVE SHIFT
+// normally always. There is no FULL CLOSE SHIFT button: full close
+// is the lower Close Counter form + its final CLOSE COUNTER button
+// (closed-shift edit keeps UPDATE). CLOSE TEMPORARY remains.
 let ADMIN_OPEN_FORM=null; // {shift,user,petty,change} admin only
 let ADMIN_VIEW=null; // {shift,startT} admin only, read-only
 // Close Counter draft (z158): in-memory only, same session/shift/user.
@@ -2236,8 +2243,12 @@ function renderAdminShiftControls(){
   const bt=document.getElementById('adminBankTotal');
   if(bt) bt.textContent='Total Bank Balance: AED '+fmt(bankTotal())+' (Magnetic (RAK Bank) AED '+fmt(bankBal('magnetic'))+' • Network (Mashreq) AED '+fmt(bankBal('network'))+')';
   renderBankMainShiftOptions();
-  const box=document.getElementById('adminShiftControls'); if(!box) return;
-  if(!isAdminLike()){ box.innerHTML=''; return; }
+  const box=document.getElementById('adminShiftControls');
+  const ccBox=document.getElementById('adminCounterShiftControls');
+  const ccCard=document.getElementById('adminCounterShiftCard');
+  if(ccCard) ccCard.classList.toggle('hidden',!isAdminLike()||!CASH.dayOpen);
+  if(!box&&!ccBox) return;
+  if(!isAdminLike()){ if(box) box.innerHTML=''; if(ccBox) ccBox.innerHTML=''; return; }
   if(STAFF_CONFIG===null&&!window.__wmAdminStaffLoading){
     window.__wmAdminStaffLoading=true;
     loadStaffConfig().then(()=>{ window.__wmAdminStaffLoading=false; renderCash(); })
@@ -2257,7 +2268,7 @@ function renderAdminShiftControls(){
   // reveals them (admin only, prefilled separate, editable), then
   // OPEN SHIFT creates the temporary admin open. Staff never sees
   // this section or these fields.
-  box.innerHTML=mismatchHtml+[1,2].map(n=>{
+  const adminRowsHtml=prefix=>[1,2].map(n=>{
     const rec=shiftStartRec(n);
     const kind=shiftStatusKind(rec);
     const inWork=!!(rec&&ADMIN_WORK&&Number(ADMIN_WORK.shift)===n&&Number(ADMIN_WORK.startT)===Number(rec.t));
@@ -2276,14 +2287,14 @@ function renderAdminShiftControls(){
     const openForm=(kind==='notopen'&&CASH.dayOpen&&ADMIN_OPEN_FORM&&Number(ADMIN_OPEN_FORM.shift)===n)
       ?`<div class="mt-3 border-t border-slate-600 pt-3">
         <label class="text-[11px] text-slate-300 font-bold block">SELECT USER</label>
-        <select id="adminOpenUser${n}" onchange="adminOpenFormInput(${n},'user',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">${allStaffNames().map(nm=>`<option value="${escHtml(nm)}" ${nm===ADMIN_OPEN_FORM.user?'selected':''}>${escHtml(nm.toUpperCase())}</option>`).join('')}</select>
+        <select id="${prefix}OpenUser${n}" onchange="adminOpenFormInput(${n},'user',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">${allStaffNames().map(nm=>`<option value="${escHtml(nm)}" ${nm===ADMIN_OPEN_FORM.user?'selected':''}>${escHtml(nm.toUpperCase())}</option>`).join('')}</select>
         <label class="text-[11px] text-slate-300 font-bold block mt-3">CARRY FORWARD PETTY (MAIN CASH, SEPARATE)</label>
-        <input id="adminOpenPetty${n}" type="number" inputmode="decimal" value="${escHtml(String(ADMIN_OPEN_FORM.petty??''))}" oninput="adminOpenFormInput(${n},'petty',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <input id="${prefix}OpenPetty${n}" type="number" inputmode="decimal" value="${escHtml(String(ADMIN_OPEN_FORM.petty??''))}" oninput="adminOpenFormInput(${n},'petty',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <label class="text-[11px] text-slate-300 font-bold block mt-3">CARRY FORWARD CHANGE (COUNTER CHANGE, SEPARATE - NEVER LESS)</label>
-        <input id="adminOpenChange${n}" type="number" inputmode="decimal" value="${escHtml(String(ADMIN_OPEN_FORM.change??''))}" oninput="adminOpenFormInput(${n},'change',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
+        <input id="${prefix}OpenChange${n}" type="number" inputmode="decimal" value="${escHtml(String(ADMIN_OPEN_FORM.change??''))}" oninput="adminOpenFormInput(${n},'change',this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">
         <div class="text-[11px] text-slate-400 mt-1">Prefilled carryover, each editable separately. Staff cannot see this temporary open.</div>
         <div class="flex gap-2 mt-3">
-          <button type="button" onclick="confirmAdminOpenShift(${n})" class="flex-1 py-3 rounded-full font-black text-[12px]" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">OPEN SHIFT ${n}</button>
+          <button type="button" onclick="confirmAdminOpenShift(${n},'${prefix}')" class="flex-1 py-3 rounded-full font-black text-[12px]" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">OPEN SHIFT ${n}</button>
           <button type="button" onclick="cancelAdminOpenForm()" class="px-5 py-3 rounded-full font-black text-[12px]" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5">CANCEL</button>
         </div>
       </div>`:'';
@@ -2295,6 +2306,10 @@ function renderAdminShiftControls(){
       </div>${openForm}
     </div>`;
   }).join('');
+  if(box) box.innerHTML=mismatchHtml+adminRowsHtml('admin');
+  // Close Counter copy: ONLY the two rows (mismatch banner above the
+  // tabs already carries its EDIT route).
+  if(ccBox) ccBox.innerHTML=adminRowsHtml('ccAdmin');
 }
 function inShiftWin(t,from,to){ return t>from&&(to==null||t<=to); }
 const sumWin=(list,from,to,key)=> (list||[]).filter(e=>inShiftWin(Number(e[key||'t']||0),from,to)).reduce((a,e)=>a+Number(e.amount||0),0);
@@ -2716,18 +2731,20 @@ async function revealAdminOpenForm(n){
     user:ADMIN_WORK_USER[n]&&names.includes(ADMIN_WORK_USER[n])?ADMIN_WORK_USER[n]:(names[0]||''),
     petty:pre.given,change:pre.change};
   renderCash();
-  const el=document.getElementById('adminOpenUser'+n);
+  const el=['ccAdminOpenUser'+n,'adminOpenUser'+n]
+    .map(id=>document.getElementById(id)).find(e=>e&&e.offsetParent!==null);
   if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
 }
 function cancelAdminOpenForm(){ ADMIN_OPEN_FORM=null; renderCash(); }
-async function confirmAdminOpenShift(n){
+async function confirmAdminOpenShift(n,prefix){
   n=Number(n);
   if(!isAdminLike()){ showToast('Admin only'); return; }
   const form=ADMIN_OPEN_FORM&&Number(ADMIN_OPEN_FORM.shift)===n?ADMIN_OPEN_FORM:null;
   if(!form){ showToast('Press OPEN first'); return; }
-  const userEl=document.getElementById('adminOpenUser'+n);
-  const pettyEl=document.getElementById('adminOpenPetty'+n);
-  const changeEl=document.getElementById('adminOpenChange'+n);
+  prefix=prefix||'admin';
+  const userEl=document.getElementById(prefix+'OpenUser'+n);
+  const pettyEl=document.getElementById(prefix+'OpenPetty'+n);
+  const changeEl=document.getElementById(prefix+'OpenChange'+n);
   const user=String(userEl?userEl.value:form.user||'').trim();
   const pettyVal=pettyEl?pettyEl.value:form.petty;
   const changeVal=changeEl?changeEl.value:form.change;
@@ -2768,7 +2785,7 @@ async function confirmAdminOpenShift(n){
 function editAdminShift(n){ return openAdminWorkShift(n); }
 // Admin row VIEW: same Close Counter layout below LIVE SHIFT, fully
 // read-only with a VIEW ONLY banner. Never enters ADMIN WORKING,
-// never saves; Close Temporary / Full Close / pencil are hidden or
+// never saves; Close Temporary / close button / pencil are hidden or
 // disabled in renderCash while ADMIN_VIEW is set. Unsaved draft
 // values for that shift/user show read-only (overlay in renderCash).
 function viewAdminShift(n){
@@ -4227,6 +4244,29 @@ function renderCash(){
     ||{shift:editClose.shift||1,name:editClose.cashier||editClose.shiftName||'',t:editClose.shiftStartT||editClose.t}):null;
   const awRec=adminWorkRec();
   const openRec=viewMode?viewRec:(editRec||awRec||actRec||pauRecs[0]||null);
+  // z159 admin gate: Close Counter initially shows ONLY the ADMIN
+  // SHIFT WORK two rows. The lower LIVE SHIFT section (start card +
+  // close form + closed-shifts list) appears for admin only after
+  // VIEW (read-only), EDIT (ADMIN WORKING) or OPEN (open panel) is
+  // pressed; EXIT VIEW / EXIT ADMIN WORK / cancel OPEN returns to
+  // the two rows. A closed-shift edit in progress also reveals it
+  // so UPDATE stays reachable. Staff are never gated.
+  const adminCounterGated=isAdminLike()&&!!CASH.dayOpen&&!viewMode
+    &&!ADMIN_WORK&&!ADMIN_OPEN_FORM&&!editClose;
+  {
+    const gateCard=document.getElementById('adminCounterShiftCard');
+    if(gateCard) gateCard.classList.toggle('hidden',!isAdminLike()||!CASH.dayOpen);
+    if(adminCounterGated){
+      const ssc=document.getElementById('startShiftCard');
+      if(ssc) ssc.classList.add('hidden');
+      const ccc=document.getElementById('closeCounterCard');
+      if(ccc) ccc.classList.add('hidden');
+      const csh2=document.getElementById('closedShiftsHeading');
+      if(csh2) csh2.classList.add('hidden');
+      const ch2=document.getElementById('counterHistory');
+      if(ch2) ch2.classList.add('hidden');
+    }
+  }
   [1,2].forEach(n=>{ const recAll=shiftStartRec(n);
     const rec=(recAll&&recAll.adminWork&&!isShiftClosed(recAll)&&!isAdminLike())?null:recAll;
     const btn=document.getElementById('startShift'+n+'Btn'); const st=document.getElementById('startShift'+n+'Status');
@@ -4249,22 +4289,29 @@ function renderCash(){
         +(rec.paused&&rec.tempClose?' • Temporary closed by '+(rec.tempClose.by||'')+' • Main Cash AED '+fmt(tempMainCash(rec.tempClose))+' • Counter Change Carry Forward OUT AED '+fmt(rec.tempClose.change)+' • Total Cash AED '+fmt(tempMainCash(rec.tempClose)+Number(rec.tempClose.change||0))+' • Magnetic (RAK Bank) AED '+fmt(rec.tempClose.mag)+' • Network (Mashreq) AED '+fmt(rec.tempClose.net):'');
     } });
   const closeCounterCard=document.getElementById('closeCounterCard');
-  if(closeCounterCard) closeCounterCard.classList.toggle('hidden',!openRec);
+  if(closeCounterCard) closeCounterCard.classList.toggle('hidden',!openRec||adminCounterGated);
   const closedShiftsHeading=document.getElementById('closedShiftsHeading');
-  if(closedShiftsHeading) closedShiftsHeading.classList.toggle('hidden',!(CASH.counterCloses||[]).length);
+  if(closedShiftsHeading) closedShiftsHeading.classList.toggle('hidden',adminCounterGated||!(CASH.counterCloses||[]).length);
   // Day closed (after Close Day / fresh): CLOSE COUNTER tab shows the
   // single DAY OPEN button only. After Day Open, START LIVE SHIFT (Shift 1
   // first) and the close screen show as before.
   const counterDayBtn=document.getElementById('counterDayOpenBtn');
   if(counterDayBtn) counterDayBtn.classList.toggle('hidden',!!CASH.dayOpen||!!editClose);
   const startShiftCard=document.getElementById('startShiftCard');
-  if(startShiftCard) startShiftCard.classList.toggle('hidden',!CASH.dayOpen&&!editClose);
+  if(startShiftCard) startShiftCard.classList.toggle('hidden',adminCounterGated||(!CASH.dayOpen&&!editClose));
   if(!CASH.dayOpen&&!editClose){
     if(closeCounterCard) closeCounterCard.classList.add('hidden');
     if(closedShiftsHeading) closedShiftsHeading.classList.add('hidden');
     const ch=document.getElementById('counterHistory'); if(ch) ch.classList.add('hidden');
   } else {
-    const ch=document.getElementById('counterHistory'); if(ch) ch.classList.remove('hidden');
+    const ch=document.getElementById('counterHistory');
+    if(ch) ch.classList.toggle('hidden',adminCounterGated);
+    if(adminCounterGated){
+      const ssc=document.getElementById('startShiftCard');
+      if(ssc) ssc.classList.add('hidden');
+      const csh2=document.getElementById('closedShiftsHeading');
+      if(csh2) csh2.classList.add('hidden');
+    }
   }
   const ccCalc=editClose?shiftCalc(ctxForClose(editClose,Math.max(0,dayShifts().findIndex(x=>x.t===editClose.t)),CASH.dayStartT||0)):(openRec?shiftCalc(ctxForRec(openRec,null)):currentShiftCalc());
   const ccN=openRec?Number(openRec.shift):(activeShiftRec()?Number(activeShiftRec().shift):1);
@@ -4377,9 +4424,11 @@ function renderCash(){
       :(ADMIN_WORK&&awRec&&openRec.t===awRec.t)
       ?('ADMIN WORK - CLOSE COUNTER (SHIFT '+openRec.shift+') • Cashier: '+(ADMIN_WORK.userName||openRec.name||''))
       :editClose?('EDIT CLOSED SHIFT '+openRec.shift+' • Cashier: '+(openRec.name||'')):('CLOSE COUNTER (SHIFT '+openRec.shift+') • Cashier: '+(openRec.name||''));
-    if(layout.closeBtn) layout.closeBtn.textContent=viewMode?'CLOSE COUNTER':(ADMIN_WORK&&awRec&&openRec.t===awRec.t)
-      ?'🔒 CLOSE SHIFT '+openRec.shift+' (ADMIN WORK)'
-      :editClose?'💾 UPDATE SHIFT '+openRec.shift+' CLOSE':'CLOSE COUNTER';
+    // No FULL CLOSE SHIFT / CLOSE SHIFT button anywhere: full close
+    // is this final CLOSE COUNTER button under the amounts (admin
+    // work included); closed-shift edit keeps its UPDATE label.
+    if(layout.closeBtn) layout.closeBtn.textContent=editClose&&!viewMode
+      ?'💾 UPDATE SHIFT '+openRec.shift+' CLOSE':'CLOSE COUNTER';
     if(layout.cashier){ layout.cashier.textContent=''; layout.cashier.style.display='none'; }
     if(layout.givenRow&&layout.givenRow.querySelector('span'))
       layout.givenRow.querySelector('span').textContent=cashToCounterLabel(ccN).toUpperCase();
