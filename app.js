@@ -201,7 +201,7 @@ function masterToProducts(rows){
   const mainById={};
   rows.forEach(r=>{ if(r[8]) mainById[r[7]]=String(r[0]); });
   return rows.map(r=>({
-    barcode: String(r[0]), name: r[1],
+    barcode: String(r[0]), name: r[1], appName: r[11]||r[1]||'',
     mrp: Number(r[4])||0, cost: Number(r[2])||0,
     group: r[9]||'', stock: '',
     cf: String(r[5]==null?'':r[5]), unit: r[6]||'',
@@ -213,7 +213,7 @@ function masterToProducts(rows){
 async function loadProducts(){
   setStatus('Loading items...', 'bg-orange-500');
   renderList();
-  const cached = localStorage.getItem('wellmart_cache_v4');
+  const cached = localStorage.getItem('wellmart_cache_v5');
   const cachedTime = localStorage.getItem('wellmart_cache_time');
   const isFresh = cached && cachedTime && (Date.now() - Number(cachedTime) < 1000*60*60*6);
   if(isFresh){
@@ -236,7 +236,7 @@ async function fetchFreshInBackground(){
     MANUAL_ITEMS.forEach(m=>{ if(!PRODUCTS.find(p=>p.barcode===m.barcode)) PRODUCTS.push(m); });
     try{
       const onlySheet = PRODUCTS.filter(p=>!p.isManual);
-      localStorage.setItem('wellmart_cache_v4', JSON.stringify(onlySheet));
+      localStorage.setItem('wellmart_cache_v5', JSON.stringify(onlySheet));
       localStorage.setItem('wellmart_cache_time', String(Date.now()));
     }catch(e){}
     setStatus(`${PRODUCTS.length} items loaded • Ready`, 'bg-emerald-500');
@@ -1106,7 +1106,7 @@ function parseDesignations(v){
  return DESIGNATIONS.filter(d=>arr.some(x=>String(x).trim().toLowerCase()===d.toLowerCase()));
 }
 function designationRights(list){
- const out={itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true};
+ const out={promotion:true,itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true};
  const ds=parseDesignations(list); ds.forEach(d=>{const r=DESIGNATION_RIGHTS[d];Object.keys(r).forEach(k=>{if(r[k])out[k]=true;});});
  out.utility=ds.some(d=>d!=='Cashier');
  return out;
@@ -1121,11 +1121,11 @@ function designationRights(list){
    username/name applies, everyone else Staff. No data is migrated. */
 const USER_LEVELS=['Owner','Admin','Supervisor','Cashier','Staff'];
 const LEVEL_RIGHTS={
- 'Owner':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true,utility:true,attendance:true},
- 'Admin':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true,utility:true,attendance:true},
- 'Supervisor':{itemViewOrder:true,manageStatusOrder:true,itemCheck:false,pettyCash:false,deliveryManagement:true,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:false},
- 'Cashier':{itemViewOrder:true,manageStatusOrder:false,itemCheck:false,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:false},
- 'Staff':{itemViewOrder:true,manageStatusOrder:false,itemCheck:false,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:true}};
+ 'Owner':{promotion:true,itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true,utility:true,attendance:true},
+ 'Admin':{promotion:true,itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true,utility:true,attendance:true},
+ 'Supervisor':{promotion:true,itemViewOrder:true,manageStatusOrder:true,itemCheck:false,pettyCash:false,deliveryManagement:true,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:false},
+ 'Cashier':{promotion:true,itemViewOrder:true,manageStatusOrder:false,itemCheck:false,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:false},
+ 'Staff':{promotion:true,itemViewOrder:true,manageStatusOrder:false,itemCheck:false,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:true}};
 const LEVEL_MIGRATION={'muhsin':'Admin','shabeeb':'Admin','haris':'Admin','sruthi':'Cashier','farooq':'Cashier','sidheek':'Cashier','muhammed':'Supervisor'};
 function normLevel(v){ const t=String(v||'').trim().toLowerCase(); if(t==='delivery')return 'Supervisor'; const x=USER_LEVELS.find(l=>l.toLowerCase()===t); return x||''; }
 function isCombinedDesignation(v){ return Array.isArray(v)?parseDesignations(v).length>1:String(v||'').includes('+')&&parseDesignations(v).length>1; }
@@ -1162,10 +1162,10 @@ function mappedForEmail(email,access){
   return Object.assign({role:desig.includes('Admin')?'admin':'staff',staff:name,designations:desig,level:''},designationRights(desig));
 }
 function rightsOfMapped(mapped){
-  const out={}; ['itemViewOrder','manageStatusOrder','itemCheck','pettyCash','deliveryManagement','admin','customerPreview','staffProfile','utility','attendance'].forEach(k=>out[k]=!!(mapped&&mapped[k]));
+  const out={}; ['promotion','itemViewOrder','manageStatusOrder','itemCheck','pettyCash','deliveryManagement','admin','customerPreview','staffProfile','utility','attendance'].forEach(k=>out[k]=!!(mapped&&mapped[k]));
   return out;
 }
-const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',attendance:'attendance',utility:'utility',viewonly:'itemViewOnly',notifications:'admin'};
+const TAB_PERM={promotion:'promotion',items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',attendance:'attendance',utility:'utility',viewonly:'itemViewOnly',notifications:'admin'};
 /* Own STAFF PROFILE: any logged-in level may open their own profile
    (Owner view only); other staff profiles are viewed/edited by
    Admin/Owner inside Admin > Staff Management. */
@@ -1254,6 +1254,7 @@ async function homeLogin(){
 }
 async function homeLogout(){
   HOME_EMAIL=''; CURRENT_UID=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_LEVEL=''; CURRENT_PERMISSIONS={}; CURRENT_DESIGNATIONS=[];
+  try{ PROMO_MARKED.clear(); PROMO_ITEMS=[]; PROMO_LOADED=false; }catch(e){}
   if(typeof ADMIN_WORK!=='undefined') ADMIN_WORK=null;
   if(typeof clearCcSessionState==='function') clearCcSessionState(); // draft/view/open form die with the session
   try{ if(AUTH) await AUTH.signOut(); }catch(e){}
@@ -1276,6 +1277,7 @@ function proceedSection(target){
   else if(target==='viewonly'){ VIEW_ONLY=true; applyViewOnly(); showScreen(null); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
   else if(target==='petty'){ if(isAdminLike()) ADMIN_ENTRY=null; showScreen('pettyScreen'); applyCashTabPermissions(); loadCash(); }
+  else if(target==='promotion'){ openPromotion(); }
   else enterManage();
 }
 /* Web-only return route (e.g. Customer Preview back button): only the
@@ -1343,7 +1345,8 @@ let AUTH=null;
 function isAdminLike(){ return CURRENT_LEVEL==='Admin'||CURRENT_LEVEL==='Owner'||CURRENT_ROLE==='admin'; } // Admin/Owner level (Owner view-only, mutations guarded)
 function showScreen(id){
   if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
-  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen','attendanceScreen'].forEach(x=>{
+  if(id!=='promotionScreen' && typeof promoStopCamera==='function') promoStopCamera();
+  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen','attendanceScreen','promotionScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
     if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
@@ -11437,3 +11440,526 @@ function addEyeToggles(){
 }
 try{ new MutationObserver(function(){addEyeToggles();}).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addEyeToggles);else addEyeToggles();
+
+/* ===== PROMOTION (web only, z186) =====
+   Shared list for every logged-in level: Firestore
+   pettycash/promotion-list {itemsJson, updatedAt, updatedBy}.
+   Item: {barcode,name,appName,group,cost,mrp,cf,unit,promo,
+   addedBy,addedByEmail,addedAt,order} - item-wise, no qty.
+   Owner: view + export/share only (no add/edit/remove/order/clear).
+   Remove: only the adder (email match) or Admin level (not Owner).
+   Order change: Admin level only (drag, or type the row number).
+   Every write reloads the doc fresh inside a transaction and is
+   guarded by PROMO_SAVING, so two users cannot overwrite each other. */
+let PROMO_ITEMS=[], PROMO_LOADED=false, PROMO_SAVING=false;
+let PROMO_MARKED=new Set();
+let PROMO_CAM=null, PROMO_CAM_ON=false, PROMO_DRAG_BC='';
+let PROMO_DIALOG_BC='', PROMO_PENDING_PRICE=0;
+function promoIsOwner(){ return CURRENT_LEVEL==='Owner'; }
+function promoIsAdmin(){ return CURRENT_LEVEL==='Admin'; }
+function promoCanRemove(it){
+  if(!it||promoIsOwner()) return false;
+  if(promoIsAdmin()) return true;
+  return !!HOME_EMAIL && String(it.addedByEmail||'').toLowerCase()===String(HOME_EMAIL).toLowerCase();
+}
+function promoDiscount(it){
+  const mrp=Number(it&&it.mrp)||0, promo=Number(it&&it.promo)||0;
+  return mrp>0 ? ((mrp-promo)/mrp*100) : 0;
+}
+function promoFmtDate(ts){
+  if(!ts) return '';
+  const d=new Date(Number(ts));
+  if(isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})
+    +' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+function promoNormItems(arr){
+  if(!Array.isArray(arr)) return [];
+  const seen={}, out=[];
+  arr.forEach((x,i)=>{
+    if(!x||x.barcode==null||String(x.barcode)==='') return;
+    const bc=String(x.barcode);
+    if(seen[bc]) return; seen[bc]=1;
+    out.push({barcode:bc, name:String(x.name||''), appName:String(x.appName||''),
+      group:String(x.group||''), cost:Number(x.cost)||0, mrp:Number(x.mrp)||0,
+      cf:String(x.cf==null?'':x.cf), unit:String(x.unit||''),
+      promo:Number(x.promo)||0, addedBy:String(x.addedBy||''),
+      addedByEmail:String(x.addedByEmail||'').toLowerCase(),
+      addedAt:Number(x.addedAt)||0,
+      order:(x.order==null||isNaN(Number(x.order)))?i+1:Number(x.order)});
+  });
+  out.sort((a,b)=>(a.order-b.order)||(a.addedAt-b.addedAt));
+  out.forEach((x,i)=>{ x.order=i+1; });
+  return out;
+}
+function promoPruneMarked(){
+  PROMO_MARKED=new Set([...PROMO_MARKED].filter(bc=>PROMO_ITEMS.some(x=>x.barcode===bc)));
+}
+async function loadPromotionList(){
+  if(!initFirebase()) throw new Error('Could not connect');
+  const doc=await DB.collection('pettycash').doc('promotion-list').get();
+  let items=[];
+  try{ items=JSON.parse((doc.exists&&doc.data().itemsJson)||'[]'); }catch(e){ items=[]; }
+  PROMO_ITEMS=promoNormItems(items);
+  PROMO_LOADED=true;
+  promoPruneMarked();
+  return PROMO_ITEMS;
+}
+async function promoReload(){
+  try{ await loadPromotionList(); renderPromotion(); promoSearchRender(); showToast('Promotion list refreshed'); }
+  catch(e){ console.error(e); showToast('Could not load promotion list'); }
+}
+/* One locked transaction: fresh reload inside, mutator(items) edits
+   in place or returns {items}; throw Error(msg) to abort with that
+   message shown and nothing written. */
+async function promoMutate(mutator, successMsg){
+  if(promoIsOwner()){ ownerViewOnly(); return false; }
+  if(PROMO_SAVING){ showToast('Please wait…'); return false; }
+  if(!initFirebase()){ showToast('Could not connect'); return false; }
+  PROMO_SAVING=true; renderPromotion();
+  try{
+    const ref=DB.collection('pettycash').doc('promotion-list');
+    let finalItems=null;
+    await DB.runTransaction(async tx=>{
+      const doc=await tx.get(ref);
+      let items=[];
+      try{ items=JSON.parse((doc.exists&&doc.data().itemsJson)||'[]'); }catch(e){ items=[]; }
+      items=promoNormItems(items);
+      const r=mutator(items);
+      items=promoNormItems((r&&r.items)||items);
+      finalItems=items;
+      tx.set(ref,{itemsJson:JSON.stringify(items),updatedAt:Date.now(),updatedBy:String(HOME_EMAIL||'').toLowerCase()},{merge:true});
+    });
+    PROMO_ITEMS=finalItems; PROMO_LOADED=true; promoPruneMarked();
+    renderPromotion(); promoSearchRender();
+    if(successMsg) showToast(successMsg);
+    return true;
+  }catch(e){
+    console.error(e);
+    showToast('⚠️ '+(e&&e.message?e.message:'Could not save. Try again'));
+    try{ await loadPromotionList(); renderPromotion(); promoSearchRender(); }catch(e2){}
+    return false;
+  }finally{
+    PROMO_SAVING=false; renderPromotion();
+  }
+}
+async function openPromotion(){
+  showScreen('promotionScreen');
+  renderPromotion();
+  try{ await loadPromotionList(); }
+  catch(e){ console.error(e); showToast('Could not load promotion list'); }
+  renderPromotion(); promoSearchRender();
+  const inp=document.getElementById('promoSearch');
+  if(inp) setTimeout(()=>{ try{ inp.focus(); }catch(e){} },150);
+}
+/* ----- search (name / barcode, minimum 3, like Item View/Order) ----- */
+function promoSearchRender(){
+  const inp=document.getElementById('promoSearch'), box=document.getElementById('promoResults');
+  if(!inp||!box) return;
+  const raw=inp.value.trim();
+  if(raw.length<3){ box.innerHTML=''; box.classList.add('hidden'); return; }
+  let hits=[];
+  const qNum=cleanBarcode(raw);
+  if(/^\d+$/.test(raw)&&qNum.length>=3)
+    hits=PRODUCTS.filter(p=>cleanBarcode(p.barcode).includes(qNum));
+  if(!hits.length) hits=searchProducts(raw);
+  hits=hits.slice(0,50);
+  box.classList.remove('hidden');
+  if(!hits.length){
+    box.innerHTML='<div class="px-3 py-3 text-sm text-slate-400 font-bold">'
+      +(PRODUCTS.length?'Item not found':'Items still loading…')+'</div>';
+    return;
+  }
+  const inList={}; PROMO_ITEMS.forEach(x=>{ inList[x.barcode]=x; });
+  box.innerHTML=hits.map(p=>{
+    const ex=inList[p.barcode];
+    return '<div onclick="promoTapResult(\''+supEnc(p.barcode)+'\')" class="px-3 py-2.5 flex items-center gap-2 cursor-pointer active:bg-emerald-900/30">'
+      +'<div class="flex-1 min-w-0"><div class="font-bold text-sm leading-tight truncate">'+escHtml(p.name)+'</div>'
+      +'<div class="text-xs text-slate-400 truncate">'+escHtml(p.barcode)+' • '+escHtml(p.group||'')
+      +' • Cost '+Number(p.cost||0).toFixed(2)+' • MRP '+Number(p.mrp||0).toFixed(2)+'</div></div>'
+      +(ex?'<span class="shrink-0 text-[11px] font-black px-2 py-1 rounded-full" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">✓ IN LIST</span>':'')
+      +'</div>';
+  }).join('');
+}
+function promoSearchEnter(e){
+  if(e.key!=='Enter') return;
+  e.preventDefault();
+  const inp=document.getElementById('promoSearch');
+  const raw=(inp&&inp.value||'').trim();
+  const q=cleanBarcode(raw);
+  if(q.length>=3){
+    const exact=PRODUCTS.find(p=>cleanBarcode(p.barcode)===q);
+    if(exact){ promoTapResult(supEnc(exact.barcode)); return; }
+  }
+  promoSearchRender();
+}
+/* ----- camera scan (same Html5Qrcode as Item View/Order) ----- */
+async function promoToggleCamera(){
+  const cont=document.getElementById('promoReaderContainer');
+  if(PROMO_CAM_ON){ await promoStopCamera(); return; }
+  if(typeof Html5Qrcode==='undefined'){ showToast('Camera scanner failed to load. Check internet'); return; }
+  if(cont) cont.classList.remove('hidden');
+  PROMO_CAM_ON=true;
+  PROMO_CAM=new Html5Qrcode('promoReader');
+  try{
+    await PROMO_CAM.start({facingMode:'environment'},{fps:10,qrbox:{width:250,height:150}},
+      async decoded=>{
+        await promoStopCamera();
+        const inp=document.getElementById('promoSearch');
+        if(inp) inp.value=decoded;
+        const exact=PRODUCTS.find(p=>cleanBarcode(p.barcode)===cleanBarcode(decoded));
+        if(exact) promoTapResult(supEnc(exact.barcode));
+        else promoSearchRender();
+      }, ()=>{});
+  }catch(e){ console.error(e); await promoStopCamera(); showToast('Camera could not start'); }
+}
+async function promoStopCamera(){
+  if(PROMO_CAM){
+    try{ await PROMO_CAM.stop(); await PROMO_CAM.clear(); }catch(e){}
+    PROMO_CAM=null;
+  }
+  PROMO_CAM_ON=false;
+  const cont=document.getElementById('promoReaderContainer');
+  if(cont) cont.classList.add('hidden');
+}
+/* ----- item dialog: details + Promotion Price ----- */
+function promoEnsureModal(){
+  let m=document.getElementById('promoModal');
+  if(m) return m;
+  m=document.createElement('div');
+  m.id='promoModal';
+  m.className='fixed inset-0 z-[95] bg-black/70 hidden items-center justify-center px-4';
+  m.innerHTML='<div class="bg-slate-800 border border-slate-600 rounded-3xl p-4 w-full max-w-md max-h-[90vh] overflow-y-auto"><div id="promoModalBody"></div></div>';
+  m.addEventListener('click',e=>{ if(e.target===m) promoCloseModal(); });
+  document.body.appendChild(m);
+  return m;
+}
+function promoShowModal(html){
+  const m=promoEnsureModal();
+  document.getElementById('promoModalBody').innerHTML=html;
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+function promoCloseModal(){
+  const m=document.getElementById('promoModal');
+  if(m){ m.classList.add('hidden'); m.classList.remove('flex'); }
+}
+function promoTapResult(enc){
+  const bc=supDec(enc);
+  const p=PRODUCTS.find(x=>x.barcode===bc)||null;
+  const ex=PROMO_ITEMS.find(x=>x.barcode===bc)||null;
+  if(!p&&!ex){ showToast('Item not found'); return; }
+  promoOpenItemDialog(p,ex);
+}
+function promoOpenItemDialog(p,ex,presetPrice){
+  PROMO_DIALOG_BC=(ex&&ex.barcode)||(p&&p.barcode)||'';
+  const name=(p&&p.name)||(ex&&ex.name)||'';
+  const appName=(p&&(p.appName||p.name))||(ex&&ex.appName)||'';
+  const group=(p&&p.group)||(ex&&ex.group)||'';
+  const cost=Number(p?p.cost:(ex&&ex.cost))||0;
+  const mrp=Number(p?p.mrp:(ex&&ex.mrp))||0;
+  const cf=p?String(p.cf==null?'':p.cf):String((ex&&ex.cf)||'');
+  const unit=(p&&p.unit)||(ex&&ex.unit)||'';
+  const owner=promoIsOwner();
+  const priceVal=(presetPrice!=null&&presetPrice!=='')?presetPrice:(ex?ex.promo:'');
+  const box=(label,val)=>'<div class="bg-slate-700 p-2 rounded-xl text-center min-w-0"><div class="text-slate-400 text-[11px]">'+label+'</div><b class="text-sm">'+escHtml(val)+'</b></div>';
+  let html='<div class="font-black text-lg leading-tight">'+escHtml(name)+'</div>'
+    +'<div class="text-xs text-slate-400 mt-0.5">'+escHtml(PROMO_DIALOG_BC)+(group?' • '+escHtml(group):'')+'</div>'
+    +(appName&&appName!==name?'<div class="text-xs text-slate-400">App Name: '+escHtml(appName)+'</div>':'')
+    +'<div class="grid grid-cols-4 gap-1.5 mt-3">'
+    +box('Cost','AED '+cost.toFixed(2))+box('MRP','AED '+mrp.toFixed(2))
+    +box('CF',cf||'-')+box('Unit',unit||'-')+'</div>';
+  if(ex) html+='<div class="text-xs text-emerald-400 font-bold mt-2">✓ IN PROMOTION LIST • Added by '
+    +escHtml(ex.addedBy||ex.addedByEmail||'-')+(ex.addedAt?' • '+escHtml(promoFmtDate(ex.addedAt)):'')+'</div>';
+  html+='<label class="block text-[11px] tracking-widest text-slate-400 font-bold mt-4 mb-1">PROMOTION PRICE (AED)</label>'
+    +'<input id="promoPriceInput" type="number" inputmode="decimal" step="0.01" min="0" '
+    +'data-cost="'+cost+'" data-mrp="'+mrp+'" value="'+escHtml(String(priceVal))+'" '
+    +(owner?'disabled ':'')+'oninput="promoPricePreview()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();promoSaveFromDialog(false);}" '
+    +'placeholder="0.00" class="w-full bg-slate-700 border border-slate-600 rounded-2xl px-4 py-3 text-lg font-black outline-none focus:border-emerald-500 text-white placeholder:text-slate-500">'
+    +'<div id="promoPriceHint" class="text-xs font-black mt-1.5 min-h-[16px]"></div>';
+  if(owner){
+    html+='<div class="w-full py-2.5 rounded-2xl font-black text-center text-sm mt-2" style="background:#fef3c7;color:#92400e;border:2px solid #f59e0b">👁 VIEW ONLY</div>'
+      +'<button type="button" onclick="promoCloseModal()" class="w-full mt-2 py-3 rounded-2xl bg-slate-700 font-black">CLOSE</button>';
+  }else{
+    html+='<div class="flex gap-2 mt-2">'
+      +'<button type="button" onclick="promoCloseModal()" class="flex-1 py-3 rounded-2xl bg-slate-700 font-black">CANCEL</button>'
+      +'<button type="button" onclick="promoSaveFromDialog(false)" class="flex-[2] py-3 rounded-2xl font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">'
+      +(ex?'UPDATE PROMOTION PRICE':'ADD TO PROMOTION LIST')+'</button></div>';
+  }
+  promoShowModal(html);
+  promoPricePreview();
+  if(!owner){
+    const inp=document.getElementById('promoPriceInput');
+    if(inp) setTimeout(()=>{ try{ inp.focus(); inp.select(); }catch(e){} },80);
+  }
+}
+function promoPricePreview(){
+  const inp=document.getElementById('promoPriceInput'), out=document.getElementById('promoPriceHint');
+  if(!inp||!out) return;
+  const promo=Number(inp.value), mrp=Number(inp.dataset.mrp)||0, cost=Number(inp.dataset.cost)||0;
+  if(!promo||promo<=0){ out.textContent=''; return; }
+  let t=mrp>0?('Discount '+((mrp-promo)/mrp*100).toFixed(1)+'% vs MRP'):'';
+  const below=cost>0&&promo<cost;
+  if(below) t+=(t?' • ':'')+'⚠ Below cost AED '+cost.toFixed(2);
+  out.textContent=t;
+  out.style.color=below?'#f87171':'#34d399';
+}
+function promoReopenDialog(){
+  const bc=PROMO_DIALOG_BC;
+  const p=PRODUCTS.find(x=>x.barcode===bc)||null;
+  const ex=PROMO_ITEMS.find(x=>x.barcode===bc)||null;
+  if(p||ex) promoOpenItemDialog(p,ex,PROMO_PENDING_PRICE);
+  else promoCloseModal();
+}
+async function promoSaveFromDialog(ignoreBelowCost){
+  if(promoIsOwner()){ ownerViewOnly(); return; }
+  const bc=PROMO_DIALOG_BC;
+  const p=PRODUCTS.find(x=>x.barcode===bc)||null;
+  const ex=PROMO_ITEMS.find(x=>x.barcode===bc)||null;
+  let promo;
+  if(ignoreBelowCost){ promo=PROMO_PENDING_PRICE; }
+  else{
+    const inp=document.getElementById('promoPriceInput');
+    promo=Number(inp&&inp.value);
+    if(!promo||promo<=0){
+      showToast('Enter Promotion Price');
+      if(inp) inp.focus();
+      return;
+    }
+    const cost=Number(p?p.cost:(ex&&ex.cost))||0;
+    if(cost>0&&promo<cost){
+      PROMO_PENDING_PRICE=promo;
+      promoShowModal('<div class="font-black text-lg">⚠ PROMOTION PRICE BELOW COST</div>'
+        +'<div class="text-sm text-slate-300 mt-2">Promotion Price <b class="text-white">AED '+promo.toFixed(2)
+        +'</b> is below Cost <b class="text-white">AED '+cost.toFixed(2)+'</b> for '
+        +escHtml((p&&p.name)||(ex&&ex.name)||bc)+'.</div>'
+        +'<div class="flex gap-2 mt-4">'
+        +'<button type="button" onclick="promoReopenDialog()" class="flex-1 py-3 rounded-2xl bg-slate-700 font-black">CANCEL</button>'
+        +'<button type="button" onclick="promoSaveFromDialog(true)" class="flex-1 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">IGNORE</button>'
+        +'</div>');
+      return;
+    }
+  }
+  promoCloseModal();
+  await promoMutate(items=>{
+    const cur=items.find(x=>x.barcode===bc);
+    if(cur){
+      cur.promo=promo;
+      if(p){ /* refresh master fields, keep adder + order */
+        cur.name=p.name; cur.appName=p.appName||p.name||'';
+        cur.group=p.group||''; cur.cost=Number(p.cost)||0; cur.mrp=Number(p.mrp)||0;
+        cur.cf=String(p.cf==null?'':p.cf); cur.unit=p.unit||'';
+      }
+    }else{
+      if(!p) throw new Error('Item not found - search again');
+      items.push({barcode:bc, name:p.name, appName:p.appName||p.name||'',
+        group:p.group||'', cost:Number(p.cost)||0, mrp:Number(p.mrp)||0,
+        cf:String(p.cf==null?'':p.cf), unit:p.unit||'', promo:promo,
+        addedBy:CURRENT_STAFF||HOME_EMAIL,
+        addedByEmail:String(HOME_EMAIL||'').toLowerCase(),
+        addedAt:Date.now(), order:items.length+1});
+    }
+  }, ex?'Promotion price updated':'Added to Promotion List');
+}
+/* ----- shared list ----- */
+function renderPromotion(){
+  const box=document.getElementById('promoList');
+  if(!box) return;
+  const owner=promoIsOwner(), admin=promoIsAdmin();
+  const cnt=document.getElementById('promoCount');
+  if(cnt) cnt.textContent=PROMO_ITEMS.length+' items';
+  const note=document.getElementById('promoOwnerNote');
+  if(note) note.classList.toggle('hidden',!owner);
+  const clearBtn=document.getElementById('promoClearBtn');
+  if(clearBtn){
+    clearBtn.style.display=owner?'none':'';
+    const n=PROMO_MARKED.size;
+    clearBtn.textContent='CLEAR MARKED'+(n?' ('+n+')':'');
+    clearBtn.disabled=PROMO_SAVING||!n;
+    clearBtn.style.opacity=clearBtn.disabled?'0.45':'1';
+  }
+  ['promoExportBtn','promoShareBtn'].forEach(id=>{
+    const b=document.getElementById(id);
+    if(b){ b.disabled=PROMO_SAVING||!PROMO_ITEMS.length; b.style.opacity=b.disabled?'0.45':'1'; }
+  });
+  if(!PROMO_LOADED){
+    box.innerHTML='<div class="text-center text-sm text-slate-400 font-bold py-6">Loading promotion list…</div>';
+    return;
+  }
+  if(!PROMO_ITEMS.length){
+    box.innerHTML='<div class="text-center text-sm text-slate-400 font-bold py-6">Promotion list is empty.<br>Search an item above and add it.</div>';
+    return;
+  }
+  box.innerHTML=PROMO_ITEMS.map((it,i)=>{
+    const enc=supEnc(it.barcode);
+    const canRem=promoCanRemove(it);
+    const marked=PROMO_MARKED.has(it.barcode);
+    const disc=promoDiscount(it);
+    const orderCtl=admin
+      ? '<input type="number" inputmode="numeric" min="1" max="'+PROMO_ITEMS.length+'" value="'+(i+1)+'" '
+        +'onchange="promoOrderInput(\''+enc+'\',this)" onclick="event.stopPropagation()" title="Order number" aria-label="Order number" '
+        +'class="w-12 shrink-0 bg-slate-700 border border-slate-600 rounded-lg px-1 py-1.5 text-center font-black text-sm outline-none focus:border-emerald-500 text-white">'
+      : '<span class="w-8 shrink-0 text-center font-black text-slate-300">'+(i+1)+'</span>';
+    return '<div '+(admin&&!PROMO_SAVING?'draggable="true" ondragstart="promoDragStart(event,\''+enc+'\')" ondragover="promoDragOver(event)" ondrop="promoDrop(event,\''+enc+'\')" ondragend="PROMO_DRAG_BC=\'\'" ':'')
+      +'class="bg-slate-800 border '+(marked?'border-red-400':'border-slate-700')+' rounded-2xl px-3 py-2.5 flex items-center gap-2">'
+      +(owner?'':'<input type="checkbox" '+(marked?'checked ':'')+'onchange="promoToggleMark(\''+enc+'\',this.checked)" title="Mark" aria-label="Mark" class="w-5 h-5 shrink-0 accent-red-500">')
+      +orderCtl
+      +(admin?'<span class="shrink-0 text-slate-500 font-black cursor-grab" title="Drag to change order">⠿</span>':'')
+      +'<div class="flex-1 min-w-0 cursor-pointer" onclick="promoTapResult(\''+enc+'\')">'
+      +'<div class="font-bold text-sm leading-tight">'+escHtml(it.name)+'</div>'
+      +'<div class="text-[11px] text-slate-400 leading-tight">'+escHtml(it.barcode)+(it.group?' • '+escHtml(it.group):'')+'</div>'
+      +'<div class="text-[11px] leading-tight"><span class="text-slate-400">Cost '+Number(it.cost||0).toFixed(2)+'</span>'
+      +' <span class="text-slate-400">| MRP '+Number(it.mrp||0).toFixed(2)+'</span>'
+      +' <span class="text-emerald-400 font-black">| Promo '+Number(it.promo||0).toFixed(2)+'</span>'
+      +' <span class="'+(disc>=0?'text-emerald-400':'text-red-400')+' font-black">| '+disc.toFixed(1)+'% off</span></div>'
+      +'<div class="text-[11px] text-slate-500 leading-tight">Added by '+escHtml(it.addedBy||it.addedByEmail||'-')
+      +(it.addedAt?' • '+escHtml(promoFmtDate(it.addedAt)):'')+'</div>'
+      +'</div>'
+      +(canRem?'<button type="button" onclick="promoRemove(\''+enc+'\')" title="Remove" aria-label="Remove" class="shrink-0 px-3 py-2 rounded-full font-black text-[11px]" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">REMOVE</button>':'')
+      +'</div>';
+  }).join('');
+}
+function promoToggleMark(enc,checked){
+  const bc=supDec(enc);
+  if(checked) PROMO_MARKED.add(bc); else PROMO_MARKED.delete(bc);
+  renderPromotion();
+}
+function promoRemove(enc){
+  const bc=supDec(enc);
+  const it=PROMO_ITEMS.find(x=>x.barcode===bc);
+  if(!it) return;
+  if(!promoCanRemove(it)){
+    showToast('Only the person who added this item or Admin can remove it');
+    return;
+  }
+  PROMO_DIALOG_BC=bc;
+  promoShowModal('<div class="font-black text-lg">REMOVE FROM PROMOTION LIST?</div>'
+    +'<div class="text-sm text-slate-300 mt-2">'+escHtml(it.name)
+    +' <span class="text-slate-500">('+escHtml(it.barcode)+')</span></div>'
+    +'<div class="flex gap-2 mt-4">'
+    +'<button type="button" onclick="promoCloseModal()" class="flex-1 py-3 rounded-2xl bg-slate-700 font-black">CANCEL</button>'
+    +'<button type="button" onclick="promoRemoveConfirm()" class="flex-1 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">REMOVE</button>'
+    +'</div>');
+}
+async function promoRemoveConfirm(){
+  const bc=PROMO_DIALOG_BC;
+  promoCloseModal();
+  await promoMutate(items=>{
+    const idx=items.findIndex(x=>x.barcode===bc);
+    if(idx<0) throw new Error('Item already removed');
+    if(!promoCanRemove(items[idx]))
+      throw new Error('Only the person who added this item or Admin can remove it');
+    items.splice(idx,1);
+  },'Removed from Promotion List');
+}
+function promoClearMarked(){
+  if(promoIsOwner()){ ownerViewOnly(); return; }
+  const marked=PROMO_ITEMS.filter(x=>PROMO_MARKED.has(x.barcode));
+  if(!marked.length){ showToast('Mark items first'); return; }
+  const removable=marked.filter(promoCanRemove);
+  const excluded=marked.length-removable.length;
+  if(!removable.length){
+    promoShowModal('<div class="font-black text-lg">CANNOT CLEAR MARKED</div>'
+      +'<div class="text-sm text-slate-300 mt-2">All '+marked.length+' marked item(s) were added by others. '
+      +'Only the person who added an item, or Admin, can remove it.</div>'
+      +'<button type="button" onclick="promoCloseModal()" class="w-full mt-4 py-3 rounded-2xl bg-slate-700 font-black">CLOSE</button>');
+    return;
+  }
+  promoShowModal('<div class="font-black text-lg">CLEAR MARKED ITEMS?</div>'
+    +'<div class="text-sm text-slate-300 mt-2">'+removable.length+' marked item(s) will be removed from the Promotion List.</div>'
+    +(excluded?'<div class="text-sm font-bold mt-2" style="color:#fbbf24">⚠ '+excluded+' marked item(s) added by others will NOT be cleared.</div>':'')
+    +'<div class="flex gap-2 mt-4">'
+    +'<button type="button" onclick="promoCloseModal()" class="flex-1 py-3 rounded-2xl bg-slate-700 font-black">CANCEL</button>'
+    +'<button type="button" onclick="promoClearMarkedConfirm()" class="flex-1 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">CLEAR MARKED</button>'
+    +'</div>');
+}
+async function promoClearMarkedConfirm(){
+  promoCloseModal();
+  let removed=0, excluded=0;
+  const ok=await promoMutate(items=>{
+    removed=0; excluded=0;
+    const keep=[];
+    items.forEach(it=>{
+      if(PROMO_MARKED.has(it.barcode)){
+        if(promoCanRemove(it)) removed++;
+        else { excluded++; keep.push(it); }
+      }else keep.push(it);
+    });
+    return {items:keep};
+  });
+  if(ok){
+    PROMO_MARKED.clear();
+    renderPromotion();
+    showToast('Cleared '+removed+' item(s)'
+      +(excluded?' • '+excluded+' item(s) added by others not cleared':''));
+  }
+}
+/* ----- order change: Admin level only ----- */
+async function promoMoveTo(bc,pos){
+  if(!promoIsAdmin()){ showToast('Only Admin can change the order'); renderPromotion(); return; }
+  await promoMutate(items=>{
+    const idx=items.findIndex(x=>x.barcode===bc);
+    if(idx<0) throw new Error('List changed - try again');
+    const it=items.splice(idx,1)[0];
+    const to=Math.max(0,Math.min(items.length,(Number(pos)||1)-1));
+    items.splice(to,0,it);
+  },'Order updated');
+}
+function promoOrderInput(enc,el){
+  const pos=parseInt(el&&el.value,10);
+  if(isNaN(pos)){ renderPromotion(); return; }
+  promoMoveTo(supDec(enc),pos);
+}
+function promoDragStart(e,enc){
+  PROMO_DRAG_BC=supDec(enc);
+  try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',PROMO_DRAG_BC); }catch(err){}
+}
+function promoDragOver(e){
+  e.preventDefault();
+  try{ e.dataTransfer.dropEffect='move'; }catch(err){}
+}
+async function promoDrop(e,enc){
+  e.preventDefault();
+  const from=PROMO_DRAG_BC||((e.dataTransfer&&e.dataTransfer.getData('text/plain'))||'');
+  PROMO_DRAG_BC='';
+  const toBc=supDec(enc);
+  if(!from||from===toBc) return;
+  if(!promoIsAdmin()){ showToast('Only Admin can change the order'); return; }
+  await promoMutate(items=>{
+    const fi=items.findIndex(x=>x.barcode===from);
+    const ti=items.findIndex(x=>x.barcode===toBc);
+    if(fi<0||ti<0) throw new Error('List changed - try again');
+    const it=items.splice(fi,1)[0];
+    items.splice(ti,0,it);
+  },'Order updated');
+}
+/* ----- EXPORT / SHARE: Excel only (Owner allowed) ----- */
+function promoMakeExcelBlob(){
+  const data=[['Order','Barcode','Item Name','App Name','Group','Cost','MRP','Promotion Price','Discount %','CF','Unit','Added By','Date']];
+  PROMO_ITEMS.forEach((it,i)=>{
+    data.push([i+1, String(it.barcode), it.name, it.appName, it.group,
+      Number(it.cost)||0, Number(it.mrp)||0, Number(it.promo)||0,
+      Number(promoDiscount(it).toFixed(2)), it.cf, it.unit,
+      it.addedBy, promoFmtDate(it.addedAt)]);
+  });
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  for(let r=1;r<=PROMO_ITEMS.length;r++){
+    const ref=XLSX.utils.encode_cell({r:r,c:1});
+    if(ws[ref]){ ws[ref].t='s'; ws[ref].z='@'; }
+  }
+  ws['!cols']=[{wch:8},{wch:18},{wch:35},{wch:35},{wch:20},{wch:10},{wch:10},{wch:16},{wch:12},{wch:8},{wch:8},{wch:16},{wch:20}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Promotion List');
+  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  return new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function promoExport(mode){
+  if(!window.XLSX){ showToast('Excel failed to load. Check internet'); return; }
+  try{ await loadPromotionList(); renderPromotion(); promoSearchRender(); }catch(e){ console.error(e); }
+  if(!PROMO_ITEMS.length){ showToast('Promotion list is empty'); return; }
+  let blob;
+  try{ blob=promoMakeExcelBlob(); }
+  catch(e){ console.error(e); showToast('Could not create Excel file. Try again'); return; }
+  const name='wellmart-promotion-list-'+new Date().toISOString().slice(0,10)+'.xlsx';
+  if(mode==='share') await shareBlob(blob,name);
+  else downloadBlob(blob,name);
+}
