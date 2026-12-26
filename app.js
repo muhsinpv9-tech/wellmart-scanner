@@ -1113,21 +1113,21 @@ function designationRights(list){
 }
 /* ===== USER LEVEL rights (z178): designation is a label only.
    Rights come from LEVEL: Owner (all, VIEW ONLY) / Admin (all) /
-   Delivery (items+manage+delivery) / Cashier (items+petty+delivery,
+   Supervisor (items+manage+delivery) / Cashier (items+petty+delivery,
    petty Payments+Close Counter only) / Staff (items+profile+
    attendance). Own PROFILE for every level (Owner view only).
    No stored level: a COMBINED designation (e.g. "Accountant + Admin")
    keeps the old designation rights; otherwise the migration map by
    username/name applies, everyone else Staff. No data is migrated. */
-const USER_LEVELS=['Owner','Admin','Delivery','Cashier','Staff'];
+const USER_LEVELS=['Owner','Admin','Supervisor','Cashier','Staff'];
 const LEVEL_RIGHTS={
  'Owner':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true,utility:true,attendance:true},
  'Admin':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true,utility:true,attendance:true},
- 'Delivery':{itemViewOrder:true,manageStatusOrder:true,itemCheck:false,pettyCash:false,deliveryManagement:true,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:false},
+ 'Supervisor':{itemViewOrder:true,manageStatusOrder:true,itemCheck:false,pettyCash:false,deliveryManagement:true,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:false},
  'Cashier':{itemViewOrder:true,manageStatusOrder:false,itemCheck:false,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:false},
  'Staff':{itemViewOrder:true,manageStatusOrder:false,itemCheck:false,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:true}};
-const LEVEL_MIGRATION={'muhsin':'Admin','shabeeb':'Admin','haris':'Admin','sruthi':'Cashier','farooq':'Cashier','sidheek':'Cashier','muhammed':'Delivery'};
-function normLevel(v){ const x=USER_LEVELS.find(l=>l.toLowerCase()===String(v||'').trim().toLowerCase()); return x||''; }
+const LEVEL_MIGRATION={'muhsin':'Admin','shabeeb':'Admin','haris':'Admin','sruthi':'Cashier','farooq':'Cashier','sidheek':'Cashier','muhammed':'Supervisor'};
+function normLevel(v){ const t=String(v||'').trim().toLowerCase(); if(t==='delivery')return 'Supervisor'; const x=USER_LEVELS.find(l=>l.toLowerCase()===t); return x||''; }
 function isCombinedDesignation(v){ return Array.isArray(v)?parseDesignations(v).length>1:String(v||'').includes('+')&&parseDesignations(v).length>1; }
 function levelForIdentity(email,name,access){
   const stored=normLevel(access&&access.level); if(stored) return stored;
@@ -1430,7 +1430,7 @@ async function renderStaffList(){
     return `
     <div class="flex items-center gap-2 bg-slate-700/60 rounded-xl px-3 py-2">
       <div class="flex-1 min-w-0"><div class="font-bold text-sm">${escHtml(n)}</div>
-      <div class="text-[11px] text-slate-400">${escHtml(staffDesignationLabel(rec))} • Level: <b class="text-amber-300">${escHtml(isSuperRecord(n,staffEmailForName(n))?'Super Admin':staffLevelLabel(rec,n))}</b></div></div>
+      <div class="text-[11px] text-slate-400">${escHtml(staffDesignationLabel(rec))} • Level: <b class="text-amber-300">${escHtml(isSuperRecord(n,staffEmailForName(n))?'Super Admin':staffLevelLabel(rec,n))}</b>${rec&&rec.active===false?' • <b style="color:#f87171">INACTIVE</b>':''}</div></div>
       <button onclick="viewStaff('${escHtml(n)}')" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">PROFILE</button>
     </div>`;}).join('');
 }
@@ -1532,6 +1532,7 @@ async function viewStaff(name){
   document.getElementById('newStaffName').value=name;
   PROFILE_KEYS.forEach(k=>{ const el=document.getElementById('pf_'+k); if(el) el.value=(ex&&ex.profile&&ex.profile[k])||''; });
   const lvEl=document.getElementById('pf_level'); if(lvEl) lvEl.value=levelForStaffRecord(ex,name)||'';
+  const acEl=document.getElementById('pf_active'); if(acEl) acEl.value=(ex&&ex.active===false)?'inactive':'active';
   const posEl=document.getElementById('pf_position');
   if(posEl&&ex&&!posEl.value){ const d=parseDesignations(ex.designations); if(d.length===1)posEl.value=d[0]; }
   const l=document.getElementById('staffList'); if(l)l.innerHTML='';
@@ -1554,11 +1555,12 @@ async function addStaff(){
   const isDefault=DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase());
   const desig=parseDesignations(collectProfile().position);
   const level=normLevel(document.getElementById('pf_level')?.value)||levelForStaffRecord(ex,name);
-  if(ex){ ex.profile=collectProfile(); ex.email=CURRENT_STAFF_EMAILS[name.toLowerCase()]||ex.email||''; if(desig.length)ex.designations=desig; if(level)ex.level=level; }
-  else STAFF_CONFIG.push({name:name,email:CURRENT_STAFF_EMAILS[name.toLowerCase()]||collectProfile().email||'',added:!isDefault,passHash:'',designations:desig,level:level,profile:collectProfile()});
+  const isActive=document.getElementById('pf_active')?.value!=='inactive';
+  if(ex){ ex.profile=collectProfile(); ex.email=CURRENT_STAFF_EMAILS[name.toLowerCase()]||ex.email||''; if(desig.length)ex.designations=desig; if(level)ex.level=level; ex.active=isActive; }
+  else STAFF_CONFIG.push({name:name,email:CURRENT_STAFF_EMAILS[name.toLowerCase()]||collectProfile().email||'',added:!isDefault,passHash:'',designations:desig,level:level,active:isActive,profile:collectProfile()});
   await saveStaffConfig();
   const rec=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
-  if(rec&&rec.uid&&(desig.length||level)){ try{ await DB.collection('pettycash').doc('staff-access-'+rec.uid).set({designations:desig,level:level,role:(level==='Owner'||level==='Admin')?'admin':'staff',name:name},{merge:true}); }catch(e){} }
+  if(rec&&rec.uid){ try{ await DB.collection('pettycash').doc('staff-access-'+rec.uid).set({designations:desig,level:level,active:isActive,role:(level==='Owner'||level==='Admin')?'admin':'staff',name:name},{merge:true}); }catch(e){} }
   document.getElementById('newStaffName').value='';
   document.getElementById('addStaffForm').classList.add('hidden');
   STAFF_EDITING=''; STAFF_FORM_SNAPSHOT='';
@@ -1730,11 +1732,11 @@ function profileCountryChanged(prefix){
  const hit=COUNTRY_CODES.find(x=>x[0].toLowerCase()===n.value.trim().toLowerCase());
  if(hit&&hit[1])c.value=hit[1];}
 function profileFieldInput(prefix,f,values){
- const v=escHtml((values&&values[f[0]])||'');const cls='w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm';
+ const v=escHtml((values&&values[f[0]])||'');const cls='w-full bg-slate-700 rounded-full px-5 py-3.5 outline-none text-sm';
  let input='';
  if(f[2].startsWith('select:')){
   const opts=f[2].slice(7).split(',');
-  input='<select id="'+prefix+f[0]+'" class="'+cls+'"><option value="">Select</option>'+opts.map(o=>'<option '+(o===((values||{})[f[0]]||'')?'selected':'')+'>'+escHtml(o)+'</option>').join('')+'</select>';
+  input='<select id="'+prefix+f[0]+'" class="'+cls+'"><option value="">Select '+escHtml(f[1].toLowerCase())+' ▾</option>'+opts.map(o=>'<option '+(o===((values||{})[f[0]]||'')?'selected':'')+'>'+escHtml(o)+'</option>').join('')+'</select>';
  }else if(f[2]==='country'){
   input='<input id="'+prefix+'nationality" list="'+prefix+'countryList" value="'+v+'" placeholder="Type country name..." autocomplete="off" oninput="profileCountryChanged(\''+prefix+'\')" onchange="profileCountryChanged(\''+prefix+'\')" class="'+cls+'"><datalist id="'+prefix+'countryList">'+COUNTRY_CODES.map(x=>'<option value="'+escHtml(x[0])+'">'+escHtml(x[1])+'</option>').join('')+'</datalist>';
  }else if(f[2]==='code'){
@@ -1755,7 +1757,8 @@ function profileFieldInput(prefix,f,values){
   input='<input id="'+prefix+f[0]+'" type="'+f[2]+'" value="'+v+'" '+extra+' class="'+cls+'">';
  }
  const hide=(f[2]==='position'&&prefix==='ns_')||(f[2]==='applyfor'&&prefix!=='ns_');
- return (hide?'':'<label class="block text-[11px] font-bold text-slate-400 mt-1.5">'+escHtml(f[1])+'</label>')+input
+ const req=['fullName','uaeMobile','whatsapp','email'].includes(f[0])||(prefix==='ns_'&&f[0]==='applyFor');
+ return (hide?'':'<label class="block text-[11px] font-bold text-slate-400 mt-1.5">'+escHtml(f[1])+(req?' *':'')+'</label>')+input
   +'<div id="'+prefix+f[0]+'_err" class="hidden text-[11px] font-black mt-1" style="color:#f87171"></div>';
 }
 let MY_PROFILE_REQUEST=null, MY_APPROVED_PROFILE=null, PROFILE_BUSY=false;
@@ -1826,7 +1829,7 @@ function toggleProfileEdit(force){
     const values=(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending'&&MY_PROFILE_REQUEST.profile)||MY_APPROVED_PROFILE||{email:HOME_EMAIL,fullName:CURRENT_STAFF||''};
     buildProfileFields(values);
     const sb=document.getElementById('profileSubmitBtn'); if(sb)sb.textContent='SEND TO APPROVAL';
-    const ft=document.getElementById('profileFormTitle'); if(ft)ft.textContent=(profileHasData(MY_APPROVED_PROFILE)||profileHasData(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.profile))?'EDIT PROFILE':'CREATE PROFILE';
+    const ft=document.getElementById('profileFormTitle'); if(ft)ft.textContent=(profileHasData(MY_APPROVED_PROFILE)||profileHasData(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.profile))?'EDIT STAFF PROFILE':'CREATE STAFF PROFILE';
     document.getElementById('profileView').classList.add('hidden');
     const cb=document.getElementById('profileCreateBtn'); if(cb)cb.classList.add('hidden');
     form.classList.remove('hidden'); form.scrollIntoView({behavior:'smooth'});
@@ -1927,7 +1930,7 @@ function levelOptionsHtml(sel){
 function buildNewStaffFields(){
   const el=document.getElementById('nsFields'); if(!el||el.innerHTML) return;
   el.innerHTML=PROFILE_FIELDS.map(f=>{
-    const head=f[3]?'<div class="font-black text-emerald-500 text-sm pt-3">'+escHtml(f[3])+'</div>':'';
+    const head=f[3]?'<div class="font-black text-emerald-400 text-sm pt-3">'+escHtml(f[3])+'</div>':'';
     return head+profileFieldInput('ns_',f,{});
   }).join('');
 }
