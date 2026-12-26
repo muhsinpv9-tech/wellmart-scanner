@@ -2347,10 +2347,14 @@ function captureCcDraft(){
   CC_DRAFT_IDS.forEach(id=>{ const el=document.getElementById(id); if(el) values[id]=el.value; });
   const ch=document.getElementById('ccChange');
   CC_DRAFT={key:CC_RENDER_KEY,values,changeEditable:!!(ch&&!ch.readOnly)};
+  // z188: persist draft across tab switches / entry corrections /
+  // page reload (session only, cleared on close/day/user/logout).
+  try{ sessionStorage.setItem('ccDraft',JSON.stringify(CC_DRAFT)); }catch(_){}
 }
 function ccDraftInput(){ captureCcDraft(); renderCash(); }
 function clearCcDraft(blank){
   CC_DRAFT=null; CC_RENDER_KEY=null; CC_RENDER_MODE='none';
+  try{ sessionStorage.removeItem('ccDraft'); }catch(_){}
   if(blank){
     ['ccCash','ccCardMag','ccCardNet','ccSystem','ccOpenName','ccOpenChange','ccOpenGiven']
       .forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
@@ -2365,6 +2369,10 @@ function clearCcSessionState(){
     delete cc.dataset.prefilledFor; delete cc.dataset.adminWorkFor; }
 }
 function restoreCcDraft(key){
+  if(!CC_DRAFT){
+    try{ const raw=sessionStorage.getItem('ccDraft');
+      if(raw) CC_DRAFT=JSON.parse(raw); }catch(_){}
+  }
   if(!CC_DRAFT||CC_DRAFT.key!==key) return false;
   CC_DRAFT_IDS.forEach(id=>{ const el=document.getElementById(id);
     if(el&&CC_DRAFT.values[id]!=null&&el.value!==CC_DRAFT.values[id]) el.value=CC_DRAFT.values[id]; });
@@ -5887,13 +5895,52 @@ function toggleTestMode(){
   },turningOn?'TEST MODE ON':'TEST MODE OFF - RESTORE');
 }
 
+// z188: every Daily Sale save is read-back verified. A unique
+// stamp is written with the ledger and read back from the
+// server; success is reported only when the stamp matches.
+// On failure the login token is refreshed and the save retried
+// once; if it still fails a loud NOT SAVED ONLINE error shows
+// and the form/data stay on screen (nothing is cleared).
+function showNotSavedOnline(){
+  let ov=document.getElementById('notSavedOnline');
+  if(!ov){
+    ov=document.createElement('div'); ov.id='notSavedOnline';
+    ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:20px';
+    ov.innerHTML='<div style="background:#7f1d1d;color:#fff;border:3px solid #ef4444;border-radius:20px;padding:24px;max-width:420px;text-align:center">'
+      +'<div style="font-size:26px;font-weight:900">⚠️ NOT SAVED ONLINE</div>'
+      +'<div style="margin-top:10px;font-size:15px">This entry did NOT reach the server. Your typed details are still on screen - do not close the app. Check internet, then press SAVE again.</div>'
+      +'<button id="notSavedOk" style="margin-top:18px;background:#fff;color:#7f1d1d;font-weight:900;border:0;border-radius:999px;padding:14px 34px;font-size:16px">OK</button></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('#notSavedOk').onclick=()=>{ ov.style.display='none'; };
+  }
+  ov.style.display='flex';
+}
 async function saveCash(){
   if(ownerViewOnly()) throw new Error('VIEW ONLY');
   await guardTestModeEntry();
   if(Array.isArray(CASH.incomes)) CASH.income=incomeCashTotal();
   recomputeShifts();
-  await DB.collection('pettycash').doc('cash-ledger').set(CASH);
-  renderCash();
+  const ref=DB.collection('pettycash').doc('cash-ledger');
+  const stamp=Date.now()+'-'+Math.random().toString(36).slice(2,10);
+  CASH.saveStamp=stamp;
+  let lastErr=null;
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      await ref.set(CASH);
+      const back=await ref.get({source:'server'});
+      if(back.exists&&back.data()&&back.data().saveStamp===stamp){
+        renderCash(); return;
+      }
+      throw new Error('read-back mismatch');
+    }catch(e){
+      lastErr=e;
+      if(attempt===0){
+        try{ if(AUTH&&AUTH.currentUser) await AUTH.currentUser.getIdToken(true); }catch(_){}
+      }
+    }
+  }
+  showNotSavedOnline();
+  throw lastErr||new Error('NOT SAVED ONLINE');
 }
 // TRANSACTION DETAILS (z167, Muhsin 2026-12-26): ALL transactions
 // for the selected user shift / ADMIN SHIFT / staff day, signed:
