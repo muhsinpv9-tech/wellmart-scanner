@@ -1930,17 +1930,18 @@ function enterAdminShift(){
   ADMIN_ENTRY='admin'; CASH_TAB='main'; CASH_TAB_FORCE=false;
   showScreen('pettyScreen'); renderCash();
 }
-// z165 DAY SALE HISTORY: 4th card beside SHIFT 1 / SHIFT 2 / ADMIN
+// z165 DAY AND SHIFT HISTORY: 4th card beside SHIFT 1 / SHIFT 2 / ADMIN
 // SHIFT in the admin entry picker. Opens ADMIN SHIFT > Close Day
-// scrolled to the DAY SALE HISTORY list; tapping a day opens it
+// scrolled to the DAY AND SHIFT HISTORY list; tapping a day opens it
 // read-only in the same 6-tab Close Day layout, Back returns here.
-function openDaySaleHistory(){
-  if(!isAdminLike()) return;
+function openDayAndShiftHistory(){
+  if(!isAdminLike()){ showToast('DAY AND SHIFT HISTORY is admin only'); return; }
   ADMIN_ENTRY='admin'; CASH_TAB='close'; CASH_TAB_FORCE=false;
   showScreen('pettyScreen'); applyCashTabPermissions(); renderCash();
   const h=document.getElementById('dayHistoryHeading')||document.getElementById('dayHistory');
   if(h) setTimeout(()=>h.scrollIntoView({behavior:'smooth',block:'start'}),60);
 }
+function openDaySaleHistory(){ openDayAndShiftHistory(); } // old name alias
 function exitToShiftPicker(){ ADMIN_ENTRY=null; CASH_TAB_FORCE=false; renderCash(); }
 function pettyBack(){
   if(CLOSE_DAY_RETURN){ cancelCloseDayShortcut(CLOSE_DAY_RETURN.kind); return; }
@@ -1993,9 +1994,9 @@ function renderAdminShiftPicker(){
       </div></div>`
     +`<div class="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-4">
       <div class="flex justify-between gap-2 items-center">
-        <div class="min-w-0"><div class="font-black text-base">DAY SALE HISTORY</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">Past business days - view / edit day close</div></div>
-        <button type="button" onclick="openDaySaleHistory()" class="px-5 py-3 rounded-full font-black text-[12px] shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">VIEW</button>
+        <div class="min-w-0"><div class="font-black text-base">DAY AND SHIFT HISTORY</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Past business days - day close and shift closes</div></div>
+        <button type="button" onclick="openDayAndShiftHistory()" class="px-5 py-3 rounded-full font-black text-[12px] shrink-0" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">VIEW</button>
       </div></div>`;
 }
 // Close Counter draft (z158): in-memory only, same session/shift/user.
@@ -4540,7 +4541,7 @@ function dailyReportSections(dayT){
   // DAY CLOSE. No-entry / zero lines and empty sections are
   // hidden; detailed entries that exist remain; physical cash is
   // last in DAY CLOSE (last in the report). z171: with dayT this
-  // same builder renders that DAY SALE HISTORY day from its stored
+  // same builder renders that DAY AND SHIFT HISTORY day from its stored
   // snapshot/report (historyReportContext) - same order, same
   // hide-no-entry rule, Supplier Payment labels, no DIRECT
   // EXPENSE TOTAL line, physical cash last. No dayT = live today.
@@ -4743,7 +4744,7 @@ function dayLoanDetails(d){
   });
   return rows.sort((a,b)=>a.t-b.t);
 }
-// z171 DAY SALE HISTORY report context: that closed day's stored
+// z171 DAY AND SHIFT HISTORY report context: that closed day's stored
 // snapshot/report in the exact shape dailyReportSections() reads
 // for the live day, so Print/Share A4 for a past day follows the
 // same rules (section order, hide no-entry/zero, Supplier Payment
@@ -4760,7 +4761,8 @@ function historyReportContext(dayT){
   const snStarts=Array.isArray(sn.shiftStarts)?sn.shiftStarts:[];
   const M=closeDayModelDay(d);
   const from=Number(d.businessDayT||sn.dayStartT||0), to=Number(d.t||0)||Infinity;
-  const closes=(CASH.counterCloses||[]).filter(c=>Number(c.t||0)>from&&Number(c.t||0)<=to);
+  let closes=(CASH.counterCloses||[]).filter(c=>Number(c.t||0)>from&&Number(c.t||0)<=to);
+  if(!closes.length&&Array.isArray(sn.counterCloses)) closes=sn.counterCloses;
   const closeByShift={}; closes.forEach(c=>{ const n=Number(c.shift||0);
     if(n===1||n===2) closeByShift[n]=c; });
   const shifts=[1,2].map(n=>{
@@ -4851,7 +4853,7 @@ function historyReportContext(dayT){
     adminLoans:adminLoanEventLines(from,to,closes),
     startDiffs:snStarts.filter(r=>r.startDiff!=null&&Math.round(Number(r.startDiff)*100)!==0),
     dateLabel:validBusinessDate(d.businessDate)
-      ?'BUSINESS DATE ('+fmtBusinessDate(d.businessDate)+')':(d.date||'DAY SALE HISTORY'),
+      ?'BUSINESS DATE ('+fmtBusinessDate(d.businessDate)+')':(d.date||'DAY AND SHIFT HISTORY'),
     fileLabel:validBusinessDate(d.businessDate)?d.businessDate
       :String(d.date||'history').replace(/[^0-9A-Za-z]+/g,'-')};
 }
@@ -4891,6 +4893,7 @@ function dailyReportHtml(dayT){
   <div class="sign"><div>Prepared By</div><div>Checked By</div><div>Approved By</div></div><footer>Wellmart Daily Report • Generated from Daily Sale and Payments • Cash, Card, Bank, Temporary and System Sale matched in one report</footer></div></body></html>`;
 }
 function printDailyReport(dayT){
+  if(dayT!=null&&!isAdminLike()){ showToast('DAY AND SHIFT HISTORY is admin only'); return; }
   const html=dailyReportHtml(dayT);
   if(!html){showToast('Day report not found');return;}
   const w=window.open('','_blank');
@@ -4899,6 +4902,7 @@ function printDailyReport(dayT){
   setTimeout(()=>{w.focus();w.print();},350);
 }
 async function shareDailyReport(dayT){
+  if(dayT!=null&&!isAdminLike()){ showToast('DAY AND SHIFT HISTORY is admin only'); return; }
   const rep=dailyReportSections(dayT);
   if(!rep){showToast('Day report not found');return;}
   const {R,S,status,dateLabel,fileLabel}=rep;
@@ -4953,7 +4957,7 @@ function dayCloseReportInfo(R){
     totalCash:phys==null?null:round2(phys+change),diff,
     status:diff==null?null:physicalStatusOf(diff)};
 }
-// ===== Close Day sections + DAY SALE HISTORY =====
+// ===== Close Day sections + DAY AND SHIFT HISTORY =====
 // The Close Day PAGE is 6 vertical big VIEW/HIDE accordion
 // sections downwards: OPENING, ADMIN SHIFT, SHIFT 1, SHIFT 2,
 // BANK, DAY CLOSE (default open, one open at a time). Zero /
@@ -5092,12 +5096,20 @@ function closeDayModelDay(d,workingExpenses){
   const hasSnExp=snExp.length>0||!!workingExpenses;
   const from=Number(d.businessDayT||sn.dayStartT||0), to=Number(d.t||0)||Infinity;
   const shifts={};
-  (CASH.counterCloses||[]).filter(c=>Number(c.t||0)>from&&Number(c.t||0)<=to).forEach(c=>{
+  let dayCloses=(CASH.counterCloses||[]).filter(c=>Number(c.t||0)>from&&Number(c.t||0)<=to);
+  if(!dayCloses.length&&Array.isArray(sn.counterCloses)) dayCloses=sn.counterCloses;
+  dayCloses.forEach(c=>{
     const n=Number(c.shift||0); if(n!==1&&n!==2) return;
     const main=closeMainCash(c,d.openingChange);
     const tempDetails=c.tempCreditDetails||[];
+    const histStart=(sn.shiftStarts||[]).find(r=>c.shiftStartT&&Number(r.t)===Number(c.shiftStartT))
+      ||(sn.shiftStarts||[]).find(r=>Number(r.shift)===n)||null;
     shifts[n]={n,running:false,cashier:c.cashier||c.shiftName||'',closedBy:c.closedBy||'',
-      openingCounterChange:c.counterChangeIn!=null?Number(c.counterChangeIn):closeChangeOf(c,d.openingChange),
+      histOpeningGiven:histStart?Number(histStart.givenCash||0)
+        :(c.openingGiven!=null?Number(c.openingGiven):null),
+      histOpeningName:histStart?(histStart.name||''):'',
+      openingCounterChange:histStart&&histStart.counterChange!=null?Number(histStart.counterChange)
+        :(c.counterChangeIn!=null?Number(c.counterChangeIn):closeChangeOf(c,d.openingChange)),
       closing:main,mainCashForNextShift:main,
       counterChangeCarryForward:closeChangeOf(c,d.openingChange),
       totalCash:closeTotalCash(c,d.openingChange),
@@ -5225,6 +5237,8 @@ function closeDayShiftPanel(M,n){
     +(x.stub?'':x.running?' SHIFT REPORT — LIVE':' SHIFT CLOSING REPORT'));
   if(ol){ h+=cdSub('Admin Opening',ol.amount);
     if(cdNz(ol.carry)) h+=cdSub('Carry Forward',ol.carry); }
+  if(x.histOpeningGiven!=null) h+=cdSub('Opening Given Cash',x.histOpeningGiven)
+    +cdSub('Opening Counter Change IN',x.openingCounterChange);
   if(x.stub){
     if(x.openingCounterChange!=null) h+=cdSub('Counter Change',x.openingCounterChange);
     return h;
@@ -5915,7 +5929,7 @@ function renderCash(){
       &&Number(d.shift||0)===Number(adminCtx.shift)
       &&(!d.shiftStartT||!adminCtx.rec
         ||Number(d.shiftStartT)===Number(adminCtx.rec.t));
-    if(isAdminLike()) return true;
+    if(isAdminLike()) return Number(d.t||0)>(CASH.dayStartT||0); // z176: past closes only in DAY AND SHIFT HISTORY
     return Number(d.t||0)>(CASH.dayStartT||0)&&!!CURRENT_STAFF
       &&String(shiftCloseOwnerName(d)||'').trim().toLowerCase()
         ===String(CURRENT_STAFF).trim().toLowerCase();
@@ -6492,27 +6506,43 @@ function renderCash(){
       </div>`;}).join('')
     :'<div class="text-center text-slate-400 text-sm py-3">No counter closed yet today</div>';
   }
+  // z176 DAY AND SHIFT HISTORY: admin only (non-admin: no heading,
+  // no cards, no leak - z175 scope). Date cards newest first; only
+  // the LAST closed day is EDIT AVAILABLE, older days VIEW ONLY
+  // (no edit/delete buttons; handlers also guard). Summary and
+  // Print/Share preserved; Expected Main Cash is button-only, so
+  // it is not printed in the card summary.
   const dh=document.getElementById('dayHistory');
-  if(dh) dh.innerHTML=(CASH.days||[]).length?[...CASH.days].reverse().map((d,i)=>{
-    const expCash=d.expectedCash!=null?Number(d.expectedCash)
-      :(d.report&&d.report.cashOffice!=null?Number(d.report.cashOffice):null);
-    const pd=d.physicalDiff!=null?Number(d.physicalDiff)
-      :(d.physicalCash!=null&&expCash!=null?round2(Number(d.physicalCash)-expCash):null);
+  const dhHead=document.getElementById('dayHistoryHeading');
+  if(dhHead){ dhHead.textContent='DAY AND SHIFT HISTORY';
+    dhHead.style.display=isAdminLike()?'':'none'; }
+  if(dh) dh.innerHTML=!isAdminLike()?'':(CASH.days||[]).length
+    ?[...CASH.days].sort((a,b)=>Number(b.t||0)-Number(a.t||0)).map(d=>{
+    const editable=historyEditableDay(d);
+    const pd=d.physicalDiff!=null?Number(d.physicalDiff):null;
     const ps=d.physicalStatus||(pd!=null?physicalStatusOf(pd):null);
-    const system=d.report&&d.report.system!=null?Number(d.report.system):null;
+    const system=d.report&&d.report.system!=null?Number(d.report.system)
+      :(d.system!=null?Number(d.system):null);
     const fld=(label,v)=>cdNz(v)?`<span>${label} <b class="text-slate-200">AED ${fmt(v)}</b></span>`:'';
-    return `<div onclick="viewDayClose(${d.t})" class="bg-slate-800 border ${i===0&&!CASH.dayOpen?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3 cursor-pointer">
-      <div class="flex justify-between gap-2"><div class="font-black text-sm">${i===0&&!CASH.dayOpen?'LAST DAY CLOSE - ':''}${escHtml(d.date)}</div>
-      ${ps?`<div class="font-black text-[11px] px-2.5 py-1 rounded-full shrink-0 ${ps==='MATCHED'?'bg-emerald-600':ps==='SHORT'?'bg-red-700':'bg-amber-500 text-slate-900'}">${ps}${ps==='MATCHED'?'':' AED '+fmt(Math.abs(pd))}</div>`:''}</div>
+    const shiftLine=[1,2].map(n=>{
+      const c=dayClosesForDay(d).find(x=>Number(x.shift||0)===n);
+      return c?`Shift ${n}: ${escHtml(c.cashier||c.shiftName||'-')} • ${escHtml(c.status||'')}`:'';
+    }).filter(Boolean).join(' &nbsp;•&nbsp; ');
+    return `<div onclick="viewDayClose(${d.t})" class="bg-slate-800 border ${editable?'border-amber-500/60':'border-slate-700'} rounded-2xl p-3 cursor-pointer">
+      <div class="flex justify-between gap-2"><div class="font-black text-sm">${editable?'LAST CLOSED DAY - ':''}${escHtml(d.date||'')}</div>
+      <div class="flex gap-1.5 shrink-0">
+      <div class="font-black text-[11px] px-2.5 py-1 rounded-full ${editable?'bg-sky-600':'bg-slate-700 text-slate-300'}">${editable?'✏️ EDIT AVAILABLE':'👁 VIEW ONLY'}</div>
+      ${ps?`<div class="font-black text-[11px] px-2.5 py-1 rounded-full ${ps==='MATCHED'?'bg-emerald-600':ps==='SHORT'?'bg-red-700':'bg-amber-500 text-slate-900'}">${ps}${ps==='MATCHED'?'':' AED '+fmt(Math.abs(pd))}</div>`:''}</div></div>
       <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400 mt-1.5">
         ${fld('Opening',d.petty)}${fld('System Sale',system)}${fld('Payments',d.expense)}
-        ${fld('Expected',expCash)}${fld('Physical',d.physicalCash)}
+        ${fld('Physical',d.physicalCash)}
       </div>
+      ${shiftLine?`<div class="text-xs text-slate-400 mt-1">${shiftLine}</div>`:''}
       <div class="flex flex-wrap gap-2 mt-2">
       <button onclick="event.stopPropagation();printDailyReport(${Number(d.t)})" class="px-4 py-2 rounded-full font-black text-xs" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🖨 PRINT REPORT</button>
       <button onclick="event.stopPropagation();shareDailyReport(${Number(d.t)})" class="px-4 py-2 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">↗ SHARE REPORT</button>
-      <button onclick="event.stopPropagation();editDay(${d.t})" class="px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT</button>
-      <button onclick="event.stopPropagation();deleteDay(${d.t})" class="px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button>
+      ${editable?`<button onclick="event.stopPropagation();editDay(${d.t})" class="px-4 py-2 rounded-xl bg-sky-600 font-black text-xs">EDIT DAY CLOSE</button>
+      <button onclick="event.stopPropagation();deleteDay(${d.t})" class="px-4 py-2 rounded-xl bg-red-700 font-black text-xs">DELETE</button>`:''}
       </div>
     </div>`;}).join(''):'';
   renderDayCloseAddExpenses();
@@ -6526,7 +6556,9 @@ let EDIT_CB=null, EDIT_FIELDS=[];
 function openEdit(title,fields,cb,saveLabel){
   EDIT_CB=cb; EDIT_FIELDS=fields;
   const cancelBtn=document.getElementById('editModalCancel');
-  if(cancelBtn) cancelBtn.textContent='CANCEL';
+  if(cancelBtn){ cancelBtn.textContent='CANCEL'; cancelBtn.onclick=()=>cancelEditModal(); }
+  const saveBtn0=document.getElementById('editModalSave');
+  if(saveBtn0) saveBtn0.onclick=()=>saveEditModal();
   const modalBox=document.getElementById('editModalTitle')?.parentElement;
   if(modalBox) modalBox.style.maxWidth='';
   document.getElementById('editModalTitle').textContent=title;
@@ -6543,13 +6575,499 @@ function closeEditModal(){ const m=document.getElementById('editModal'); m.class
 function cancelEditModal(){ DAY_EDIT=null; closeEditModal(); }
 async function saveEditModal(){
   if(DAY_EDIT&&DAY_EDIT.mode==='view'){ DAY_EDIT=null; closeEditModal(); return; }
+  if(DAY_EDIT&&DAY_EDIT.mode==='edit'&&!historyEditableDay(
+    (CASH.days||[]).find(x=>x.t===DAY_EDIT.t))){
+    DAY_EDIT=null; closeEditModal();
+    showToast('👁 VIEW ONLY - only the last closed day can be edited'); return; }
   if(adminViewBlocked()) return;
   const vals={}; EDIT_FIELDS.forEach((f,i)=>{ const el=document.getElementById('ef_'+i); vals[f.key]=f.type==='number'?Number(el.value):el.value; });
   const cb=EDIT_CB; closeEditModal(); if(cb) await cb(vals);
 }
 function confirmEdit(title,cb){ openEdit(title,[],cb,'DELETE'); }
 
+// ===== DAY AND SHIFT HISTORY (z176) =====
+// Admin only. Only the LAST closed day can be edited (day close
+// and its shift closes); every older day is VIEW ONLY - no edit
+// buttons, and every handler/commit below re-checks and blocks
+// with VIEW ONLY. Non-admin never sees history (z175 scope).
+function lastClosedDayRec(){
+  const days=CASH.days||[];
+  return days.length?days.reduce((a,d)=>Number(d.t||0)>=Number(a.t||0)?d:a,days[0]):null;
+}
+function isLastClosedDay(d){
+  const last=lastClosedDayRec();
+  return !!d&&!!last&&Number(d.t)===Number(last.t);
+}
+function historyEditableDay(d){ return isAdminLike()&&isLastClosedDay(d); }
+function dayClosesForDay(d){
+  if(!d) return [];
+  const sn=d.snapshot||{};
+  const from=Number(d.businessDayT||sn.dayStartT||0), to=Number(d.t||0)||Infinity;
+  let closes=(CASH.counterCloses||[])
+    .filter(c=>Number(c.t||0)>from&&Number(c.t||0)<=to);
+  if(!closes.length&&Array.isArray(sn.counterCloses)) closes=[...sn.counterCloses];
+  return closes.sort((a,b)=>Number(a.t||0)-Number(b.t||0));
+}
+function histCloseShiftNo(d,c){
+  if(c&&c.shift) return Number(c.shift);
+  const i=dayClosesForDay(d).findIndex(x=>Number(x.t)===Number(c&&c.t));
+  return i>=0?i+1:1;
+}
+function histShiftStart(d,c){
+  const starts=(d&&d.snapshot&&d.snapshot.shiftStarts)||[];
+  const n=histCloseShiftNo(d,c);
+  return starts.find(r=>c&&c.shiftStartT&&Number(r.t)===Number(c.shiftStartT))
+    ||starts.find(r=>Number(r.shift)===n)||null;
+}
+function histOldGiven(d,c,start){
+  if(start) return Number(start.givenCash||0);
+  if(c&&c.openingGiven!=null) return Number(c.openingGiven);
+  const n=histCloseShiftNo(d,c);
+  if(n===2){
+    const c1=dayClosesForDay(d).find(x=>histCloseShiftNo(d,x)===1);
+    if(c1) return closeMainCash(c1,d.openingChange);
+  }
+  return Number(d&&d.petty||0);
+}
+// Stored close decomposition: payments/tempCredit/cashToCounter/
+// tempLoan rows are the shift's entry totals; editing the close
+// form only moves opening given inside cashToCounter.
+function histCloseCalc(c){
+  const tempCredit=c.tempCredit!=null?Number(c.tempCredit)
+    :(c.tempCreditDetails||[]).reduce((a,x)=>a+Number(x.amount||0),0);
+  const payments=c.paymentsRow!=null?Number(c.paymentsRow)
+    :(c.toPetty!=null?Number(c.toPetty)-tempCredit:0);
+  const tempLoan=c.tempLoanRow!=null?Number(c.tempLoanRow):0;
+  const cashToCounter=c.cashToCounterRow!=null?Number(c.cashToCounterRow)
+    :(c.cashGiven!=null?Number(c.cashGiven)-tempLoan:0);
+  return {payments:round2(payments),tempCredit:round2(tempCredit),
+    cashToCounter:round2(cashToCounter),tempLoan:round2(tempLoan)};
+}
+function histOpeningLines(d){
+  const sn=d.snapshot||{};
+  const seen={}, starts=[];
+  [...(sn.shiftStarts||[])]
+    .sort((a,b)=>Number(a.shift)-Number(b.shift)||Number(a.t||0)-Number(b.t||0))
+    .forEach(r=>{ const n=Number(r.shift); if(!seen[n]){seen[n]=1;starts.push(r);} });
+  const close1=dayClosesForDay(d).find(c=>histCloseShiftNo(d,c)===1);
+  const carry1=close1?closeMainCash(close1,d.openingChange):0;
+  return starts.map(r=>{
+    const given=Number(r.givenCash||0);
+    const carry=(Number(r.shift)===2&&close1)?round2(carry1):0;
+    return {label:String(r.name||('Shift '+r.shift)).toUpperCase(),name:r.name||'',
+      shift:Number(r.shift),given,carry,amount:round2(given-carry)};
+  });
+}
+function setHistorySection(sec){
+  if(!DAY_EDIT||DAY_EDIT.mode!=='view') return;
+  if(!['dayclose','shift1close','shift2close'].includes(sec)) return;
+  DAY_EDIT.outer=DAY_EDIT.outer===sec?'':sec; // one big section open
+  renderDayEditModal();
+}
+function setHistoryInnerTab(tab){
+  if(!DAY_EDIT||!CD_TABS.some(([k])=>k===tab)) return;
+  DAY_EDIT.innerTab=DAY_EDIT.innerTab===tab?'':tab;
+  renderDayEditModal();
+}
+function historyShiftSectionHtml(d,n,editable){
+  const c=dayClosesForDay(d).find(x=>histCloseShiftNo(d,x)===n);
+  if(!c) return '';
+  const M=closeDayModelDay(d);
+  let h=closeDayShiftPanel(M,n);
+  if(!h){ // legacy close the snapshot model cannot place
+    const start=histShiftStart(d,c), calc=histCloseCalc(c);
+    h=cdHead('SHIFT '+n+' SHIFT CLOSING REPORT')
+      +cdText('Cashier: '+escHtml(c.cashier||c.shiftName||'-'))
+      +(c.closedBy?cdText('Closed By: '+escHtml(c.closedBy)):'')
+      +cdSub('Opening Given Cash',histOldGiven(d,c,start))
+      +cdSub('Opening Counter Change IN',start?Number(start.counterChange||0)
+        :(c.counterChangeIn!=null?Number(c.counterChangeIn):0))
+      +cdSub('Shift Closing Cash (Main Cash)',closeMainCash(c,d.openingChange))
+      +cdSub('Counter Change Carry Forward OUT',closeChangeOf(c,d.openingChange))
+      +cdSub('Total Cash',closeTotalCash(c,d.openingChange))
+      +cdSub('Card - Magnetic (RAK Bank)',c.cardMag)
+      +cdSub('Card - Network (Mashreq)',c.cardNet)
+      +cdSub('Total Card Sale',c.card)
+      +cdSub(paymentsLabel(n),calc.payments)
+      +cdSub('Temp Credit (Give Loan)',calc.tempCredit)
+      +cdSub('System Sale',c.system)
+      +cdLine('SHIFT '+n+' TOTAL',c.total,true)
+      +(c.status?cdText('Difference: '+escHtml(c.status)):'');
+  }
+  h+=editable
+    ?`<button type="button" onclick="editHistoryShiftClose(${Number(d.t)},${Number(c.t)})" class="w-full mt-4 py-3 rounded-2xl font-black" style="background:#e0f2fe;color:#155e86;border:1px solid #7dd3fc">✏️ EDIT SHIFT ${n} CLOSE</button>`
+    :'<div class="text-center text-[12px] font-black text-slate-400 mt-3">👁 VIEW ONLY - only the last closed day can be edited</div>';
+  return h;
+}
+// Previous-day (last closed day) shift close edit: same Close
+// Counter form fields, prefilled, diff recalculated live.
+let HIST_SHIFT_EDIT=null; // {dayT,closeT,shift,calc,form}
+function histShiftFormRead(){
+  const val=id=>{ const el=document.getElementById(id);
+    return el?String(el.value||'').trim():''; };
+  const form={name:val('hsOpenName'),
+    openChange:val('hsOpenChange'),openGiven:val('hsOpenGiven'),
+    change:val('hsChange'),cash:val('hsCash'),
+    mag:val('hsMag'),net:val('hsNet'),system:val('hsSystem')};
+  const numKeys=['openChange','openGiven','change','cash','mag','net','system'];
+  if(!form.name) return {error:'Enter opening name'};
+  if(numKeys.some(k=>form[k]===''||!(Number(form[k])>=0)))
+    return {error:'Opening change/given, closing main cash, counter change, card and SYSTEM SALE are mandatory'};
+  if(!(Number(form.system)>0)) return {error:'Enter system sale'};
+  numKeys.forEach(k=>{ form[k]=round2(Number(form[k])); });
+  return {form};
+}
+function histShiftEditInput(){
+  if(!HIST_SHIFT_EDIT) return;
+  const box=document.getElementById('hsStatus');
+  const r=histShiftFormRead();
+  HIST_SHIFT_EDIT.form=r.form||null;
+  if(!box) return;
+  if(r.error){ box.textContent=r.error;
+    box.className='mt-3 text-center font-black rounded-xl py-3 bg-slate-700'; return; }
+  const f=r.form, calc=HIST_SHIFT_EDIT.calc;
+  const deltaGiven=round2(f.openGiven-HIST_SHIFT_EDIT.oldGiven);
+  const tally=shiftTally({cash:f.cash,counterChange:f.change,card:f.mag+f.net,
+    payments:calc.payments,tempCredit:calc.tempCredit,
+    cashToCounter:round2(calc.cashToCounter+deltaGiven),
+    tempLoan:calc.tempLoan,system:f.system});
+  const diff=tally.diff;
+  const base='Shift Total AED '+fmt(tally.total)
+    +' • Main Cash for Next Shift AED '+fmt(tally.mainCashForNextShift)
+    +' • Counter Change Carry Forward OUT AED '+fmt(tally.counterChangeCarryForward)
+    +' • Total Cash AED '+fmt(tally.totalCash)+' • ';
+  if(Math.abs(diff)<0.005){ box.textContent=base+'✅ MATCHED';
+    box.className='mt-3 text-center font-black rounded-xl py-3 bg-emerald-600'; }
+  else if(diff<0){ box.textContent=base+'🔴 SHORT AED '+fmt(-diff);
+    box.className='mt-3 text-center font-black rounded-xl py-3 bg-red-700'; }
+  else { box.textContent=base+'🟡 EXCESS AED '+fmt(diff);
+    box.className='mt-3 text-center font-black rounded-xl py-3 bg-amber-500 text-slate-900'; }
+  const note=document.getElementById('hsCascadeNote');
+  if(note) note.textContent=(HIST_SHIFT_EDIT.shift===1&&HIST_SHIFT_EDIT.hasShift2)
+    ?'Shift 2 opening will cascade in this day: Given Main Cash AED '+fmt(f.cash)
+      +' + Counter Change IN AED '+fmt(f.change)
+      +'. Current day opening is not changed silently.'
+    :'Current day opening is not changed silently.';
+}
+function editHistoryShiftClose(dayT,closeT){
+  if(adminViewBlocked()) return;
+  if(!isAdminLike()){ showToast('DAY AND SHIFT HISTORY is admin only'); return; }
+  const d=(CASH.days||[]).find(x=>Number(x.t)===Number(dayT));
+  if(!d||!isLastClosedDay(d)){
+    showToast('👁 VIEW ONLY - only the last closed day can be edited'); return; }
+  const c=dayClosesForDay(d).find(x=>Number(x.t)===Number(closeT));
+  if(!c){ showToast('Shift close not found'); return; }
+  const n=histCloseShiftNo(d,c), start=histShiftStart(d,c);
+  HIST_SHIFT_EDIT={dayT:d.t,closeT:c.t,shift:n,calc:histCloseCalc(c),
+    oldGiven:histOldGiven(d,c,start),
+    hasShift2:dayClosesForDay(d).some(x=>histCloseShiftNo(d,x)===2)
+      ||((d.snapshot&&d.snapshot.shiftStarts)||[]).some(r=>Number(r.shift)===2),
+    form:null};
+  DAY_EDIT=null;
+  openEdit('EDIT SHIFT '+n+' CLOSE - '+(d.date||''),[],
+    async()=>{ await commitHistoryShiftEdit(); },'UPDATE SHIFT CLOSE');
+  const fld=(id,label,value,type)=>'<label class="text-[11px] text-slate-400 font-bold block mt-3">'
+    +label+'</label><input id="'+id+'" type="'+(type||'number')+'" '
+    +(type==='text'?'':'inputmode="decimal" ')
+    +'oninput="histShiftEditInput()" value="'+escHtml(String(value))+'" '
+    +'class="w-full bg-slate-700 rounded-xl px-3 py-3 text-white outline-none mt-1">';
+  document.getElementById('editModalFields').innerHTML=
+    '<div class="font-black text-[11px] tracking-widest text-slate-400">OPENING</div>'
+    +fld('hsOpenName','OPENING NAME',start?(start.name||''):(c.cashier||c.shiftName||''),'text')
+    +fld('hsOpenChange','OPENING COUNTER CHANGE IN',
+      start&&start.counterChange!=null?start.counterChange
+        :(c.counterChangeIn!=null?c.counterChangeIn:(d.openingChange||0)))
+    +fld('hsOpenGiven','OPENING GIVEN CASH (MAIN CASH, EXCL. COUNTER CHANGE)',
+      HIST_SHIFT_EDIT.oldGiven)
+    +'<div class="font-black text-[11px] tracking-widest text-slate-400 mt-4">SHIFT CLOSING</div>'
+    +fld('hsChange','COUNTER CHANGE CARRY FORWARD OUT',closeChangeOf(c,d.openingChange))
+    +fld('hsCash','SHIFT CLOSING CASH (MAIN CASH)',closeMainCash(c,d.openingChange))
+    +fld('hsMag','CARD SALE - MAGNETIC (RAK BANK)',Number(c.cardMag||0))
+    +fld('hsNet','CARD SALE - NETWORK (MASHREQ)',Number(c.cardNet||0))
+    +fld('hsSystem','SYSTEM SALE',Number(c.system||0))
+    +'<div id="hsStatus" class="hidden"></div>'
+    +'<div id="hsCascadeNote" class="text-[11px] text-slate-400 mt-2"></div>';
+  const cancelBtn=document.getElementById('editModalCancel');
+  if(cancelBtn){ cancelBtn.textContent='✖ CANCEL EDIT';
+    cancelBtn.onclick=()=>{ HIST_SHIFT_EDIT=null; closeEditModal(); viewDayClose(dayT); }; }
+  const saveBtn=document.getElementById('editModalSave');
+  if(saveBtn) saveBtn.onclick=()=>{
+    const r=histShiftFormRead();
+    if(r.error){ showToast(r.error); histShiftEditInput(); return; }
+    HIST_SHIFT_EDIT.form=r.form; saveEditModal(); };
+  const modalBox=document.getElementById('editModalTitle')?.parentElement;
+  if(modalBox) modalBox.style.maxWidth='560px';
+  histShiftEditInput();
+}
+async function commitHistoryShiftEdit(){
+  const st=HIST_SHIFT_EDIT;
+  if(!st||!st.form){ HIST_SHIFT_EDIT=null; return; }
+  const form=st.form;
+  await loadCash();
+  if(!isAdminLike()){ HIST_SHIFT_EDIT=null;
+    showToast('DAY AND SHIFT HISTORY is admin only'); return; }
+  const rec=(CASH.days||[]).find(x=>Number(x.t)===Number(st.dayT));
+  if(!rec||!isLastClosedDay(rec)){ HIST_SHIFT_EDIT=null;
+    showToast('👁 VIEW ONLY - only the last closed day can be edited'); return; }
+  let close=(CASH.counterCloses||[]).find(x=>Number(x.t)===Number(st.closeT));
+  if(!close){ // snapshot-only close: bring it into the ledger first
+    const sc=((rec.snapshot&&rec.snapshot.counterCloses)||[])
+      .find(x=>Number(x.t)===Number(st.closeT));
+    if(sc){ close=JSON.parse(JSON.stringify(sc));
+      CASH.counterCloses=[...(CASH.counterCloses||[]),close]; }
+  }
+  if(!close){ HIST_SHIFT_EDIT=null; showToast('Shift close not found'); return; }
+  // Current opening is never changed silently: if the corrected
+  // counter-change carry differs from the current open day's
+  // opening change, ask Yes/No (physical/opening petty unchanged -
+  // it was counted cash, not derived from this shift close).
+  const closesDay=dayClosesForDay(rec);
+  const lastClose=closesDay[closesDay.length-1];
+  const newCarry=(lastClose&&Number(lastClose.t)===Number(close.t))
+    ?form.change:closeChangeOf(lastClose,rec.openingChange);
+  if(CASH.dayOpen){
+    const first=todayShiftStarts()[0]||null;
+    const currentChange=first?Number(first.counterChange||0)
+      :Number(CASH.openingChange||0);
+    if(Math.abs(round2(newCarry-currentChange))>=0.005){
+      const ov=paymentPopup('⚠️ OPENING CHANGE MISMATCH',
+        'Previous day carry vs current day opening',
+        '<div style="font-size:13px;line-height:1.7">'
+        +'<div>Corrected previous Counter Change Carry Forward OUT: <b>AED '+fmt(newCarry)+'</b></div>'
+        +'<div>Current day opening Counter Change IN: <b>AED '+fmt(currentChange)+'</b></div>'
+        +'<div>Opening petty (physical cash) does not change.</div>'
+        +'<div>Update current day opening change to AED '+fmt(newCarry)+'?</div>'
+        +'<div style="opacity:.8">NO keeps the current opening unchanged. The previous shift close is still saved.</div></div>');
+      ov.onclick=null; // YES/NO only
+      const noBtn=document.getElementById('payPopupCancel'),
+        yesBtn=document.getElementById('payPopupSave');
+      if(noBtn){ noBtn.textContent='NO - KEEP CURRENT OPENING';
+        noBtn.onclick=async()=>{ ov.style.display='none';
+          await applyHistoryShiftEdit(rec,close,form,false); }; }
+      if(yesBtn){ yesBtn.textContent='YES - UPDATE CURRENT OPENING';
+        yesBtn.onclick=async()=>{ ov.style.display='none';
+          await applyHistoryShiftEdit(rec,close,form,true); }; }
+      return;
+    }
+  }
+  await applyHistoryShiftEdit(rec,close,form,false);
+}
+function histWriteClose(c,form,calc,deltaGiven){
+  const card=round2(form.mag+form.net);
+  const cashToCounter=round2(calc.cashToCounter+deltaGiven);
+  const tally=shiftTally({cash:form.cash,counterChange:form.change,card,
+    payments:calc.payments,tempCredit:calc.tempCredit,
+    cashToCounter,tempLoan:calc.tempLoan,system:form.system});
+  c.cash=form.cash; c.cardMag=form.mag; c.cardNet=form.net; c.card=card;
+  c.system=form.system; c.counterChange=form.change;
+  Object.assign(c,mainCashFields(form.cash,form.change,tally));
+  c.paymentsRow=calc.payments; c.tempCredit=calc.tempCredit;
+  c.cashToCounterRow=cashToCounter; c.tempLoanRow=calc.tempLoan;
+  c.toPetty=round2(calc.payments+calc.tempCredit);
+  c.cashGiven=round2(cashToCounter+calc.tempLoan);
+  c.total=tally.total; c.diff=tally.diff;
+  c.status=Math.abs(tally.diff)<0.005?'✅ MATCHED'
+    :tally.diff<0?'🔴 SHORT '+fmt(-tally.diff):'🟡 EXCESS '+fmt(tally.diff);
+  if(form.name){ c.cashier=form.name; c.shiftName=form.name; }
+  c.counterChangeIn=form.openChange;
+  c.openingGiven=form.openGiven; c.openingCounterChange=form.openChange;
+  return tally;
+}
+async function applyHistoryShiftEdit(rec,close,form,updateCurrent){
+  if(!isAdminLike()||!rec||!isLastClosedDay(rec)){
+    HIST_SHIFT_EDIT=null;
+    showToast('👁 VIEW ONLY - only the last closed day can be edited'); return; }
+  if(!rec.snapshot) rec.snapshot={};
+  const sn=rec.snapshot;
+  if(!Array.isArray(sn.shiftStarts)) sn.shiftStarts=[];
+  if(!Array.isArray(sn.counterAdds)) sn.counterAdds=[];
+  const n=histCloseShiftNo(rec,close);
+  const closesBefore=dayClosesForDay(rec);
+  const before=new Map(closesBefore.map(c=>[Number(c.t),{
+    main:closeMainCash(c,rec.openingChange),
+    cashGiven:c.cashGiven!=null?Number(c.cashGiven)
+      :round2(histCloseCalc(c).cashToCounter+histCloseCalc(c).tempLoan),
+    cardMag:Number(c.cardMag||0),cardNet:Number(c.cardNet||0),
+    system:Number(c.system||0)}]));
+  const oldOpeningMain=Number(rec.petty||0);
+  const oldCarry=rec.counterChange!=null?Number(rec.counterChange):null;
+  const oldPhys=rec.physicalCash!=null?Number(rec.physicalCash):null;
+  const oldExpected=rec.expectedCash!=null?Number(rec.expectedCash)
+    :(rec.report&&rec.report.cashOffice!=null?Number(rec.report.cashOffice):oldPhys);
+  let firstStartT=sn.shiftStarts.length
+    ?Math.min(...sn.shiftStarts.map(r=>Number(r.t||0))):null;
+  const writeStart=(start,f,cascade)=>{
+    const oldGiven=Number(start.givenCash||0);
+    if(f.name) start.name=f.name;
+    start.counterChange=f.openChange; start.givenCash=f.openGiven;
+    if(Number(start.t||0)===firstStartT)
+      start.cashierReceivedOpening=f.openGiven; // forwarded petty unchanged
+    if(cascade){ start.prevCloseTotal=round2(f.openGiven+f.openChange);
+      start.prevMainCash=f.openGiven; start.startDiff=0; }
+    else if(start.prevCloseTotal!=null)
+      start.startDiff=round2(f.openGiven+f.openChange-Number(start.prevCloseTotal));
+    const add=sn.counterAdds.find(e=>e.shiftStartT!=null
+        &&Number(e.shiftStartT)===Number(start.t))
+      ||sn.counterAdds.find(e=>Number(e.t)===Number(start.t)
+        &&Number(e.shift)===Number(start.shift));
+    if(add){ add.amount=f.openGiven; add.shift=Number(start.shift);
+      add.shiftStartT=start.t; }
+    else if(Number(start.t||0)!==firstStartT&&f.openGiven>0)
+      sn.counterAdds.push({amount:f.openGiven,shift:Number(start.shift),
+        shiftStartT:start.t,by:CURRENT_STAFF||f.name||'',t:start.t,
+        ...(isAdminLike()?{adminEntry:true}:{})});
+    return round2(f.openGiven-oldGiven);
+  };
+  // Edited shift: snapshot start + close.
+  let start=histShiftStart(rec,close);
+  const oldGiven=histOldGiven(rec,close,start);
+  if(!start){ start={shift:n,name:form.name,counterChange:form.openChange,
+      givenCash:oldGiven,t:close.shiftStartT||close.t};
+    sn.shiftStarts.push(start);
+    if(firstStartT==null) firstStartT=Number(start.t||0); }
+  const deltaGiven=writeStart(start,form,false);
+  const calc=histCloseCalc(close);
+  const tally=histWriteClose(close,form,calc,deltaGiven);
+  let cascadeNote='';
+  // Shift 1 -> Shift 2 opening cascade inside this day's snapshot;
+  // Shift 2 close tally recalculates from its new opening given.
+  if(n===1){
+    const close2=dayClosesForDay(rec).find(c=>histCloseShiftNo(rec,c)===2);
+    let start2=sn.shiftStarts.find(r=>Number(r.shift)===2)||null;
+    if(close2||start2){
+      if(!start2){ start2={shift:2,name:close2?(close2.cashier||close2.shiftName||''):'',
+          counterChange:0,givenCash:0,t:close2.shiftStartT||close2.t};
+        sn.shiftStarts.push(start2); }
+      const f2={name:start2.name||(close2?(close2.cashier||close2.shiftName||''):''),
+        openChange:form.change,openGiven:form.cash};
+      const delta2=writeStart(start2,f2,true);
+      if(close2){
+        const calc2=histCloseCalc(close2);
+        histWriteClose(close2,{name:f2.name,openChange:f2.openChange,
+          openGiven:f2.openGiven,change:closeChangeOf(close2,rec.openingChange),
+          cash:closeMainCash(close2,rec.openingChange),
+          mag:Number(close2.cardMag||0),net:Number(close2.cardNet||0),
+          system:Number(close2.system||0)},calc2,delta2);
+      }
+      cascadeNote=' • Shift 2 opening cascaded (Given AED '+fmt(form.cash)
+        +' + Change AED '+fmt(form.change)+')';
+    }
+  }
+  // Day aggregates by exact deltas (other components unchanged):
+  // grand/expected move with opening main + (closing main - given)
+  // per close; card/system move report total/expected/diff; bank
+  // balances move with card split. Physical cash never moves.
+  const closesDay=dayClosesForDay(rec);
+  let dMainGiven=0,dCardMag=0,dCardNet=0,dSystem=0;
+  closesDay.forEach(c=>{
+    const b=before.get(Number(c.t))||{main:0,cashGiven:0,cardMag:0,cardNet:0,system:0};
+    dMainGiven+=round2((closeMainCash(c,rec.openingChange)-b.main)
+      -((c.cashGiven!=null?Number(c.cashGiven):0)-b.cashGiven));
+    dCardMag+=round2(Number(c.cardMag||0)-b.cardMag);
+    dCardNet+=round2(Number(c.cardNet||0)-b.cardNet);
+    dSystem+=round2(Number(c.system||0)-b.system);
+  });
+  dMainGiven=round2(dMainGiven); dCardMag=round2(dCardMag);
+  dCardNet=round2(dCardNet); dSystem=round2(dSystem);
+  const dCard=round2(dCardMag+dCardNet);
+  let newOpeningMain=oldOpeningMain;
+  if(sn.shiftStarts.length){
+    rec.openingLines=histOpeningLines(rec);
+    newOpeningMain=round2(rec.openingLines.reduce((a,x)=>a+Number(x.amount||0),0));
+    rec.petty=newOpeningMain;
+    const startsByT=[...sn.shiftStarts].sort((a,b)=>Number(a.t||0)-Number(b.t||0));
+    const firstStart=startsByT[0];
+    if(firstStart&&firstStart.counterChange!=null){
+      // Day opening change = first shift Counter Change IN
+      // (Shift 2 change IN is the Shift 1 carry, not the opening).
+      rec.openingChange=Number(firstStart.counterChange);
+      sn.openingChange=rec.openingChange;
+      rec.counterChangeIn=rec.openingChange;
+    }
+    if(Number(start.t||0)===firstStartT&&deltaGiven!==0&&sn.petty!=null)
+      sn.petty=round2(Number(sn.petty||0)+deltaGiven);
+  }
+  const dOpening=round2(newOpeningMain-oldOpeningMain);
+  const dGrand=round2(dOpening+dMainGiven);
+  const lastClose=closesDay[closesDay.length-1];
+  const newCarry=lastClose?closeChangeOf(lastClose,rec.openingChange)
+    :(oldCarry!=null?oldCarry:0);
+  rec.counterChange=newCarry; rec.counterChangeCarryForward=newCarry;
+  if(oldPhys!=null) rec.totalCash=round2(oldPhys+newCarry);
+  rec.cardMag=round2(Number(rec.cardMag||0)+dCardMag);
+  rec.cardNet=round2(Number(rec.cardNet||0)+dCardNet);
+  rec.card=round2(Number(rec.card||0)+dCard);
+  if(oldExpected!=null){ rec.expectedCash=round2(oldExpected+dGrand);
+    rec.expectedMainCash=rec.expectedCash; }
+  if(rec.main!=null) rec.main=round2(Number(rec.main)+dGrand);
+  if(rec.report){
+    const r=rec.report;
+    if(r.grand!=null) r.grand=round2(Number(r.grand)+dGrand);
+    if(r.cashOffice!=null) r.cashOffice=round2(Number(r.cashOffice)+dGrand);
+    else if(rec.expectedCash!=null) r.cashOffice=rec.expectedCash;
+    if(r.cashTotal!=null) r.cashTotal=round2(Number(r.cashTotal)+dGrand
+      +(oldCarry!=null?round2(newCarry-oldCarry):0));
+    r.system=round2(Number(r.system||0)+dSystem);
+    if(r.expected!=null) r.expected=round2(Number(r.expected)+dOpening+dSystem);
+    if(r.reportTotal!=null) r.reportTotal=round2(Number(r.reportTotal)+dGrand+dCard);
+    if(r.diff!=null) r.diff=(r.reportTotal!=null&&r.expected!=null)
+      ?round2(Number(r.reportTotal)-Number(r.expected))
+      :round2(Number(r.diff)+dGrand+dCard-dOpening-dSystem);
+    r.expectedCash=rec.expectedCash; r.expectedMainCash=rec.expectedCash;
+    r.counterChangeCarryForward=newCarry;
+    if(oldPhys!=null) r.totalCash=round2(oldPhys+newCarry);
+    rec.system=r.system;
+  }else if(rec.system!=null) rec.system=round2(Number(rec.system)+dSystem);
+  if(dCardMag){ CASH.bankMagBalance=round2(Number(CASH.bankMagBalance||0)+dCardMag);
+    if(rec.bankMagBalance!=null)
+      rec.bankMagBalance=round2(Number(rec.bankMagBalance)+dCardMag); }
+  if(dCardNet){ CASH.bankNetBalance=round2(Number(CASH.bankNetBalance||0)+dCardNet);
+    if(rec.bankNetBalance!=null)
+      rec.bankNetBalance=round2(Number(rec.bankNetBalance)+dCardNet); }
+  if(rec.bankMagBalance!=null||rec.bankNetBalance!=null)
+    rec.bankBalance=round2(Number(rec.bankMagBalance||0)+Number(rec.bankNetBalance||0));
+  else if(rec.bankBalance!=null&&dCard)
+    rec.bankBalance=round2(Number(rec.bankBalance)+dCard);
+  if(oldPhys!=null&&rec.expectedCash!=null){
+    rec.physicalDiff=round2(oldPhys-rec.expectedCash);
+    rec.physicalStatus=physicalStatusOf(rec.physicalDiff);
+    rec.openingPettyNext=oldPhys;
+    if(rec.report){ rec.report.physicalDiff=rec.physicalDiff;
+      rec.report.physicalStatus=rec.physicalStatus;
+      rec.report.openingPettyNext=oldPhys; }
+  }
+  sn.counterCloses=JSON.parse(JSON.stringify(closesDay));
+  let currentNote='';
+  if(!CASH.dayOpen){
+    if(oldPhys!=null) CASH.petty=oldPhys;
+    CASH.openingChange=newCarry;
+    currentNote=' • Next opening change AED '+fmt(newCarry);
+  }else if(updateCurrent){
+    const first=todayShiftStarts()[0]||null;
+    if(first){ first.counterChange=newCarry;
+      if(todayShiftStarts().length===1) CASH.openingChange=newCarry; }
+    else CASH.openingChange=newCarry;
+    currentNote=' • Current opening change updated AED '+fmt(newCarry);
+  }else{
+    const first=todayShiftStarts()[0]||null;
+    const currentChange=first?Number(first.counterChange||0)
+      :Number(CASH.openingChange||0);
+    if(Math.abs(round2(newCarry-currentChange))>=0.005)
+      currentNote=' • ⚠️ Current opening change kept AED '+fmt(currentChange)
+        +' (previous carry AED '+fmt(newCarry)+')';
+  }
+  HIST_SHIFT_EDIT=null;
+  await saveCash();
+  showToast('✅ Shift '+n+' close updated - '+close.status
+    +(rec.physicalStatus?' • Day physical '+rec.physicalStatus
+      +(rec.physicalStatus==='MATCHED'?'':' AED '+fmt(Math.abs(rec.physicalDiff||0))):'')
+    +cascadeNote+currentNote);
+  viewDayClose(rec.t);
+}
+
 function editShift(t){ if(adminViewBlocked()) return; const d=(CASH.counterCloses||[]).find(x=>x.t===t); if(!d) return;
+  if(!CASH.dayOpen||Number(d.t||0)<=(CASH.dayStartT||0)){
+    showToast('👁 VIEW ONLY here - edit the last closed day shift in DAY AND SHIFT HISTORY'); return; }
   if(shiftCloseEditBlocked(d)) return;
   exitAdminView(false);
   if(isAdminLike()){
@@ -6630,7 +7148,8 @@ function dayEditExpInput(){
 }
 function dayEditEditExpense(t){
   if(adminViewBlocked()) return;
-  if(!DAY_EDIT) return;
+  if(!DAY_EDIT||DAY_EDIT.mode!=='edit'||!historyEditableDay(
+    (CASH.days||[]).find(x=>x.t===DAY_EDIT.t))) return;
   DAY_EDIT.formDraft=null;
   DAY_EDIT.editT=t;
   renderDayEditExpenses();
@@ -6643,7 +7162,8 @@ function dayEditCancelEdit(){
 }
 function dayEditDeleteExpense(t){
   if(adminViewBlocked()) return;
-  if(!DAY_EDIT) return;
+  if(!DAY_EDIT||DAY_EDIT.mode!=='edit'||!historyEditableDay(
+    (CASH.days||[]).find(x=>x.t===DAY_EDIT.t))) return;
   DAY_EDIT.formDraft=null;
   DAY_EDIT.expenses=DAY_EDIT.expenses.filter(e=>e.t!==t);
   if(DAY_EDIT.editT===t) DAY_EDIT.editT=null;
@@ -6651,7 +7171,9 @@ function dayEditDeleteExpense(t){
 }
 function dayEditSaveExpense(){
   if(adminViewBlocked()) return;
-  if(!DAY_EDIT) return;
+  if(!DAY_EDIT||DAY_EDIT.mode!=='edit'||!historyEditableDay(
+    (CASH.days||[]).find(x=>x.t===DAY_EDIT.t))){
+    showToast('👁 VIEW ONLY - only the last closed day can be edited'); return; }
   const supplier=normalizeSupplierName(dayEditEl('dayEditExpSupplier')?.value||'');
   const amt=Number(dayEditEl('dayEditExpAmount')?.value||0);
   if(!supplier){ showToast('Enter supplier / category name'); return; }
@@ -6706,14 +7228,21 @@ function dayEditSaveExpense(){
   renderDayEditExpenses();
   showToast('Expense saved in edit window - tap UPDATE DAY CLOSE to apply');
 }
-// z165: every closed-day route (DAY SALE HISTORY tap = read-only,
+// z165: every closed-day route (DAY AND SHIFT HISTORY tap = read-only,
 // history EDIT button, EDIT inside the history view, any editDay
 // caller) opens the same Close Day 6-tab layout. Edit is prefilled
 // (physical cash last in DAY CLOSE, Admin Payments form in ADMIN
 // SHIFT) with UPDATE DAY CLOSE + CANCEL EDIT; the update/cascade
 // logic below is unchanged.
-function editDay(t){ if(adminViewBlocked()) return; if(!isAdminLike()){ showToast('Day Close edit is admin only'); return; } openDayCloseModal(t,'edit'); }
-function viewDayClose(t){ openDayCloseModal(t,'view'); }
+function editDay(t){ if(adminViewBlocked()) return;
+  if(!isAdminLike()){ showToast('Day Close edit is admin only'); return; }
+  const d=(CASH.days||[]).find(x=>Number(x.t)===Number(t));
+  if(!d||!isLastClosedDay(d)){
+    showToast('👁 VIEW ONLY - only the last closed day can be edited'); return; }
+  openDayCloseModal(t,'edit'); }
+function viewDayClose(t){
+  if(!isAdminLike()){ showToast('DAY AND SHIFT HISTORY is admin only'); return; }
+  openDayCloseModal(t,'view'); }
 const DAY_EDIT_FORM_IDS=['dayEditExpSupplier','dayEditExpStaff','dayEditExpAmount',
   'dayEditExpSource','dayEditExpCash','dayEditExpBank','dayEditExpChannel',
   'dayEditExpPayType','dayEditExpRemark'];
@@ -6730,6 +7259,7 @@ function captureDayEditDraft(){
 }
 function setDayEditTab(tab){
   if(!DAY_EDIT||!CD_TABS.some(([k])=>k===tab)) return;
+  if(DAY_EDIT.mode==='view'){ setHistoryInnerTab(tab); return; }
   captureDayEditDraft();
   DAY_EDIT.tab=DAY_EDIT.tab===tab?'':tab;
   renderDayEditModal();
@@ -6761,14 +7291,41 @@ function renderDayEditModal(){
   if(!d||!fields) return;
   const edit=DAY_EDIT.mode==='edit';
   const M=closeDayModelDay(d,edit?DAY_EDIT.expenses:null);
-  fields.innerHTML=(edit?''
-      :'<div class="flex gap-2 mb-2"><button type="button" onclick="printDailyReport('+Number(d.t)+')" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🖨 PRINT REPORT</button>'
-      +'<button type="button" onclick="shareDailyReport('+Number(d.t)+')" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">↗ SHARE REPORT</button></div>')
-    +'<div class="space-y-1.5 text-sm">'
-    +cdAccordionHtml(M,DAY_EDIT.tab,'setDayEditTab',{physicalMode:edit?'edit':'view',
-      physicalValue:DAY_EDIT.physical,editAdmin:edit,
-      showEditButton:!edit&&isAdminLike(),dayT:d.t})
-    +'</div>';
+  if(edit){
+    fields.innerHTML='<div class="space-y-1.5 text-sm">'
+      +cdAccordionHtml(M,DAY_EDIT.tab,'setDayEditTab',{physicalMode:'edit',
+        physicalValue:DAY_EDIT.physical,editAdmin:true,
+        showEditButton:false,dayT:d.t})
+      +'</div>';
+  }else{
+    // z176: big vertical DAY CLOSE / SHIFT 1 CLOSE / SHIFT 2 CLOSE
+    // (existing closes only), one open; the snapshot 6-section
+    // accordion lives inside DAY CLOSE.
+    const editable=historyEditableDay(d);
+    const closes=dayClosesForDay(d);
+    const sections=[['dayclose','DAY CLOSE']]
+      .concat([1,2].filter(n=>closes.some(c=>histCloseShiftNo(d,c)===n))
+        .map(n=>['shift'+n+'close','SHIFT '+n+' CLOSE']));
+    if(DAY_EDIT.outer&&!sections.some(([k])=>k===DAY_EDIT.outer)) DAY_EDIT.outer='dayclose';
+    fields.innerHTML=
+      '<div class="flex gap-2 mb-2"><button type="button" onclick="printDailyReport('+Number(d.t)+')" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🖨 PRINT REPORT</button>'
+      +'<button type="button" onclick="shareDailyReport('+Number(d.t)+')" class="flex-1 py-3 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">↗ SHARE REPORT</button></div>'
+      +'<div class="text-center font-black text-[12px] rounded-full py-2 mb-1 '
+      +(editable?'bg-sky-600':'bg-slate-700 text-slate-300')+'">'
+      +(editable?'✏️ EDIT AVAILABLE - LAST CLOSED DAY':'👁 VIEW ONLY')+'</div>'
+      +'<div class="space-y-1.5 text-sm">'
+      +sections.map(([k,label])=>{
+          const open=DAY_EDIT.outer===k;
+          const body=!open?'':k==='dayclose'
+            ?cdAccordionHtml(M,DAY_EDIT.innerTab,'setHistoryInnerTab',
+              {physicalMode:'view',physicalValue:DAY_EDIT.physical,
+               editAdmin:false,showEditButton:editable,dayT:d.t})
+            :historyShiftSectionHtml(d,Number(k.slice(5,6)),editable);
+          return `<button type="button" aria-expanded="${open}" onclick="setHistorySection('${k}')" class="w-full flex items-center justify-between gap-3 px-4 py-4 mt-2 rounded-2xl font-black text-[15px] leading-tight" style="min-height:56px;${open?'background:#fde68a;color:#92400e;border:2px solid #d97706':'background:#1e293b;color:#e2e8f0;border:1px solid #475569'}"><span>${label}</span><span class="shrink-0 text-[12px] px-3 py-1.5 rounded-full" style="${open?'background:#92400e;color:#fde68a':'background:#334155;color:#cbd5e1'}">${open?'🙈 HIDE':'👁 VIEW'}</span></button>`
+            +(open?`<div class="px-1 pb-2">${body}</div>`:'');
+        }).join('')
+      +'</div>';
+  }
   if(edit&&DAY_EDIT.tab==='admin'){
     renderDayEditExpenses();
     if(DAY_EDIT.formDraft){
@@ -6782,11 +7339,15 @@ function renderDayEditModal(){
 }
 function openDayCloseModal(t,mode){
   const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
-  if(mode==='edit'&&!isAdminLike()) mode='view'; // non-admin: read-only details
-  DAY_EDIT={t:d.t,mode,tab:'dayclose',editT:null,formDraft:null,
+  if(!isAdminLike()){ showToast('DAY AND SHIFT HISTORY is admin only'); return; }
+  if(mode==='edit'&&!isLastClosedDay(d)){
+    showToast('👁 VIEW ONLY - only the last closed day can be edited');
+    mode='view'; }
+  DAY_EDIT={t:d.t,mode,tab:'dayclose',outer:'dayclose',innerTab:'dayclose',
+    editT:null,formDraft:null,
     physical:d.physicalCash!=null?String(d.physicalCash):'',
     expenses:JSON.parse(JSON.stringify(dayCloseExpenses(d.snapshot&&d.snapshot.expenses)))};
-  openEdit(mode==='edit'?'EDIT DAY CLOSE':'DAY SALE HISTORY - '+(d.date||''),[],async v=>{
+  openEdit(mode==='edit'?'EDIT DAY CLOSE':'DAY AND SHIFT HISTORY - '+(d.date||''),[],async v=>{
     if(mode==='view'){ DAY_EDIT=null; return; }
     const physRaw=(document.getElementById('dayEditPhysical')?.value
       ??(DAY_EDIT?DAY_EDIT.physical:''));
@@ -6798,7 +7359,9 @@ function openDayCloseModal(t,mode){
     const days=CASH.days||[];
     const rec=days.find(x=>x.t===t);
     if(!rec){ showToast('Day close not found'); return; }
-    const isLast=days.length&&days[days.length-1]===rec;
+    if(!isAdminLike()||!isLastClosedDay(rec)){
+      showToast('👁 VIEW ONLY - only the last closed day can be edited'); return; }
+    const isLast=true; // guarded above: cascade current opening, last only
     const oldPhys=rec.physicalCash!=null?Number(rec.physicalCash)
       :(rec.openingPettyNext!=null?Number(rec.openingPettyNext):newPhys);
     const deltaPhys=round2(newPhys-oldPhys);
@@ -6907,13 +7470,18 @@ function openDayCloseModal(t,mode){
 }
 function deleteShift(t){
   if(adminViewBlocked()) return;
+  { const dc=(CASH.counterCloses||[]).find(x=>x.t===t);
+    if(dc&&(!CASH.dayOpen||Number(dc.t||0)<=(CASH.dayStartT||0))){
+      showToast('👁 VIEW ONLY - past shift closes cannot be deleted here'); return; } }
   if(shiftCloseEditBlocked((CASH.counterCloses||[]).find(x=>x.t===t))) return;
   // Shift 1 cannot be deleted while a shift-2 give-back depends on it.
   const today=dayShifts();
   if(today.length&&today[0].t===t&&shift2Added()){ showToast('Shift 2 cash already given to counter - delete the old Shift 2 entry in ADMIN first'); return; }
   confirmEdit('Delete this counter close?',async()=>{ ADMIN_VIEW=null; clearCcDraft(true); CASH.counterCloses=(CASH.counterCloses||[]).filter(x=>x.t!==t); const rem=dayShifts(); CASH.lastCounterCloseT=rem.length?Math.max(...rem.map(x=>x.t)):(CASH.dayStartT||0); await saveCash(); showToast('🗑 Counter close deleted'); }); }
 function deleteDay(t){ if(adminViewBlocked()) return; if(!isAdminLike()){ showToast('Day Close delete is admin only'); return; } const d=(CASH.days||[]).find(x=>x.t===t); if(!d) return;
-  const isLast=(CASH.days||[])[(CASH.days||[]).length-1]===d;
+  if(!isLastClosedDay(d)){
+    showToast('👁 VIEW ONLY - only the last closed day can be deleted'); return; }
+  const isLast=true;
   confirmEdit(isLast&&d.snapshot&&!CASH.dayOpen?'Delete this day close and restore the day as it was before closing? Opening petty/change revert to that day.':(isLast&&CASH.dayOpen?'Delete this day close? Next day is already open, so its opening petty will NOT be changed.':'Delete this day close?'),async()=>{
     if(d.bankMagBalance!=null||d.bankNetBalance!=null){ CASH.bankMagBalance=(CASH.bankMagBalance||0)-Number(d.cardMag||0)-Number(d.adminCardReturnMag||0); CASH.bankNetBalance=(CASH.bankNetBalance||0)-Number(d.cardNet||0)-Number(d.adminCardReturnNet||0); } else CASH.bankBalance=(CASH.bankBalance||0)-Number(d.card||0);
     CASH.days=CASH.days.filter(x=>x.t!==t);
@@ -9496,6 +10064,10 @@ async function closeCounterInner(){
   if(ADMIN_WORK){ await closeAdminWorkShift(); return; }
   if(EDIT_SHIFT_T){ const d=(CASH.counterCloses||[]).find(x=>x.t===EDIT_SHIFT_T);
     if(!d){ EDIT_SHIFT_T=null; renderCash(); return; }
+    if(!CASH.dayOpen||Number(d.t||0)<=(CASH.dayStartT||0)){
+      EDIT_SHIFT_T=null; clearCcDraft(true);
+      showToast('👁 VIEW ONLY - edit the last closed day shift in DAY AND SHIFT HISTORY');
+      renderCash(); return; }
     const cash=Number(document.getElementById('ccCash').value||0), cardMag=Number(document.getElementById('ccCardMag').value||0), cardNet=Number(document.getElementById('ccCardNet').value||0), card=cardMag+cardNet, sys=Number(document.getElementById('ccSystem').value||0);
     const changeEl=document.getElementById('ccChange');
     if(!changeEl||changeEl.value.trim()===''||Number(changeEl.value)<0){ showToast('Enter counter change'); return; }
