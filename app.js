@@ -11441,7 +11441,7 @@ function addEyeToggles(){
 try{ new MutationObserver(function(){addEyeToggles();}).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addEyeToggles);else addEyeToggles();
 
-/* ===== PROMOTION (web only, z186) =====
+/* ===== PROMOTION (web only, z187 compact row + optimistic) =====
    Shared list for every logged-in level: Firestore
    pettycash/promotion-list {itemsJson, updatedAt, updatedBy}.
    Item: {barcode,name,appName,group,cost,mrp,cf,unit,promo,
@@ -11452,9 +11452,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    Every write reloads the doc fresh inside a transaction and is
    guarded by PROMO_SAVING, so two users cannot overwrite each other. */
 let PROMO_ITEMS=[], PROMO_LOADED=false, PROMO_SAVING=false;
+let PROMO_QUEUE=[];
 let PROMO_MARKED=new Set();
 let PROMO_CAM=null, PROMO_CAM_ON=false, PROMO_DRAG_BC='';
-let PROMO_DIALOG_BC='', PROMO_PENDING_PRICE=0;
+let PROMO_DIALOG_BC='', PROMO_PENDING_PRICE=0, PROMO_FROM_SCAN=false;
 function promoIsOwner(){ return CURRENT_LEVEL==='Owner'; }
 function promoIsAdmin(){ return CURRENT_LEVEL==='Admin'; }
 function promoCanRemove(it){
@@ -11514,8 +11515,22 @@ async function promoReload(){
    message shown and nothing written. */
 async function promoMutate(mutator, successMsg){
   if(promoIsOwner()){ ownerViewOnly(); return false; }
-  if(PROMO_SAVING){ showToast('Please wait…'); return false; }
   if(!initFirebase()){ showToast('Could not connect'); return false; }
+  /* Optimistic: row shows instantly, Firestore save in background;
+     successive adds queue instead of blocking the search. */
+  try{
+    const local=promoNormItems(JSON.parse(JSON.stringify(PROMO_ITEMS)));
+    const r=mutator(local);
+    PROMO_ITEMS=promoNormItems((r&&r.items)||local);
+    PROMO_LOADED=true; promoPruneMarked();
+    renderPromotion(); promoSearchRender();
+  }catch(e){ showToast('⚠️ '+(e&&e.message?e.message:'Could not save')); return false; }
+  if(PROMO_SAVING){
+    return new Promise(res=>PROMO_QUEUE.push(async()=>res(await promoMutateQueued(mutator,successMsg))));
+  }
+  return promoMutateQueued(mutator,successMsg);
+}
+async function promoMutateQueued(mutator, successMsg){
   PROMO_SAVING=true; renderPromotion();
   try{
     const ref=DB.collection('pettycash').doc('promotion-list');
@@ -11530,7 +11545,7 @@ async function promoMutate(mutator, successMsg){
       finalItems=items;
       tx.set(ref,{itemsJson:JSON.stringify(items),updatedAt:Date.now(),updatedBy:String(HOME_EMAIL||'').toLowerCase()},{merge:true});
     });
-    PROMO_ITEMS=finalItems; PROMO_LOADED=true; promoPruneMarked();
+    if(!PROMO_QUEUE.length){ PROMO_ITEMS=finalItems; PROMO_LOADED=true; promoPruneMarked(); }
     renderPromotion(); promoSearchRender();
     if(successMsg) showToast(successMsg);
     return true;
@@ -11541,6 +11556,7 @@ async function promoMutate(mutator, successMsg){
     return false;
   }finally{
     PROMO_SAVING=false; renderPromotion();
+    const next=PROMO_QUEUE.shift(); if(next) next();
   }
 }
 async function openPromotion(){
@@ -11608,7 +11624,7 @@ async function promoToggleCamera(){
         const inp=document.getElementById('promoSearch');
         if(inp) inp.value=decoded;
         const exact=PRODUCTS.find(p=>cleanBarcode(p.barcode)===cleanBarcode(decoded));
-        if(exact) promoTapResult(supEnc(exact.barcode));
+        if(exact){ PROMO_FROM_SCAN=true; if(inp) inp.value=''; promoTapResult(supEnc(exact.barcode)); }
         else promoSearchRender();
       }, ()=>{});
   }catch(e){ console.error(e); await promoStopCamera(); showToast('Camera could not start'); }
@@ -11639,6 +11655,7 @@ function promoShowModal(html){
   document.getElementById('promoModalBody').innerHTML=html;
   m.classList.remove('hidden'); m.classList.add('flex');
 }
+function promoCancelDialog(){ PROMO_FROM_SCAN=false; promoCloseModal(); }
 function promoCloseModal(){
   const m=document.getElementById('promoModal');
   if(m){ m.classList.add('hidden'); m.classList.remove('flex'); }
@@ -11668,7 +11685,8 @@ function promoOpenItemDialog(p,ex,presetPrice){
     +'<div class="grid grid-cols-4 gap-1.5 mt-3">'
     +box('Cost','AED '+cost.toFixed(2))+box('MRP','AED '+mrp.toFixed(2))
     +box('CF',cf||'-')+box('Unit',unit||'-')+'</div>';
-  if(ex) html+='<div class="text-xs text-emerald-400 font-bold mt-2">✓ IN PROMOTION LIST • Added by '
+  if(ex) html+='<div class="text-sm text-emerald-400 font-black mt-2">Promo AED '+Number(ex.promo||0).toFixed(2)+' • '+promoDiscount(ex).toFixed(1)+'% OFF</div>'
+    +'<div class="text-xs text-emerald-400 font-bold mt-1">✓ IN PROMOTION LIST • Added by '
     +escHtml(ex.addedBy||ex.addedByEmail||'-')+(ex.addedAt?' • '+escHtml(promoFmtDate(ex.addedAt)):'')+'</div>';
   html+='<label class="block text-[11px] tracking-widest text-slate-400 font-bold mt-4 mb-1">PROMOTION PRICE (AED)</label>'
     +'<input id="promoPriceInput" type="number" inputmode="decimal" step="0.01" min="0" '
@@ -11681,9 +11699,10 @@ function promoOpenItemDialog(p,ex,presetPrice){
       +'<button type="button" onclick="promoCloseModal()" class="w-full mt-2 py-3 rounded-2xl bg-slate-700 font-black">CLOSE</button>';
   }else{
     html+='<div class="flex gap-2 mt-2">'
-      +'<button type="button" onclick="promoCloseModal()" class="flex-1 py-3 rounded-2xl bg-slate-700 font-black">CANCEL</button>'
+      +'<button type="button" onclick="promoCancelDialog()" class="flex-1 py-3 rounded-2xl bg-slate-700 font-black">CANCEL</button>'
       +'<button type="button" onclick="promoSaveFromDialog(false)" class="flex-[2] py-3 rounded-2xl font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">'
-      +(ex?'UPDATE PROMOTION PRICE':'ADD TO PROMOTION LIST')+'</button></div>';
+      +(ex?'UPDATE PROMOTION PRICE':'ADD TO PROMOTION LIST')+'</button></div>'
+      +(ex&&promoCanRemove(ex)?'<button type="button" onclick="promoRemove(\''+supEnc(ex.barcode)+'\')" class="w-full mt-2 py-3 rounded-2xl font-black" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">✕ REMOVE FROM LIST</button>':'');
   }
   promoShowModal(html);
   promoPricePreview();
@@ -11740,7 +11759,10 @@ async function promoSaveFromDialog(ignoreBelowCost){
     }
   }
   promoCloseModal();
-  await promoMutate(items=>{
+  const _inp=document.getElementById('promoSearch');
+  if(_inp){ _inp.value=''; promoSearchRender(); setTimeout(()=>{try{_inp.focus();}catch(e){}},50); }
+  if(PROMO_FROM_SCAN){ PROMO_FROM_SCAN=false; setTimeout(()=>{ if(!PROMO_CAM_ON) promoToggleCamera(); },400); }
+  promoMutate(items=>{
     const cur=items.find(x=>x.barcode===bc);
     if(cur){
       cur.promo=promo;
@@ -11774,12 +11796,12 @@ function renderPromotion(){
     clearBtn.style.display=owner?'none':'';
     const n=PROMO_MARKED.size;
     clearBtn.textContent='CLEAR MARKED'+(n?' ('+n+')':'');
-    clearBtn.disabled=PROMO_SAVING||!n;
+    clearBtn.disabled=!n;
     clearBtn.style.opacity=clearBtn.disabled?'0.45':'1';
   }
   ['promoExportBtn','promoShareBtn'].forEach(id=>{
     const b=document.getElementById(id);
-    if(b){ b.disabled=PROMO_SAVING||!PROMO_ITEMS.length; b.style.opacity=b.disabled?'0.45':'1'; }
+    if(b){ b.disabled=!PROMO_ITEMS.length; b.style.opacity=b.disabled?'0.45':'1'; }
   });
   if(!PROMO_LOADED){
     box.innerHTML='<div class="text-center text-sm text-slate-400 font-bold py-6">Loading promotion list…</div>';
@@ -11797,24 +11819,19 @@ function renderPromotion(){
     const orderCtl=admin
       ? '<input type="number" inputmode="numeric" min="1" max="'+PROMO_ITEMS.length+'" value="'+(i+1)+'" '
         +'onchange="promoOrderInput(\''+enc+'\',this)" onclick="event.stopPropagation()" title="Order number" aria-label="Order number" '
-        +'class="w-12 shrink-0 bg-slate-700 border border-slate-600 rounded-lg px-1 py-1.5 text-center font-black text-sm outline-none focus:border-emerald-500 text-white">'
+        +'class="w-10 shrink-0 bg-slate-700 border border-slate-600 rounded-lg px-1 py-1.5 text-center font-black text-sm outline-none focus:border-emerald-500 text-white">'
       : '<span class="w-8 shrink-0 text-center font-black text-slate-300">'+(i+1)+'</span>';
-    return '<div '+(admin&&!PROMO_SAVING?'draggable="true" ondragstart="promoDragStart(event,\''+enc+'\')" ondragover="promoDragOver(event)" ondrop="promoDrop(event,\''+enc+'\')" ondragend="PROMO_DRAG_BC=\'\'" ':'')
-      +'class="bg-slate-800 border '+(marked?'border-red-400':'border-slate-700')+' rounded-2xl px-3 py-2.5 flex items-center gap-2">'
+    return '<div '+(admin?'draggable="true" ondragstart="promoDragStart(event,\''+enc+'\')" ondragover="promoDragOver(event)" ondrop="promoDrop(event,\''+enc+'\')" ondragend="PROMO_DRAG_BC=\'\'" ':'')
+      +'class="bg-slate-800 border '+(marked?'border-red-400':'border-slate-700')+' rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5">'
       +(owner?'':'<input type="checkbox" '+(marked?'checked ':'')+'onchange="promoToggleMark(\''+enc+'\',this.checked)" title="Mark" aria-label="Mark" class="w-5 h-5 shrink-0 accent-red-500">')
       +orderCtl
-      +(admin?'<span class="shrink-0 text-slate-500 font-black cursor-grab" title="Drag to change order">⠿</span>':'')
       +'<div class="flex-1 min-w-0 cursor-pointer" onclick="promoTapResult(\''+enc+'\')">'
-      +'<div class="font-bold text-sm leading-tight">'+escHtml(it.name)+'</div>'
-      +'<div class="text-[11px] text-slate-400 leading-tight">'+escHtml(it.barcode)+(it.group?' • '+escHtml(it.group):'')+'</div>'
-      +'<div class="text-[11px] leading-tight"><span class="text-slate-400">Cost '+Number(it.cost||0).toFixed(2)+'</span>'
-      +' <span class="text-slate-400">| MRP '+Number(it.mrp||0).toFixed(2)+'</span>'
-      +' <span class="text-emerald-400 font-black">| Promo '+Number(it.promo||0).toFixed(2)+'</span>'
-      +' <span class="'+(disc>=0?'text-emerald-400':'text-red-400')+' font-black">| '+disc.toFixed(1)+'% off</span></div>'
-      +'<div class="text-[11px] text-slate-500 leading-tight">Added by '+escHtml(it.addedBy||it.addedByEmail||'-')
-      +(it.addedAt?' • '+escHtml(promoFmtDate(it.addedAt)):'')+'</div>'
+      +'<div class="font-bold text-sm leading-tight truncate">'+escHtml(it.name)+'</div>'
+      +'<div class="text-[11px] leading-tight truncate"><span class="text-slate-400">'+escHtml(it.barcode)+'</span>'
+      +' <span class="text-emerald-400 font-black">• Promo AED '+Number(it.promo||0).toFixed(2)+'</span></div>'
       +'</div>'
-      +(canRem?'<button type="button" onclick="promoRemove(\''+enc+'\')" title="Remove" aria-label="Remove" class="shrink-0 px-3 py-2 rounded-full font-black text-[11px]" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">REMOVE</button>':'')
+      +'<button type="button" onclick="promoTapResult(\''+enc+'\')" class="shrink-0 px-3 py-1.5 rounded-full font-black text-[11px] bg-slate-700 border border-slate-600">VIEW</button>'
+      +(admin?'<span class="shrink-0 text-slate-400 font-black cursor-grab px-1 text-base" title="Drag to change order">≡</span>':'')
       +'</div>';
   }).join('');
 }
