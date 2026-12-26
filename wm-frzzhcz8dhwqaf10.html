@@ -367,9 +367,10 @@ button:active{filter:brightness(1.25)}
 <label class="block text-[11px] font-bold text-slate-400">Username</label><input id="newStaffName" placeholder="Username" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <div class="font-black text-emerald-400 text-sm pt-2">1. Personal Details</div>
 <label class="block text-[11px] font-bold text-slate-400">Full Name (as per Passport)</label><input id="pf_fullName" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-<label class="block text-[11px] font-bold text-slate-400">Date of Birth / Age</label><input id="pf_dob" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Gender</label><select id="pf_gender" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select>
+<label class="block text-[11px] font-bold text-slate-400">Date of Birth</label><input id="pf_dob" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Nationality</label><select id="pf_nationality" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select country</option><option>India</option><option>Pakistan</option><option>Bangladesh</option><option>Nepal</option><option>Sri Lanka</option><option>Philippines</option><option>Indonesia</option><option>Egypt</option><option>Ethiopia</option><option>Kenya</option><option>Uganda</option><option>Nigeria</option><option>Ghana</option><option>Myanmar</option><option>China</option><option>Vietnam</option><option>Thailand</option><option>Afghanistan</option><option>Sudan</option><option>Yemen</option><option>Jordan</option><option>Syria</option><option>Lebanon</option><option>Morocco</option><option>United Arab Emirates</option><option>Other</option></select>
-<label class="block text-[11px] font-bold text-slate-400">Marital Status</label><select id="pf_marital" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option><option>Single</option><option>Married</option></select>
+<label class="block text-[11px] font-bold text-slate-400">Marital Status</label><select id="pf_marital" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option><option>Single</option><option>Married</option><option>Divorced</option><option>Widowed</option></select>
 <label class="block text-[11px] font-bold text-slate-400">Languages Known</label><input id="pf_languages" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <div class="font-black text-emerald-400 text-sm pt-2">2. Contact Details</div>
 <label class="block text-[11px] font-bold text-slate-400">UAE Mobile</label><input id="pf_uaeMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="050 / 052 / 055 / 058..." class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
@@ -382,7 +383,7 @@ button:active{filter:brightness(1.25)}
 <div class="font-black text-emerald-400 text-sm pt-2">3. Documents & Visa</div>
 <label class="block text-[11px] font-bold text-slate-400">Passport Number</label><input id="pf_passport" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Passport Expiry Date</label><input id="pf_passportExpiry" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-<label class="block text-[11px] font-bold text-slate-400">Emirates ID Number</label><input id="pf_emiratesId" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
+<label class="block text-[11px] font-bold text-slate-400">Emirates ID Number</label><input id="pf_emiratesId" type="text" inputmode="numeric" placeholder="784-YYYY-NNNNNNN-N" maxlength="18" oninput="this.value=formatEmiratesId(this.value)" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Emirates ID Expiry Date</label><input id="pf_eidExpiry" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Current Visa Status</label><select id="pf_visaStatus" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option><option>Visit</option><option>Cancelled</option><option>Own</option><option>Family</option><option>Golden Visa</option></select>
 <label class="block text-[11px] font-bold text-slate-400">Visa Expiry Date</label><input id="pf_visaExpiry" type="date" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
@@ -391,6 +392,7 @@ button:active{filter:brightness(1.25)}
 <div class="font-black text-emerald-400 text-sm pt-2">4. Job & Experience Details</div>
 <label class="block text-[11px] font-bold text-slate-400">Designation</label><select id="pf_position" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold"><option value="">Select designation</option><option>Admin</option><option>Manager</option><option>Cashier</option><option>Salesman</option><option>Delivery Boy</option><option>Store Keeper</option><option>Butcher</option><option>Fisher</option><option>Vegetable Section</option><option>Cosmetic Section</option><option>Accountant</option><option>Staff</option></select>
 <label class="block text-[11px] font-bold text-slate-400">User Level (rights come from level)</label><select id="pf_level" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold"><option value="">Select user level</option><option>Owner</option><option>Admin</option><option>Delivery</option><option>Cashier</option><option>Staff</option></select>
+<label class="block text-[11px] font-bold text-slate-400">APPLY FOR (new staff typed)</label><input id="pf_applyFor" type="text" readonly class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm" style="opacity:.75">
 <label class="block text-[11px] font-bold text-slate-400">Highest Educational Qualification</label><input id="pf_education" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Previous Work Experience (Company, Role & Duration)</label><input id="pf_experience" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Skills (POS System, Billing, Excel, Customer Service, etc.)</label><input id="pf_skills" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
@@ -915,7 +917,7 @@ button:active{filter:brightness(1.25)}
   </div>
 </div>
 
-<script src="app.js?v=20261226z180"></script>
+<script src="app.js?v=20261226z181"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">

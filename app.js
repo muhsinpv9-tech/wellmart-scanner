@@ -1286,7 +1286,7 @@ function maybeOpenRequestedSection(mapped){
   else if(OPEN_SECTION==='profile'&&canOpenStaffProfile(mapped)) proceedSection('profile');
 }
 /* Native app bridge: token is verified with Firebase, never taken from URL. */
-const NATIVE_SECTION=(()=>{try{const q=new URLSearchParams(location.search);return q.get('native')==='1'?(q.get('section')||'home'):'';}catch(e){return '';}})();
+const NATIVE_SECTION=(()=>{try{const q=new URLSearchParams(location.search);const v=q.get('native')==='1'?(q.get('section')||'home'):'';if(v)document.documentElement.classList.add('nativeEmbed');return v;}catch(e){return '';}})();
 window.__wellmartNativeAuth=async function(token,email,section){
   try{
     email=(email||'').trim().toLowerCase();
@@ -1522,7 +1522,7 @@ function renderAdminCustomers(){
   el.innerHTML=list.length?list.map(c=>`<div class="bg-slate-800 border border-slate-700 rounded-2xl p-3"><div class="font-black text-sm">👤 ${escHtml(c.name||'Customer')}</div>${c.mobile?`<div class="text-xs text-slate-400">📱 ${escHtml(c.mobile)}</div>`:''}${(c.building||c.flat)?`<div class="text-xs text-slate-400">🏠 ${escHtml(c.building||'')}${c.flat?', Flat '+escHtml(c.flat):''}</div>`:''}<div class="text-[11px] text-slate-400">Orders: ${c.orderCount||0}${c.lastOrderAt?' • Last: '+new Date(c.lastOrderAt).toLocaleString():''}</div></div>`).join('')
     :'<div class="text-center text-sm text-slate-400 py-3">No customers found</div>';
 }
-const PROFILE_KEYS=["fullName", "dob", "nationality", "marital", "languages", "uaeMobile", "whatsapp", "email", "homeCode","homeMobile","homeAddress", "emergencyUae", "emergencyHome", "passport", "passportExpiry", "emiratesId", "eidExpiry", "visaStatus", "visaExpiry", "uid", "joining", "position", "education", "experience", "skills", "reference"];
+const PROFILE_KEYS=["fullName", "gender", "dob", "nationality", "marital", "languages", "uaeMobile", "whatsapp", "email", "homeCode","homeMobile","homeAddress", "emergencyUae", "emergencyHome", "passport", "passportExpiry", "emiratesId", "eidExpiry", "visaStatus", "visaExpiry", "uid", "joining", "position", "applyFor", "education", "experience", "skills", "reference"];
 function collectProfile(){ const o={}; PROFILE_KEYS.forEach(k=>o[k]=document.getElementById('pf_'+k)?.value||''); return o; }
 async function viewStaff(name){
   await loadStaffConfig();
@@ -1705,11 +1705,59 @@ async function markAttendanceFor(email,name,status){
 }
 
 /* ===== STAFF PROFILE: staff request -> admin approval -> database ===== */
+const COUNTRY_CODES=[['India','+91'],['Pakistan','+92'],['Bangladesh','+880'],['Nepal','+977'],['Sri Lanka','+94'],['Philippines','+63'],['Indonesia','+62'],['Egypt','+20'],['Ethiopia','+251'],['Kenya','+254'],['Uganda','+256'],['Nigeria','+234'],['Ghana','+233'],['Myanmar','+95'],['China','+86'],['Vietnam','+84'],['Thailand','+66'],['Afghanistan','+93'],['Sudan','+249'],['Yemen','+967'],['Jordan','+962'],['Syria','+963'],['Lebanon','+961'],['Morocco','+212'],['United Arab Emirates','+971'],['Saudi Arabia','+966'],['Qatar','+974'],['Kuwait','+965'],['Oman','+968'],['Bahrain','+973'],['Malaysia','+60'],['Singapore','+65'],['United Kingdom','+44'],['United States','+1'],['Canada','+1'],['Australia','+61'],['South Africa','+27'],['Tanzania','+255'],['Cameroon','+237'],['Iraq','+964'],['Iran','+98'],['Turkey','+90'],['Russia','+7'],['Ukraine','+380'],['Brazil','+55'],['Mexico','+52'],['Japan','+81'],['South Korea','+82'],['Germany','+49'],['France','+33'],['Italy','+39'],['Spain','+34'],['Netherlands','+31'],['Poland','+48'],['Romania','+40'],['Bulgaria','+359'],['Serbia','+381'],['Croatia','+385'],['Greece','+30'],['Portugal','+351'],['Ireland','+353'],['Sweden','+46'],['Norway','+47'],['Denmark','+45'],['Finland','+358'],['New Zealand','+64'],['Fiji','+679'],['Papua New Guinea','+675'],['Cambodia','+855'],['Laos','+856'],['Bhutan','+975'],['Maldives','+960'],['Mauritius','+230'],['Seychelles','+248'],['Madagascar','+261'],['Zambia','+260'],['Zimbabwe','+263'],['Mozambique','+258'],['Angola','+244'],['Senegal','+221'],['Mali','+223'],['Burkina Faso','+226'],['Niger','+227'],['Chad','+235'],['Somalia','+252'],['Eritrea','+291'],['Djibouti','+253'],['Libya','+218'],['Tunisia','+216'],['Algeria','+213'],['Palestine','+970'],['Israel','+972'],['Georgia','+995'],['Armenia','+374'],['Azerbaijan','+994'],['Kazakhstan','+7'],['Uzbekistan','+998'],['Kyrgyzstan','+996'],['Tajikistan','+992'],['Turkmenistan','+993'],['Mongolia','+976'],['North Korea','+850'],['Taiwan','+886'],['Hong Kong','+852'],['Brunei','+673'],['Timor-Leste','+670'],['Other','']];
 const PROFILE_FIELDS=[
- ['fullName','Full Name (as per Passport)','text','1. Personal Details'],['dob','Date of Birth / Age','date'],['nationality','Nationality','select:India,Pakistan,Bangladesh,Nepal,Sri Lanka,Philippines,Indonesia,Egypt,Ethiopia,Kenya,Uganda,Nigeria,Ghana,Myanmar,China,Vietnam,Thailand,Afghanistan,Sudan,Yemen,Jordan,Syria,Lebanon,Morocco,United Arab Emirates,Other'],['marital','Marital Status','select:Single,Married'],['languages','Languages Known','text'],
- ['uaeMobile','UAE Mobile','tel','2. Contact Details'],['whatsapp','WhatsApp Number','tel'],['email','Email ID','email'],['homeCode','Home Country Code','text'],['homeMobile','Home Country Mobile Number','tel'],['homeAddress','Home Country Address','text'],['emergencyUae','Emergency Contact UAE','text'],['emergencyHome','Emergency Contact Home','text'],
- ['passport','Passport Number (optional)','text','3. Documents & Visa'],['passportExpiry','Passport Expiry Date','date'],['emiratesId','Emirates ID Number (optional)','text'],['eidExpiry','Emirates ID Expiry Date','date'],['visaStatus','Current Visa Status','select:Visit,Cancelled,Own,Family,Golden Visa'],['visaExpiry','Visa Expiry Date','date'],['uid','Unified Number / UID (optional)','text'],['joining','Notice Period / Joining Date','text'],
- ['position','Designation','select:Admin,Manager,Cashier,Salesman,Delivery Boy,Store Keeper,Butcher,Fisher,Vegetable Section,Cosmetic Section,Accountant,Staff','4. Job & Experience Details'],['education','Highest Educational Qualification','text'],['experience','Previous Work Experience','text'],['skills','Skills','text'],['reference','Reference','text']];
+ ['fullName','Full Name (as per Passport)','text','1. Personal Details'],['gender','Gender','select:Male,Female,Other'],['dob','Date of Birth','date'],['nationality','Nationality / Country','country'],['marital','Marital Status','select:Single,Married,Divorced,Widowed'],['languages','Languages Known','text'],
+ ['uaeMobile','UAE Mobile','tel','2. Contact Details'],['whatsapp','WhatsApp Number','tel'],['email','Email ID','email'],['homeCode','Home Country Code','code'],['homeMobile','Home Country Mobile Number','tel'],['homeAddress','Home Country Address','text'],['emergencyUae','Emergency Contact UAE','text'],['emergencyHome','Emergency Contact Home','text'],
+ ['passport','Passport Number (optional)','text','3. Documents & Visa'],['passportExpiry','Passport Expiry Date','date'],['emiratesId','Emirates ID Number (optional)','eid'],['eidExpiry','Emirates ID Expiry Date','date'],['visaStatus','Current Visa Status','select:Visit,Cancelled,Own,Family,Golden Visa,Employment'],['visaExpiry','Visa Expiry Date','date'],['uid','Unified Number / UID (optional)','text'],['joining','Joining Date','date'],
+ ['position','Designation (Admin decides)','position','4. Job & Experience Details'],['applyFor','APPLY FOR (type any job you want)','applyfor'],['education','Highest Educational Qualification','text'],['experience','Previous Work Experience','text'],['skills','Skills','text'],['reference','Reference','text']];
+function formatEmiratesId(v){const d=String(v||'').replace(/\D/g,'').slice(0,15);let o=d.slice(0,3);if(d.length>3)o+='-'+d.slice(3,7);if(d.length>7)o+='-'+d.slice(7,14);if(d.length>14)o+='-'+d.slice(14,15);return o;}
+function profileFieldError(key,val){
+ val=String(val||'').trim(); if(!val)return '';
+ if(key==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val))return 'Enter a valid Email ID (example: name@gmail.com)';
+ if(key==='emiratesId'&&!/^784-\d{4}-\d{7}-\d$/.test(formatEmiratesId(val)))return 'Emirates ID must be 784-YYYY-NNNNNNN-N (15 digits)';
+ if(key==='uaeMobile'&&!/^05[0258]\d{7}$/.test(val.replace(/\s/g,'')))return 'UAE mobile must start with 050/052/055/058 (10 digits)';
+ if(key==='whatsapp'&&val.replace(/\D/g,'').length<7)return 'Enter a valid WhatsApp number';
+ return '';}
+function validateProfileFields(prefix,profile){
+ for(const f of PROFILE_FIELDS){const err=profileFieldError(f[0],profile[f[0]]);const el=document.getElementById(prefix+f[0]);const ee=document.getElementById(prefix+f[0]+'_err');
+  if(ee){ee.textContent=err;ee.classList.toggle('hidden',!err);}
+  if(el)el.style.border=err?'2px solid #f87171':'';
+  if(err){showToast(err);if(el)el.focus();return false;}}
+ return true;}
+function profileCountryChanged(prefix){
+ const n=document.getElementById(prefix+'nationality'),c=document.getElementById(prefix+'homeCode');if(!n||!c)return;
+ const hit=COUNTRY_CODES.find(x=>x[0].toLowerCase()===n.value.trim().toLowerCase());
+ if(hit&&hit[1])c.value=hit[1];}
+function profileFieldInput(prefix,f,values){
+ const v=escHtml((values&&values[f[0]])||'');const cls='w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm';
+ let input='';
+ if(f[2].startsWith('select:')){
+  const opts=f[2].slice(7).split(',');
+  input='<select id="'+prefix+f[0]+'" class="'+cls+'"><option value="">Select</option>'+opts.map(o=>'<option '+(o===((values||{})[f[0]]||'')?'selected':'')+'>'+escHtml(o)+'</option>').join('')+'</select>';
+ }else if(f[2]==='country'){
+  input='<input id="'+prefix+'nationality" list="'+prefix+'countryList" value="'+v+'" placeholder="Type country name..." autocomplete="off" oninput="profileCountryChanged(\''+prefix+'\')" onchange="profileCountryChanged(\''+prefix+'\')" class="'+cls+'"><datalist id="'+prefix+'countryList">'+COUNTRY_CODES.map(x=>'<option value="'+escHtml(x[0])+'">'+escHtml(x[1])+'</option>').join('')+'</datalist>';
+ }else if(f[2]==='code'){
+  input='<input id="'+prefix+'homeCode" list="'+prefix+'codeList" value="'+v+'" placeholder="+91" autocomplete="off" class="'+cls+'"><datalist id="'+prefix+'codeList">'+COUNTRY_CODES.filter(x=>x[1]).map(x=>'<option value="'+escHtml(x[1])+'">'+escHtml(x[0])+'</option>').join('')+'</datalist>';
+ }else if(f[2]==='position'){
+  input=prefix==='ns_'
+   ?'<input id="ns_position" type="hidden" value="">'
+   :'<input id="'+prefix+'position" type="text" value="'+v+'" readonly placeholder="Admin will decide" class="'+cls+'" style="opacity:.75">';
+ }else if(f[2]==='applyfor'){
+  input=prefix==='ns_'
+   ?'<input id="ns_applyFor" type="text" value="'+v+'" placeholder="Example: Cashier, Salesman, Driver..." class="'+cls+'">'
+   :'<input id="'+prefix+'applyFor" type="hidden" value="'+v+'">';
+ }else if(f[2]==='eid'){
+  input='<input id="'+prefix+'emiratesId" type="text" inputmode="numeric" value="'+escHtml(formatEmiratesId((values||{}).emiratesId||''))+'" placeholder="784-YYYY-NNNNNNN-N" maxlength="18" oninput="this.value=formatEmiratesId(this.value)" onblur="validateProfileFields(\''+prefix+'\',{[\'emiratesId\']:this.value})" class="'+cls+'">';
+ }else{
+  const extra=f[0]==='uaeMobile'?'inputmode="numeric" maxlength="10" placeholder="050 / 052 / 055 / 058..." onblur="validateProfileFields(\''+prefix+'\',{[\'uaeMobile\']:this.value})"'
+   :f[0]==='email'?'placeholder="name@gmail.com" onblur="validateProfileFields(\''+prefix+'\',{[\'email\']:this.value})"':'';
+  input='<input id="'+prefix+f[0]+'" type="'+f[2]+'" value="'+v+'" '+extra+' class="'+cls+'">';
+ }
+ const hide=(f[2]==='position'&&prefix==='ns_')||(f[2]==='applyfor'&&prefix!=='ns_');
+ return (hide?'':'<label class="block text-[11px] font-bold text-slate-400 mt-1.5">'+escHtml(f[1])+'</label>')+input
+  +'<div id="'+prefix+f[0]+'_err" class="hidden text-[11px] font-black mt-1" style="color:#f87171"></div>';
+}
 let MY_PROFILE_REQUEST=null, MY_APPROVED_PROFILE=null, PROFILE_BUSY=false;
 function profileRequestId(){ return 'staff-profile-request-'+(CURRENT_UID||HOME_EMAIL.replace(/[^a-z0-9]/gi,'-')); }
 function approvedStaffRecord(){
@@ -1724,14 +1772,8 @@ function profileSummary(p){
 function buildProfileFields(values){
   const el=document.getElementById('profileFields'); if(!el) return;
   el.innerHTML=PROFILE_FIELDS.map(f=>{
-    const head=f[3]?`<div class="font-black text-emerald-400 text-sm pt-3">${escHtml(f[3])}</div>`:'';
-    const v=escHtml((values&&values[f[0]])||'');
-    let input='';
-    if(f[2].startsWith('select:')){
-      const opts=f[2].slice(7).split(',');
-      input=`<select id="sp_${f[0]}" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option>${opts.map(o=>`<option ${o===((values||{})[f[0]]||'')?'selected':''}>${escHtml(o)}</option>`).join('')}</select>`;
-    }else input=`<input id="sp_${f[0]}" type="${f[2]}" value="${v}" ${f[0]==='uaeMobile'?'inputmode="numeric" maxlength="10" placeholder="050 / 052 / 055 / 058..."':''} class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">`;
-    return head+`<label class="block text-[11px] font-bold text-slate-400 mt-1.5">${escHtml(f[1])}</label>`+input;
+    const head=f[3]?'<div class="font-black text-emerald-400 text-sm pt-3">'+escHtml(f[3])+'</div>':'';
+    return head+profileFieldInput('sp_',f,values);
   }).join('');
 }
 
@@ -1751,7 +1793,7 @@ function renderProfileHome(){
   }
   home.innerHTML=created
     ? '<button onclick="toggleProfileView()" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">👤 VIEW PROFILE</button>'+status
-    : '<button onclick="toggleProfileEdit(true)" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">➕ CREATE PROFILE</button>';
+    : '<button id="profileCreateBtn" onclick="toggleProfileEdit(true)" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">➕ CREATE PROFILE</button>';
 }
 function toggleProfileView(){
   const v=document.getElementById('profileView'); if(!v)return;
@@ -1786,17 +1828,20 @@ function toggleProfileEdit(force){
     const sb=document.getElementById('profileSubmitBtn'); if(sb)sb.textContent='SEND TO APPROVAL';
     const ft=document.getElementById('profileFormTitle'); if(ft)ft.textContent=(profileHasData(MY_APPROVED_PROFILE)||profileHasData(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.profile))?'EDIT PROFILE':'CREATE PROFILE';
     document.getElementById('profileView').classList.add('hidden');
+    const cb=document.getElementById('profileCreateBtn'); if(cb)cb.classList.add('hidden');
     form.classList.remove('hidden'); form.scrollIntoView({behavior:'smooth'});
-  }else form.classList.add('hidden');
+  }else{ form.classList.add('hidden'); renderProfileHome(); }
 }
 async function submitProfileRequest(){
   if(ownerViewOnly())return;
   if(PROFILE_BUSY||!canOpenStaffProfile())return;
   const profile={}; PROFILE_KEYS.forEach(k=>profile[k]=(document.getElementById('sp_'+k)?.value||'').trim());
   if(!profile.fullName){showToast('Enter Full Name');return;}
+  profile.emiratesId=formatEmiratesId(profile.emiratesId);
+  if(!validateProfileFields('sp_',profile))return;
   const uae=profile.uaeMobile.replace(/\s/g,'');
-  if(uae&&!/^05[0258]\d{7}$/.test(uae)){showToast('UAE mobile must start with 050/052/055/058 (10 digits)');return;}
   profile.uaeMobile=uae; if(!profile.email)profile.email=HOME_EMAIL;
+  profile.position=(MY_APPROVED_PROFILE&&MY_APPROVED_PROFILE.position)||profile.position||'';
   PROFILE_BUSY=true; const sb=document.getElementById('profileSubmitBtn'); if(sb){sb.disabled=true;sb.textContent='⏳ SENDING…';}
   try{
     if(!DB)initFirebase();
@@ -1883,12 +1928,7 @@ function buildNewStaffFields(){
   const el=document.getElementById('nsFields'); if(!el||el.innerHTML) return;
   el.innerHTML=PROFILE_FIELDS.map(f=>{
     const head=f[3]?'<div class="font-black text-emerald-500 text-sm pt-3">'+escHtml(f[3])+'</div>':'';
-    let input='';
-    if(f[2].startsWith('select:')){
-      const opts=f[2].slice(7).split(',');
-      input='<select id="ns_'+f[0]+'" class="w-full bg-slate-700 text-white rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option>'+opts.map(o=>'<option>'+escHtml(o)+'</option>').join('')+'</select>';
-    }else input='<input id="ns_'+f[0]+'" type="'+f[2]+'" '+(f[0]==='uaeMobile'?'inputmode="numeric" maxlength="10" placeholder="050 / 052 / 055 / 058..."':'')+' class="w-full bg-slate-700 text-white rounded-xl px-3 py-2.5 outline-none text-sm">';
-    return head+'<label class="block text-[11px] font-bold mt-1.5" style="opacity:.7">'+escHtml(f[1])+'</label>'+input;
+    return head+profileFieldInput('ns_',f,{});
   }).join('');
 }
 function toggleNewStaffForm(force){
@@ -1913,9 +1953,10 @@ async function submitNewStaffRequest(){
   if(NS_BUSY) return;
   const profile={}; PROFILE_KEYS.forEach(k=>profile[k]=(document.getElementById('ns_'+k)?.value||'').trim());
   if(!profile.fullName){ showToast('Enter Full Name'); return; }
+  profile.emiratesId=formatEmiratesId(profile.emiratesId);
+  if(!validateProfileFields('ns_',profile))return;
   const uae=profile.uaeMobile.replace(/\s/g,'');
-  if(uae&&!/^05[0258]\d{7}$/.test(uae)){ showToast('UAE mobile must start with 050/052/055/058 (10 digits)'); return; }
-  profile.uaeMobile=uae;
+  profile.uaeMobile=uae; profile.position='';
   NS_BUSY=true; const sb=document.getElementById('nsSubmitBtn'); if(sb)sb.disabled=true;
   try{
     if(!DB) initFirebase();
@@ -1963,7 +2004,7 @@ async function loadNewStaffRequests(){
     el.innerHTML=reqs.map(r=>{
       const p=r.profile||{};
       const suggest=String(p.fullName||r.name||'').trim().toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9._-]/g,'');
-      const desig=parseDesignations(p.position)[0]||'';
+      const desig=parseDesignations(p.position)[0]||(DESIGNATIONS.find(d=>d.toLowerCase()===String(p.applyFor||'').trim().toLowerCase())||'');
       return '<div class="bg-slate-800 border border-emerald-500/50 rounded-2xl p-3 mb-2">'
         +'<div class="font-black">🆕 '+escHtml(p.fullName||r.name||'New staff')+' <span class="text-amber-400 text-xs">⏳ PENDING</span></div>'
         +'<div class="text-[11px] text-slate-400">'+(r.submittedAt?new Date(r.submittedAt).toLocaleString():'')+'</div>'
