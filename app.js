@@ -1408,22 +1408,34 @@ function staffLevelLabel(rec,name){
   const lv=levelForStaffRecord(rec,name);
   return lv||'Old rights (combined)';
 }
-function allStaffNames(){ const extra=(STAFF_CONFIG||[]).map(x=>(x.name||'').trim()).filter(n=>n&&!DEFAULT_STAFF.some(d=>d.toLowerCase()===n.toLowerCase())); return [...DEFAULT_STAFF,...extra]; }
+const SUPER_ADMIN_EMAIL='muhsin@wellmartdip.com';
+function isSuperAdmin(){ return String(HOME_EMAIL||'').toLowerCase()===SUPER_ADMIN_EMAIL; }
+function isSuperRecord(name,email){ return String(email||'').toLowerCase()===SUPER_ADMIN_EMAIL; }
+function staffEmailForName(n){ const rec=(STAFF_CONFIG||[]).find(x=>String(x.name||'').toLowerCase()===String(n||'').toLowerCase()); return String((rec&&(rec.email||(rec.profile&&rec.profile.email)))||CURRENT_STAFF_EMAILS[String(n||'').toLowerCase()]||'').toLowerCase(); }
+function visibleStaffNames(){ return allStaffNamesRaw().filter(n=>isSuperAdmin()||!isSuperRecord(n,staffEmailForName(n))); }
+function allStaffNamesRaw(){ const extra=(STAFF_CONFIG||[]).map(x=>(x.name||'').trim()).filter(n=>n&&!DEFAULT_STAFF.some(d=>d.toLowerCase()===n.toLowerCase())); return [...DEFAULT_STAFF,...extra]; }
+function allStaffNames(){ return visibleStaffNames(); }
+let STAFF_EDITING='', STAFF_FORM_SNAPSHOT='';
+function staffFormSnapshot(){ const o={name:document.getElementById('newStaffName')?.value||'',level:document.getElementById('pf_level')?.value||'',cu:[document.getElementById('cuUsername')?.value||'',document.getElementById('cuName')?.value||'',document.getElementById('cuPassword')?.value||'',document.getElementById('cuDesignation')?.value||'',document.getElementById('cuLevel')?.value||'']}; PROFILE_KEYS.forEach(k=>o[k]=document.getElementById('pf_'+k)?.value||''); return JSON.stringify(o); }
+function staffFormDirty(){ const f=document.getElementById('addStaffForm'); return !!(f&&!f.classList.contains('hidden')&&STAFF_FORM_SNAPSHOT&&staffFormSnapshot()!==STAFF_FORM_SNAPSHOT); }
+function confirmDiscardStaff(cb){ if(!staffFormDirty()){cb();return;} openEdit('Discard unsaved staff changes?',[],cb,'DISCARD'); }
 async function renderStaffList(){
   const el=document.getElementById('staffList'); if(!el) return;
   await loadStaffConfig();
   const q=(document.getElementById('staffSearch')?.value||'').toLowerCase();
+  if(STAFF_EDITING||window.__addingStaff){ el.innerHTML=''; return; }
   if(!q){ el.innerHTML=''; return; }
   el.innerHTML=allStaffNames().filter(n=>n.toLowerCase().includes(q)).map(n=>{
     const rec=(STAFF_CONFIG||[]).find(x=>String(x.name||'').toLowerCase()===n.toLowerCase())||null;
     return `
     <div class="flex items-center gap-2 bg-slate-700/60 rounded-xl px-3 py-2">
       <div class="flex-1 min-w-0"><div class="font-bold text-sm">${escHtml(n)}</div>
-      <div class="text-[11px] text-slate-400">${escHtml(staffDesignationLabel(rec))} • Level: <b class="text-amber-300">${escHtml(staffLevelLabel(rec,n))}</b></div></div>
+      <div class="text-[11px] text-slate-400">${escHtml(staffDesignationLabel(rec))} • Level: <b class="text-amber-300">${escHtml(isSuperRecord(n,staffEmailForName(n))?'Super Admin':staffLevelLabel(rec,n))}</b></div></div>
       <button onclick="viewStaff('${escHtml(n)}')" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">PROFILE</button>
     </div>`;}).join('');
 }
 async function staffSearchInput(){
+  if(STAFF_EDITING||window.__addingStaff){ document.getElementById('staffDropdown')?.classList.add('hidden'); const l=document.getElementById('staffList'); if(l)l.innerHTML=''; return; }
   await loadStaffConfig();
   const q=(document.getElementById('staffSearch').value||'').toLowerCase();
   const dd=document.getElementById('staffDropdown');
@@ -1436,20 +1448,28 @@ async function staffSearchInput(){
 function pickStaff(name){
   document.getElementById('staffSearch').value=name;
   document.getElementById('staffDropdown').classList.add('hidden');
-  renderStaffList();
+  viewStaff(name);
 }
 async function openFindStaff(){
+  confirmDiscardStaff(async()=>{
+  STAFF_EDITING=''; window.__addingStaff=false;
+  document.getElementById('addStaffForm')?.classList.add('hidden');
   await loadStaffConfig();
   document.getElementById('findStaffList').innerHTML=allStaffNames().map(n=>`<button onclick="pickStaff('${escHtml(n)}');closeFindStaff()" class="w-full text-left px-3 py-2.5 rounded-xl bg-slate-700/60 font-bold text-sm">👤 ${escHtml(n)}</button>`).join('');
   const m=document.getElementById('findStaffModal'); m.classList.remove('hidden'); m.classList.add('flex');
+  });
 }
 function closeFindStaff(){ const m=document.getElementById('findStaffModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
 function toggleAddStaff(){
+  confirmDiscardStaff(()=>{
+  STAFF_EDITING='';
   const f=document.getElementById('addStaffForm');
   const opening=f.classList.contains('hidden'); window.__addingStaff=opening;
   if(opening){ document.getElementById('newStaffName').value=''; PROFILE_KEYS.forEach(k=>{const el=document.getElementById('pf_'+k); if(el)el.value='';}); ['pf_level','cuLevel','cuDesignation'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';}); }
   f.classList.toggle('hidden');
-  if(opening) f.scrollIntoView({behavior:'smooth'});
+  if(opening){ STAFF_FORM_SNAPSHOT=staffFormSnapshot(); const l=document.getElementById('staffList'); if(l)l.innerHTML=''; f.scrollIntoView({behavior:'smooth'}); }
+  else { window.__addingStaff=false; renderStaffList(); }
+  });
 }
 
 let ADMIN_OPEN_SECTION='staff', ADMIN_CUSTOMERS=[], ADMIN_SHOW_CUSTOMERS=false;
@@ -1505,20 +1525,25 @@ function renderAdminCustomers(){
 const PROFILE_KEYS=["fullName", "dob", "nationality", "marital", "languages", "uaeMobile", "whatsapp", "email", "homeCode","homeMobile","homeAddress", "emergencyUae", "emergencyHome", "passport", "passportExpiry", "emiratesId", "eidExpiry", "visaStatus", "visaExpiry", "uid", "joining", "position", "education", "experience", "skills", "reference"];
 function collectProfile(){ const o={}; PROFILE_KEYS.forEach(k=>o[k]=document.getElementById('pf_'+k)?.value||''); return o; }
 async function viewStaff(name){
-  window.__addingStaff=false;
   await loadStaffConfig();
+  if(!isSuperAdmin()&&isSuperRecord(name,staffEmailForName(name))) return;
+  window.__addingStaff=false; STAFF_EDITING=name;
   const ex=(STAFF_CONFIG||[]).find(x=>x.name.toLowerCase()===name.toLowerCase());
   document.getElementById('newStaffName').value=name;
   PROFILE_KEYS.forEach(k=>{ const el=document.getElementById('pf_'+k); if(el) el.value=(ex&&ex.profile&&ex.profile[k])||''; });
   const lvEl=document.getElementById('pf_level'); if(lvEl) lvEl.value=levelForStaffRecord(ex,name)||'';
   const posEl=document.getElementById('pf_position');
   if(posEl&&ex&&!posEl.value){ const d=parseDesignations(ex.designations); if(d.length===1)posEl.value=d[0]; }
+  const l=document.getElementById('staffList'); if(l)l.innerHTML='';
+  document.getElementById('staffDropdown')?.classList.add('hidden');
   document.getElementById('addStaffForm').classList.remove('hidden');
+  STAFF_FORM_SNAPSHOT=staffFormSnapshot();
   document.getElementById('addStaffForm').scrollIntoView({behavior:'smooth'});
 }
 async function addStaff(){
   if(ownerViewOnly()) return;
   const name=(document.getElementById('newStaffName').value||'').trim();
+  if(!isSuperAdmin()&&(name.toLowerCase()==='muhsin'||String(collectProfile().email||'').toLowerCase()===SUPER_ADMIN_EMAIL||isSuperRecord(name,staffEmailForName(name)))){ showToast('Not allowed'); return; }
   const pass='';
   if(!name){ showToast('Enter username'); return; }
   const uae=(document.getElementById('pf_uaeMobile').value||'').replace(/\s/g,'');
@@ -1536,6 +1561,7 @@ async function addStaff(){
   if(rec&&rec.uid&&(desig.length||level)){ try{ await DB.collection('pettycash').doc('staff-access-'+rec.uid).set({designations:desig,level:level,role:(level==='Owner'||level==='Admin')?'admin':'staff',name:name},{merge:true}); }catch(e){} }
   document.getElementById('newStaffName').value='';
   document.getElementById('addStaffForm').classList.add('hidden');
+  STAFF_EDITING=''; STAFF_FORM_SNAPSHOT='';
   renderStaffList(); showToast('✅ Staff saved: '+name);
 }
 function editStaffPass(name){ showToast('Password is managed by login account'); }
@@ -1547,6 +1573,7 @@ async function createStaffUserCore(opts){
  const desig=parseDesignations(opts.designation||'');
  const level=normLevel(opts.level);
  if(!/^[a-z0-9._-]+$/.test(username)) throw new Error('Enter username (letters/numbers only)');
+ if(username==='muhsin') throw new Error('Username already exists');
  if(!name) throw new Error('Enter name');
  if(pass.length<6) throw new Error('Temporary password must be at least 6 characters');
  if(!desig.length) throw new Error('Select designation');
@@ -1584,6 +1611,7 @@ async function createStaffUser(){
    level:document.getElementById('cuLevel')?.value||''});
   document.getElementById('cuUsername').value='';document.getElementById('cuName').value='';document.getElementById('cuPassword').value='';
   ['cuDesignation','cuLevel'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';});
+  STAFF_EDITING=''; window.__addingStaff=false; document.getElementById('addStaffForm')?.classList.add('hidden');
   renderStaffList();
   showToast('✅ User created: '+r.email+' ('+r.designation+' • Level: '+r.level+')');
  }catch(e){
@@ -1616,9 +1644,10 @@ async function loadAttendance(){
  }catch(e){ ATT_DATA={}; }
  await loadStaffConfig();
  const seen={}, list=[];
- DEFAULT_STAFF.forEach(n=>{ const email=CURRENT_STAFF_EMAILS[n.toLowerCase()]; seen[email]=1; list.push({name:n,email:email}); });
+ DEFAULT_STAFF.forEach(n=>{ const email=CURRENT_STAFF_EMAILS[n.toLowerCase()]; if(!isSuperAdmin()&&email===SUPER_ADMIN_EMAIL)return; seen[email]=1; list.push({name:n,email:email}); });
  (STAFF_CONFIG||[]).forEach(x=>{
   const email=(x.email||(x.profile&&x.profile.email)||'').toLowerCase();
+  if(!isSuperAdmin()&&email===SUPER_ADMIN_EMAIL)return;
   if(!x.name||(email&&seen[email]))return;
   if(email)seen[email]=1;
   list.push({name:x.name,email:email});
@@ -1657,6 +1686,7 @@ function renderAttendance(){
 async function markAttendance(status){ return markAttendanceFor(HOME_EMAIL,CURRENT_STAFF,status); }
 async function markAttendanceFor(email,name,status){
  if(ownerViewOnly()) return;
+ if(!isSuperAdmin()&&String(email||'').toLowerCase()===SUPER_ADMIN_EMAIL)return;
  if(!email){ showToast('Login first'); return; }
  if(!DB) initFirebase();
  const today=attToday(), month=today.slice(0,7), key=attKey(email);
@@ -1798,7 +1828,7 @@ async function loadProfileRequests(targetId){
   el.innerHTML='';
   try{
     await loadStaffConfig();
-    const reqs=(await fetchProfileRequests()).filter(r=>r.status==='pending');
+    const reqs=(await fetchProfileRequests()).filter(r=>r.status==='pending'&&(isSuperAdmin()||String(r.email||'').toLowerCase()!==SUPER_ADMIN_EMAIL));
     updateProfileBadge(reqs.length);
     if(!reqs.length){el.innerHTML='';return;}
     el.innerHTML='<div class="font-black tracking-wide mb-2">📝 PROFILE REQUESTS ('+reqs.length+')</div>'+reqs.map(r=>{
@@ -1817,6 +1847,7 @@ async function reviewProfileRequest(id,approve,btn){
     const ref=DB.collection('pettycash').doc(id); const doc=await ref.get();
     if(!doc.exists||doc.data().status!=='pending'){showToast('Request already reviewed');return;}
     const r=doc.data();
+    if(!isSuperAdmin()&&String(r.email||'').toLowerCase()===SUPER_ADMIN_EMAIL){showToast('Not allowed');return;}
     if(approve){
       await loadStaffConfig();
       let rec=(STAFF_CONFIG||[]).find(x=>x.email&&x.email.toLowerCase()===r.email)
@@ -1927,7 +1958,7 @@ async function submitNewStaffRequest(){
 async function loadNewStaffRequests(){
   const el=document.getElementById('newStaffQueue'); if(!el||CURRENT_ROLE!=='admin')return;
   try{
-    const reqs=(await fetchNewStaffRequests()).filter(r=>r.status==='pending');
+    const reqs=(await fetchNewStaffRequests()).filter(r=>r.status==='pending'&&(isSuperAdmin()||String((r.profile&&r.profile.email)||r.email||'').toLowerCase()!==SUPER_ADMIN_EMAIL));
     if(!reqs.length){ el.innerHTML='<div class="text-sm text-slate-400 py-1">No new staff requests.</div>'; return; }
     el.innerHTML=reqs.map(r=>{
       const p=r.profile||{};
