@@ -1271,7 +1271,7 @@ function proceedSection(target){
     if(!canOpenStaffProfile()){ showToast('Access is not allowed for this account.'); showScreen('homeScreen'); return; }
     showScreen('profileScreen'); loadMyProfile();
   }
-  else if(target==='notifications'){ showScreen('notificationsScreen'); loadNotifications(); }
+  else if(target==='notifications'){ showScreen('adminScreen'); ADMIN_OPEN_SECTION=''; toggleAdminSection('notifications'); }
   else if(target==='items'){ VIEW_ONLY=false; applyViewOnly(); showScreen(null); applyExportVisibility(); startOrders(); renderOrderStatus(); focusSearch(); }
   else if(target==='viewonly'){ VIEW_ONLY=true; applyViewOnly(); showScreen(null); focusSearch(); }
   else if(target==='check'){ showScreen('checkScreen'); openItemCheck(); }
@@ -1343,7 +1343,7 @@ let AUTH=null;
 function isAdminLike(){ return CURRENT_LEVEL==='Admin'||CURRENT_LEVEL==='Owner'||CURRENT_ROLE==='admin'; } // Admin/Owner level (Owner view-only, mutations guarded)
 function showScreen(id){
   if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
-  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen','attendanceScreen','notificationsScreen'].forEach(x=>{
+  ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen','attendanceScreen'].forEach(x=>{
     const el = document.getElementById(x);
     if(!el) return;
     if(x === id){ el.classList.remove('hidden'); el.classList.add('flex'); }
@@ -1455,13 +1455,14 @@ function toggleAddStaff(){
 let ADMIN_OPEN_SECTION='staff', ADMIN_CUSTOMERS=[], ADMIN_SHOW_CUSTOMERS=false;
 function toggleAdminSection(key){
   ADMIN_OPEN_SECTION=(ADMIN_OPEN_SECTION===key?'':key);
-  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],supplier:['adminSecSupplier','adminSecSupplierBtn','🏪 SUPPLIER MASTER'],petty:['adminSecPetty','adminSecPettyBtn','💵 DAILY SALE AND PAYMENTS']};
+  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],notifications:['adminSecNotifications','adminSecNotificationsBtn','🔔 NOTIFICATIONS'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],supplier:['adminSecSupplier','adminSecSupplierBtn','🏪 SUPPLIER MASTER'],petty:['adminSecPetty','adminSecPettyBtn','💵 DAILY SALE AND PAYMENTS']};
   Object.keys(defs).forEach(k=>{
     const body=document.getElementById(defs[k][0]),btn=document.getElementById(defs[k][1]);
     const open=ADMIN_OPEN_SECTION===k;
     if(body)body.classList.toggle('hidden',!open);
-    if(btn){btn.textContent=(open?'🙈 ':'👁 ')+defs[k][2];btn.style.borderWidth=open?'2px':'1px';}
+    if(btn){btn.innerHTML=(open?'🙈 ':'👁 ')+defs[k][2]+(k==='notifications'?'<span id="adminNotifBadge" style="display:none;background:#dc2626;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;margin-left:8px;vertical-align:2px"></span>':'');btn.style.borderWidth=open?'2px':'1px'; if(k==='notifications') paintNotifBadge(NOTIF_COUNT);}
   });
+  if(ADMIN_OPEN_SECTION==='notifications') loadNotifications();
   if(ADMIN_OPEN_SECTION==='customer') loadAdminCustomers();
   if(ADMIN_OPEN_SECTION==='staff'){ loadProfileRequests('adminProfileQueue'); loadNewStaffRequests(); }
   if(ADMIN_OPEN_SECTION==='supplier') loadSupplierMaster();
@@ -8133,10 +8134,18 @@ const NOTIF_SHOP_BIZS=[
   {label:'Gadgets',doc:'shop-offers-mobile',index:'shop-mobile-items-index'}
 ];
 function notifAdminAllowed(){ return !!HOME_EMAIL&&permAllowed('admin',mappedForEmail(HOME_EMAIL)); }
+let NOTIF_COUNT=0, NOTIF_ITEMS=[];
 function paintNotifBadge(n){
-  const b=document.getElementById('notifBadge'); if(!b) return;
-  b.textContent=n>0?String(n):'';
-  b.style.display=n>0?'':'none';
+  NOTIF_COUNT=n;
+  ['notifBadge','adminNotifBadge'].forEach(id=>{
+    const b=document.getElementById(id); if(!b) return;
+    b.textContent=n>0?String(n):'';
+    b.style.display=n>0?'':'none';
+  });
+}
+function notifDismissible(x){
+  const type=String(x.type||'').replace(/_/g,'-');
+  return x._kind==='supplier'&&(type==='loan'||type==='shift-close'||type==='day-close'||(type&&type!=='new-supplier'));
 }
 function notifVersionNewer(a,b){
   const pa=String(a||'').split('.'),pb=String(b||'').split('.');
@@ -8285,8 +8294,8 @@ function notifPendingHtml(x){
 function notifCardHtml(x){
   const enc=encodeURIComponent(String(x.id||'')).replace(/'/g,'%27');
   const type=String(x.type||'').replace(/_/g,'-');
-  const dismiss=type==='loan'||type==='shift-close'||type==='day-close'||(x._kind==='supplier'&&type&&type!=='new-supplier');
-  const btn='<button type="button" onclick="markNotifDone(\''+x._kind+'\',\''+enc+'\',this)" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">'+(dismiss?'✖ DISMISS':'✅ MARK DONE')+'</button>';
+  const dismiss=notifDismissible(x);
+  const btn=CURRENT_LEVEL==='Owner'?'':'<button type="button" onclick="markNotifDone(\''+x._kind+'\',\''+enc+'\',this)" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">'+(dismiss?'✖ DISMISS':'✅ MARK DONE')+'</button>';
   const when='<div class="text-[11px] text-slate-400 mt-1">'+(x.by?'By '+escHtml(x.by)+(x.adminEntry&&!/\(admin\)$/.test(String(x.by))?' (admin)':'')+' • ':'')+escHtml(notifWhen(x.t))+'</div>';
   const deliveryBtn='<button type="button" onclick="openSection(\'delivery\')" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">🚚 OPEN DELIVERY MANAGEMENT</button>';
   const clearsNote=text=>'<div class="text-[11px] font-bold text-slate-400 mt-2">'+text+'</div>';
@@ -8417,8 +8426,12 @@ async function loadNotifications(){
   el.innerHTML='<div class="text-center text-sm font-bold text-slate-400 py-6">LOADING…</div>';
   try{
     const items=await fetchNotificationItems();
+    NOTIF_ITEMS=items;
     paintNotifBadge(items.length);
-    el.innerHTML=items.length?items.map(notifCardHtml).join('')
+    const dismissCount=items.filter(notifDismissible).length;
+    const dismissAll=(dismissCount&&CURRENT_LEVEL!=='Owner')
+      ?'<button type="button" onclick="dismissAllNotifs(this)" class="w-full py-3 rounded-full font-black text-xs" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">✖ DISMISS ALL ('+dismissCount+')</button>':'';
+    el.innerHTML=items.length?dismissAll+items.map(notifCardHtml).join('')
       :'<div class="text-center font-black text-slate-300 py-10">✅ NO NEW NOTIFICATIONS</div>';
   }catch(e){
     console.error(e);
@@ -8451,6 +8464,37 @@ async function markNotifDone(kind,encId,btn){
     return;
   }
   await loadNotifications();
+}
+function dismissAllNotifs(btn){
+  if(ownerViewOnly()) return;
+  const ids=NOTIF_ITEMS.filter(notifDismissible).map(x=>String(x.id||'')).filter(Boolean);
+  if(!ids.length){ showToast('No dismissible notifications'); return; }
+  openEdit('DISMISS ALL - '+ids.length+' notification(s) with a DISMISS button will be cleared. MARK DONE and fix-to-clear notifications will stay.',[],async()=>{
+    if(btn) btn.disabled=true;
+    try{
+      if(!initFirebase()) throw new Error('No connection');
+      const ref=DB.collection('pettycash').doc('notifications');
+      await DB.runTransaction(async tx=>{
+        const doc=await tx.get(ref);
+        const data=doc.exists?(doc.data()||{}):{};
+        const entries=Array.isArray(data.entries)?data.entries.slice():[];
+        const idSet=new Set(ids);
+        const next=entries.map(x=>{
+          if(x&&idSet.has(String(x.id||''))&&x.status!=='DONE'&&notifDismissible({...x,_kind:'supplier'}))
+            return {...x,status:'DONE'};
+          return x;
+        });
+        tx.set(ref,{entries:pruneNotifEntries(next)},{merge:true});
+      });
+      showToast('✖ DISMISSED '+ids.length);
+    }catch(e){
+      console.error(e);
+      showToast('⚠️ Could not dismiss - try again');
+      if(btn) btn.disabled=false;
+      return;
+    }
+    await loadNotifications();
+  },'DISMISS ALL');
 }
 
 
