@@ -1084,6 +1084,7 @@ function exportPDF(){
 // ===== Home / sections =====
 let CURRENT_ROLE = null;
 let CURRENT_STAFF = '';
+let CURRENT_LEVEL = '';
 const AUTH_EMAIL_MAP={'muhsin@wellmartdip.com':{role:'admin',staff:'Muhsin',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true},'sruthi@wellmartdip.com':{role:'staff',staff:'Sruthi',itemViewOrder:true,manageStatusOrder:false,utility:false,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'vyshakh@wellmartdip.com':{role:'staff',staff:'Vyshakh',itemViewOrder:false,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:true,staffProfile:true},'ashiq@wellmartdip.com':{role:'staff',staff:'Ashiq',itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:true,staffProfile:true}};
 let HOME_EMAIL=''; let CURRENT_UID='';
 const DESIGNATIONS=['Admin','Manager','Cashier','Salesman','Delivery Boy','Store Keeper','Butcher','Fisher','Vegetable Section','Cosmetic Section','Accountant','Staff'];
@@ -1110,24 +1111,66 @@ function designationRights(list){
  out.utility=ds.some(d=>d!=='Cashier');
  return out;
 }
-function mappedForEmail(email,access){
- const desig=parseDesignations(access&&access.designations);
- if(desig.length){
-  const local=(email||'').split('@')[0]||'Staff';
-  const name=(access&&access.name)||(AUTH_EMAIL_MAP[email]&&AUTH_EMAIL_MAP[email].staff)||local.replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-  return Object.assign({role:desig.includes('Admin')?'admin':'staff',staff:name,designations:desig},designationRights(desig));
- }
-  if(AUTH_EMAIL_MAP[email]) return AUTH_EMAIL_MAP[email];
-  const local=(email||'').split('@')[0]||'Staff';
-  const name=(access&&access.name)||local.replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-  const role=(access&&access.role)||'staff';
-  return {role:role,staff:name,itemViewOrder:false,manageStatusOrder:false,itemCheck:true,pettyCash:false,deliveryManagement:false,admin:role==='admin',customerPreview:true,staffProfile:true};
+/* ===== USER LEVEL rights (z178): designation is a label only.
+   Rights come from LEVEL: Owner (all, VIEW ONLY) / Admin (all) /
+   Delivery (items+manage+delivery) / Cashier (items+petty+delivery,
+   petty Payments+Close Counter only) / Staff (items+profile+
+   attendance). Own PROFILE for every level (Owner view only).
+   No stored level: a COMBINED designation (e.g. "Accountant + Admin")
+   keeps the old designation rights; otherwise the migration map by
+   username/name applies, everyone else Staff. No data is migrated. */
+const USER_LEVELS=['Owner','Admin','Delivery','Cashier','Staff'];
+const LEVEL_RIGHTS={
+ 'Owner':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true,utility:true,attendance:true},
+ 'Admin':{itemViewOrder:true,manageStatusOrder:true,itemCheck:true,pettyCash:true,deliveryManagement:true,admin:true,customerPreview:true,staffProfile:true,utility:true,attendance:true},
+ 'Delivery':{itemViewOrder:true,manageStatusOrder:true,itemCheck:false,pettyCash:false,deliveryManagement:true,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:false},
+ 'Cashier':{itemViewOrder:true,manageStatusOrder:false,itemCheck:false,pettyCash:true,deliveryManagement:true,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:false},
+ 'Staff':{itemViewOrder:true,manageStatusOrder:false,itemCheck:false,pettyCash:false,deliveryManagement:false,admin:false,customerPreview:false,staffProfile:true,utility:false,attendance:true}};
+const LEVEL_MIGRATION={'muhsin':'Admin','shabeeb':'Admin','haris':'Admin','sruthi':'Cashier','farooq':'Cashier','sidheek':'Cashier','muhammed':'Delivery'};
+function normLevel(v){ const x=USER_LEVELS.find(l=>l.toLowerCase()===String(v||'').trim().toLowerCase()); return x||''; }
+function isCombinedDesignation(v){ return Array.isArray(v)?parseDesignations(v).length>1:String(v||'').includes('+')&&parseDesignations(v).length>1; }
+function levelForIdentity(email,name,access){
+  const stored=normLevel(access&&access.level); if(stored) return stored;
+  if(access&&isCombinedDesignation(access.designations)) return ''; // old rights fallback
+  const local=String(email||'').split('@')[0].trim().toLowerCase();
+  if(LEVEL_MIGRATION[local]) return LEVEL_MIGRATION[local];
+  const nm=String(name||(access&&access.name)||'').trim().toLowerCase();
+  if(LEVEL_MIGRATION[nm]) return LEVEL_MIGRATION[nm];
+  const first=nm.split(/\s+/)[0]; if(LEVEL_MIGRATION[first]) return LEVEL_MIGRATION[first];
+  return 'Staff';
 }
-const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'admin',utility:'utility',viewonly:'itemViewOnly',notifications:'admin'};
-/* STAFF PROFILE lives inside Admin only: anyone who can open Admin can open
-   it, nobody else can reach it by home tab, deep link or native section. */
-function canOpenStaffProfile(mapped){ return !!HOME_EMAIL&&(CURRENT_ROLE==='admin'||permAllowed('admin',mapped||mappedForEmail(HOME_EMAIL))); }
-function permAllowed(key,mapped){ if(HOME_EMAIL==='sruthi@wellmartdip.com'&&(key==='manageStatusOrder'||key==='utility')) return false; if(key==='itemViewOnly') return true; if(key==='utility'){ const u=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS.utility; return u!==undefined?u===true:true; } const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
+function levelForStaffRecord(rec,name){
+  if(rec&&normLevel(rec.level)) return normLevel(rec.level);
+  const desig=(rec&&rec.designations)||(rec&&rec.profile&&rec.profile.position);
+  if(isCombinedDesignation(desig)) return '';
+  return levelForIdentity((rec&&rec.email)||'',name||(rec&&rec.name)||'',null);
+}
+function ownerViewOnly(){ if(typeof CURRENT_LEVEL!=='undefined'&&CURRENT_LEVEL==='Owner'){ showToast('👁 VIEW ONLY - Owner cannot add / edit / delete'); return true; } return false; }
+function mappedForEmail(email,access){
+  email=String(email||'').toLowerCase();
+  const desig=parseDesignations(access&&access.designations);
+  const local=(email.split('@')[0]||'Staff');
+  const name=(access&&access.name)||(AUTH_EMAIL_MAP[email]&&AUTH_EMAIL_MAP[email].staff)||local.replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  // Logged-in user re-checked without the access doc: keep session level.
+  let level='';
+  if(access) level=levelForIdentity(email,name,access);
+  else if(email&&email===HOME_EMAIL&&CURRENT_LEVEL) level=CURRENT_LEVEL;
+  else if(email&&email===HOME_EMAIL&&CURRENT_ROLE==='admin'&&CURRENT_DESIGNATIONS.length>1) level=''; // combined fallback session
+  else level=levelForIdentity(email,name,null);
+  if(level) return Object.assign({role:(level==='Owner'||level==='Admin')?'admin':'staff',staff:name,designations:desig,level:level},LEVEL_RIGHTS[level]);
+  // Combined designation, no level: preserve old designation rights.
+  return Object.assign({role:desig.includes('Admin')?'admin':'staff',staff:name,designations:desig,level:''},designationRights(desig));
+}
+function rightsOfMapped(mapped){
+  const out={}; ['itemViewOrder','manageStatusOrder','itemCheck','pettyCash','deliveryManagement','admin','customerPreview','staffProfile','utility','attendance'].forEach(k=>out[k]=!!(mapped&&mapped[k]));
+  return out;
+}
+const TAB_PERM={items:'itemViewOrder',manage:'manageStatusOrder',petty:'pettyCash',admin:'admin',check:'itemCheck',delivery:'deliveryManagement',customer:'customerPreview',profile:'staffProfile',attendance:'attendance',utility:'utility',viewonly:'itemViewOnly',notifications:'admin'};
+/* Own STAFF PROFILE: any logged-in level may open their own profile
+   (Owner view only); other staff profiles are viewed/edited by
+   Admin/Owner inside Admin > Staff Management. */
+function canOpenStaffProfile(mapped){ return !!HOME_EMAIL; }
+function permAllowed(key,mapped){ if(key==='itemViewOnly') return true; const v=CURRENT_PERMISSIONS&&CURRENT_PERMISSIONS[key]; return v!==undefined?v===true:!!(mapped&&mapped[key]); }
 function applyHomePermissions(){
   const mapped=mappedForEmail(HOME_EMAIL);
   if(typeof applyCashTabPermissions==='function') applyCashTabPermissions();
@@ -1142,6 +1185,7 @@ function applyHomePermissions(){
   const login=document.getElementById('homeLogin'), user=document.getElementById('homeUser');
   if(login) login.classList.toggle('hidden',!!HOME_EMAIL);
   if(user){ user.classList.toggle('hidden',!HOME_EMAIL); user.classList.toggle('flex',!!HOME_EMAIL); }
+  const ov=document.getElementById('ownerViewLabel'); if(ov) ov.classList.toggle('hidden',!(HOME_EMAIL&&CURRENT_LEVEL==='Owner'));
   const lb=document.getElementById('homeLogoutBtn');
   if(lb&&mapped){ lb.textContent='⏻'; lb.title='Logout - '+mapped.staff; }
 }
@@ -1158,14 +1202,13 @@ async function staffEmailLogin(email,password,remember=true){
     if(!ad.exists && !AUTH_EMAIL_MAP[email]) throw new Error('inactive');
     if(ad.exists && ad.data().active===false) throw new Error('inactive');
     if(ad.exists) mapped=mappedForEmail(email,ad.data());
-    if(ad.exists && ad.data().role) mapped.role=ad.data().role;
-    CURRENT_PERMISSIONS=parseDesignations(ad.exists&&ad.data().designations).length?designationRights(ad.data().designations):((ad.exists&&ad.data().permissions)||{});
+    CURRENT_PERMISSIONS=rightsOfMapped(mapped);
     mustChange = ad.exists ? ad.data().mustChangePassword===true : mapped.role!=='admin';
     if(mapped.role==='admin' && mustChange){ mustChange=false;
       try{ await DB.collection('pettycash').doc('staff-access-'+cred.user.uid).set({mustChangePassword:false},{merge:true}); }catch(e2){} }
   }catch(e){ if(e.message==='inactive') throw e; }
   if(HOME_EMAIL&&HOME_EMAIL!==email&&typeof clearCcSessionState==='function') clearCcSessionState();
-  CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; CURRENT_DESIGNATIONS=mapped.designations||[]; HOME_EMAIL=email; initMyList();
+  CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; CURRENT_DESIGNATIONS=mapped.designations||[]; CURRENT_LEVEL=mapped.level||''; HOME_EMAIL=email; initMyList();
   return {mapped,mustChange};
 }
 /* Typing "name@" auto-completes the shop domain; only when text grows,
@@ -1210,7 +1253,7 @@ async function homeLogin(){
   }
 }
 async function homeLogout(){
-  HOME_EMAIL=''; CURRENT_UID=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_PERMISSIONS={}; CURRENT_DESIGNATIONS=[];
+  HOME_EMAIL=''; CURRENT_UID=''; CURRENT_ROLE=null; CURRENT_STAFF=''; CURRENT_LEVEL=''; CURRENT_PERMISSIONS={}; CURRENT_DESIGNATIONS=[];
   if(typeof ADMIN_WORK!=='undefined') ADMIN_WORK=null;
   if(typeof clearCcSessionState==='function') clearCcSessionState(); // draft/view/open form die with the session
   try{ if(AUTH) await AUTH.signOut(); }catch(e){}
@@ -1221,7 +1264,8 @@ function proceedSection(target){
   hideNativeLoading();
   if(target==='delivery'){ location.href='shop.html?admin=1&v=20261225z4'; return; }
   if(target==='customer'){ location.href='index.html?preview=1&v=20261225z3'; return; }
-  if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); loadAdminCustomers(); }
+  if(target==='admin'){ showScreen('adminScreen'); renderStaffList(); loadCash(); loadProfileRequests('adminProfileQueue'); loadNewStaffRequests(); loadAdminCustomers(); }
+  else if(target==='attendance'){ openAttendance(); }
   else if(target==='utility'){ applyHomePermissions(); showScreen('utilityScreen'); startOrders(); }
   else if(target==='profile'){
     if(!canOpenStaffProfile()){ showToast('Access is not allowed for this account.'); showScreen('homeScreen'); return; }
@@ -1258,11 +1302,10 @@ window.__wellmartNativeAuth=async function(token,email,section){
       if(!ad.exists&&!AUTH_EMAIL_MAP[email]) return;
       if(ad.exists&&ad.data().active===false) return;
       if(ad.exists) mapped=mappedForEmail(email,ad.data());
-      if(ad.exists&&ad.data().role) mapped.role=ad.data().role;
-      CURRENT_PERMISSIONS=parseDesignations(ad.exists&&ad.data().designations).length?designationRights(ad.data().designations):((ad.exists&&ad.data().permissions)||{});
+      CURRENT_PERMISSIONS=rightsOfMapped(mapped);
     }catch(e){}
     if(HOME_EMAIL&&HOME_EMAIL!==email&&typeof clearCcSessionState==='function') clearCcSessionState();
-    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; CURRENT_DESIGNATIONS=mapped.designations||[]; HOME_EMAIL=email; initMyList();
+    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; CURRENT_DESIGNATIONS=mapped.designations||[]; CURRENT_LEVEL=mapped.level||''; HOME_EMAIL=email; initMyList();
     applyHomePermissions(); refreshNotifBadge();
     const target=section||'home';
     if(target==='home'){ showScreen('homeScreen'); window.__wmNativeDone=true; return; }
@@ -1283,13 +1326,12 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
       if(!ad.exists&&!AUTH_EMAIL_MAP[email]){ await AUTH.signOut(); return; }
       if(ad.exists&&ad.data().active===false){ await AUTH.signOut(); return; }
       if(ad.exists) mapped=mappedForEmail(email,ad.data());
-      if(ad.exists&&ad.data().role) mapped.role=ad.data().role;
-      CURRENT_PERMISSIONS=parseDesignations(ad.exists&&ad.data().designations).length?designationRights(ad.data().designations):((ad.exists&&ad.data().permissions)||{});
+      CURRENT_PERMISSIONS=rightsOfMapped(mapped);
       mustChange=ad.exists?ad.data().mustChangePassword===true:mapped.role!=='admin';
       if(mapped.role==='admin') mustChange=false;
     }catch(e){}
     if(HOME_EMAIL&&HOME_EMAIL!==email&&typeof clearCcSessionState==='function') clearCcSessionState();
-    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; CURRENT_DESIGNATIONS=mapped.designations||[]; HOME_EMAIL=email; initMyList();
+    CURRENT_ROLE=mapped.role; CURRENT_STAFF=mapped.staff; CURRENT_DESIGNATIONS=mapped.designations||[]; CURRENT_LEVEL=mapped.level||''; HOME_EMAIL=email; initMyList();
     const done=()=>{applyHomePermissions();applyExportVisibility();refreshNotifBadge();maybeOpenRequestedSection(mapped);
       if(NATIVE_SECTION&&NATIVE_SECTION!=='home'&&(NATIVE_SECTION==='profile'?canOpenStaffProfile(mapped):permAllowed(TAB_PERM[NATIVE_SECTION],mapped))){window.__wmNativeDone=true;proceedSection(NATIVE_SECTION);}};
     if(mustChange) showForceChangePassword(done); else done();
@@ -1298,7 +1340,7 @@ document.addEventListener('DOMContentLoaded',()=>{ applyHomePermissions(); apply
 let CURRENT_PERMISSIONS={};
 let CURRENT_DESIGNATIONS=[];
 let AUTH=null;
-function isAdminLike(){ return CURRENT_ROLE==='admin'; } // new user permissions only: admin = Muhsin login
+function isAdminLike(){ return CURRENT_LEVEL==='Admin'||CURRENT_LEVEL==='Owner'||CURRENT_ROLE==='admin'; } // Admin/Owner level (Owner view-only, mutations guarded)
 function showScreen(id){
   if(id!=='checkScreen' && typeof stopItemCheck==='function') stopItemCheck();
   ['homeScreen','manageScreen','pettyScreen','adminScreen','checkScreen','profileScreen','utilityScreen','orderHistoryScreen','attendanceScreen','notificationsScreen'].forEach(x=>{
@@ -1313,7 +1355,7 @@ function resetOrderFilters(){
   OM_SORT='newest'; OM_STAFF_FILTER=''; OM_ORDERNO_FILTER='';
 }
 function backHome(){ if(window.WMNative&&WMNative.goHome){ WMNative.goHome(); return; } hideNativeLoading(); resetOrderFilters(); applyHomePermissions(); showScreen('homeScreen'); refreshNotifBadge(); }
-function backUtility(){ if(HOME_EMAIL==='sruthi@wellmartdip.com'){ backHome(); return; } VIEW_ONLY=false; applyViewOnly(); if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
+function backUtility(){ if(!permAllowed('utility',mappedForEmail(HOME_EMAIL))){ backHome(); return; } VIEW_ONLY=false; applyViewOnly(); if(window.WMNative&&WMNative.goUtility){ WMNative.goUtility(); return; } hideNativeLoading(); applyHomePermissions(); showScreen('utilityScreen'); }
 function openSection(name){
   if(!HOME_EMAIL){ showToast('Login first'); const e=document.getElementById('homeEmail'); if(e)e.focus(); return; }
   if(name==='profile'?!canOpenStaffProfile():!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
@@ -1324,8 +1366,13 @@ function openStaffProfileFromAdmin(){
   proceedSection('profile');
 }
 function backFromProfile(){
-  if(window.WMNative&&WMNative.goAdmin){ WMNative.goAdmin(); return; }
-  hideNativeLoading(); showScreen('adminScreen'); loadProfileRequests('adminProfileQueue');
+  if(window.WMNative&&WMNative.goAdmin&&permAllowed('admin',mappedForEmail(HOME_EMAIL))){ WMNative.goAdmin(); return; }
+  hideNativeLoading();
+  if(permAllowed('admin',mappedForEmail(HOME_EMAIL))){ showScreen('adminScreen'); loadProfileRequests('adminProfileQueue'); loadNewStaffRequests(); }
+  else backHome();
+}
+function backFromAttendance(){
+  if(permAllowed('utility',mappedForEmail(HOME_EMAIL))) backUtility(); else backHome();
 }
 function enterManage(){
   if(!HOME_EMAIL||!permAllowed('manageStatusOrder',mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
@@ -1350,7 +1397,16 @@ async function loadStaffConfig(){
   return STAFF_CONFIG;
 }
 async function saveStaffConfig(){
+  if(ownerViewOnly()) throw new Error('VIEW ONLY');
   await DB.collection('pettycash').doc('staff-config').set({staff:STAFF_CONFIG});
+}
+function staffDesignationLabel(rec){
+  const d=parseDesignations((rec&&rec.designations)||(rec&&rec.profile&&rec.profile.position));
+  return d.length?d.join(' + '):'No designation';
+}
+function staffLevelLabel(rec,name){
+  const lv=levelForStaffRecord(rec,name);
+  return lv||'Old rights (combined)';
 }
 function allStaffNames(){ const extra=(STAFF_CONFIG||[]).map(x=>(x.name||'').trim()).filter(n=>n&&!DEFAULT_STAFF.some(d=>d.toLowerCase()===n.toLowerCase())); return [...DEFAULT_STAFF,...extra]; }
 async function renderStaffList(){
@@ -1358,11 +1414,14 @@ async function renderStaffList(){
   await loadStaffConfig();
   const q=(document.getElementById('staffSearch')?.value||'').toLowerCase();
   if(!q){ el.innerHTML=''; return; }
-  el.innerHTML=allStaffNames().filter(n=>n.toLowerCase().includes(q)).map(n=>`
+  el.innerHTML=allStaffNames().filter(n=>n.toLowerCase().includes(q)).map(n=>{
+    const rec=(STAFF_CONFIG||[]).find(x=>String(x.name||'').toLowerCase()===n.toLowerCase())||null;
+    return `
     <div class="flex items-center gap-2 bg-slate-700/60 rounded-xl px-3 py-2">
-      <div class="flex-1 font-bold text-sm">${escHtml(n)}</div>
+      <div class="flex-1 min-w-0"><div class="font-bold text-sm">${escHtml(n)}</div>
+      <div class="text-[11px] text-slate-400">${escHtml(staffDesignationLabel(rec))} • Level: <b class="text-amber-300">${escHtml(staffLevelLabel(rec,n))}</b></div></div>
       <button onclick="viewStaff('${escHtml(n)}')" class="px-3 py-1.5 rounded-full font-black text-[11px]" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">PROFILE</button>
-    </div>`).join('');
+    </div>`;}).join('');
 }
 async function staffSearchInput(){
   await loadStaffConfig();
@@ -1388,7 +1447,7 @@ function closeFindStaff(){ const m=document.getElementById('findStaffModal'); m.
 function toggleAddStaff(){
   const f=document.getElementById('addStaffForm');
   const opening=f.classList.contains('hidden'); window.__addingStaff=opening;
-  if(opening){ document.getElementById('newStaffName').value=''; PROFILE_KEYS.forEach(k=>{const el=document.getElementById('pf_'+k); if(el)el.value='';}); }
+  if(opening){ document.getElementById('newStaffName').value=''; PROFILE_KEYS.forEach(k=>{const el=document.getElementById('pf_'+k); if(el)el.value='';}); ['pf_level','cuLevel','cuDesignation'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';}); }
   f.classList.toggle('hidden');
   if(opening) f.scrollIntoView({behavior:'smooth'});
 }
@@ -1396,7 +1455,7 @@ function toggleAddStaff(){
 let ADMIN_OPEN_SECTION='staff', ADMIN_CUSTOMERS=[], ADMIN_SHOW_CUSTOMERS=false;
 function toggleAdminSection(key){
   ADMIN_OPEN_SECTION=(ADMIN_OPEN_SECTION===key?'':key);
-  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],profile:['adminSecProfile','adminSecProfileBtn','👤 STAFF PROFILE'],requests:['adminSecRequests','adminSecRequestsBtn','📝 UPDATE REQUEST'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],supplier:['adminSecSupplier','adminSecSupplierBtn','🏪 SUPPLIER MASTER'],petty:['adminSecPetty','adminSecPettyBtn','💵 DAILY SALE AND PAYMENTS']};
+  const defs={staff:['adminSecStaff','adminSecStaffBtn','👥 STAFF MANAGEMENT'],customer:['adminSecCustomer','adminSecCustomerBtn','🧑 CUSTOMER MANAGEMENT'],supplier:['adminSecSupplier','adminSecSupplierBtn','🏪 SUPPLIER MASTER'],petty:['adminSecPetty','adminSecPettyBtn','💵 DAILY SALE AND PAYMENTS']};
   Object.keys(defs).forEach(k=>{
     const body=document.getElementById(defs[k][0]),btn=document.getElementById(defs[k][1]);
     const open=ADMIN_OPEN_SECTION===k;
@@ -1404,7 +1463,7 @@ function toggleAdminSection(key){
     if(btn){btn.textContent=(open?'🙈 ':'👁 ')+defs[k][2];btn.style.borderWidth=open?'2px':'1px';}
   });
   if(ADMIN_OPEN_SECTION==='customer') loadAdminCustomers();
-  if(ADMIN_OPEN_SECTION==='requests') loadProfileRequests('adminProfileQueue');
+  if(ADMIN_OPEN_SECTION==='staff'){ loadProfileRequests('adminProfileQueue'); loadNewStaffRequests(); }
   if(ADMIN_OPEN_SECTION==='supplier') loadSupplierMaster();
   if(ADMIN_OPEN_SECTION==='petty') loadCash();
 }
@@ -1450,10 +1509,14 @@ async function viewStaff(name){
   const ex=(STAFF_CONFIG||[]).find(x=>x.name.toLowerCase()===name.toLowerCase());
   document.getElementById('newStaffName').value=name;
   PROFILE_KEYS.forEach(k=>{ const el=document.getElementById('pf_'+k); if(el) el.value=(ex&&ex.profile&&ex.profile[k])||''; });
+  const lvEl=document.getElementById('pf_level'); if(lvEl) lvEl.value=levelForStaffRecord(ex,name)||'';
+  const posEl=document.getElementById('pf_position');
+  if(posEl&&ex&&!posEl.value){ const d=parseDesignations(ex.designations); if(d.length===1)posEl.value=d[0]; }
   document.getElementById('addStaffForm').classList.remove('hidden');
   document.getElementById('addStaffForm').scrollIntoView({behavior:'smooth'});
 }
 async function addStaff(){
+  if(ownerViewOnly()) return;
   const name=(document.getElementById('newStaffName').value||'').trim();
   const pass='';
   if(!name){ showToast('Enter username'); return; }
@@ -1464,25 +1527,29 @@ async function addStaff(){
   if(window.__addingStaff&&ex){ showToast('Staff already exists'); return; }
   const isDefault=DEFAULT_STAFF.some(n=>n.toLowerCase()===name.toLowerCase());
   const desig=parseDesignations(collectProfile().position);
-  if(ex){ ex.profile=collectProfile(); ex.email=CURRENT_STAFF_EMAILS[name.toLowerCase()]||ex.email||''; if(desig.length)ex.designations=desig; }
-  else STAFF_CONFIG.push({name:name,email:CURRENT_STAFF_EMAILS[name.toLowerCase()]||collectProfile().email||'',added:!isDefault,passHash:'',designations:desig,profile:collectProfile()});
+  const level=normLevel(document.getElementById('pf_level')?.value)||levelForStaffRecord(ex,name);
+  if(ex){ ex.profile=collectProfile(); ex.email=CURRENT_STAFF_EMAILS[name.toLowerCase()]||ex.email||''; if(desig.length)ex.designations=desig; if(level)ex.level=level; }
+  else STAFF_CONFIG.push({name:name,email:CURRENT_STAFF_EMAILS[name.toLowerCase()]||collectProfile().email||'',added:!isDefault,passHash:'',designations:desig,level:level,profile:collectProfile()});
   await saveStaffConfig();
   const rec=STAFF_CONFIG.find(x=>x.name.toLowerCase()===name.toLowerCase());
-  if(rec&&rec.uid&&desig.length){ try{ await DB.collection('pettycash').doc('staff-access-'+rec.uid).set({designations:desig,role:desig.includes('Admin')?'admin':'staff',name:name},{merge:true}); }catch(e){} }
+  if(rec&&rec.uid&&(desig.length||level)){ try{ await DB.collection('pettycash').doc('staff-access-'+rec.uid).set({designations:desig,level:level,role:(level==='Owner'||level==='Admin')?'admin':'staff',name:name},{merge:true}); }catch(e){} }
   document.getElementById('newStaffName').value='';
   document.getElementById('addStaffForm').classList.add('hidden');
   renderStaffList(); showToast('✅ Staff saved: '+name);
 }
 function editStaffPass(name){ showToast('Password is managed by login account'); }
-async function createStaffUser(){
- const username=(document.getElementById('cuUsername')?.value||'').trim().toLowerCase().replace(/@wellmartdip\.com$/,'');
- const name=(document.getElementById('cuName')?.value||'').trim();
- const pass=document.getElementById('cuPassword')?.value||'';
- const desig=parseDesignations(document.getElementById('cuDesignation')?.value||'');
- if(!/^[a-z0-9._-]+$/.test(username)){ showToast('Enter username (letters/numbers only)'); return; }
- if(!name){ showToast('Enter name'); return; }
- if(pass.length<6){ showToast('Temporary password must be at least 6 characters'); return; }
- if(!desig.length){ showToast('Select designation'); return; }
+async function createStaffUserCore(opts){
+ if(ownerViewOnly()) throw new Error('VIEW ONLY');
+ const username=String(opts.username||'').trim().toLowerCase().replace(/@wellmartdip\.com$/,'');
+ const name=String(opts.name||'').trim();
+ const pass=opts.pass||'';
+ const desig=parseDesignations(opts.designation||'');
+ const level=normLevel(opts.level);
+ if(!/^[a-z0-9._-]+$/.test(username)) throw new Error('Enter username (letters/numbers only)');
+ if(!name) throw new Error('Enter name');
+ if(pass.length<6) throw new Error('Temporary password must be at least 6 characters');
+ if(!desig.length) throw new Error('Select designation');
+ if(!level) throw new Error('Select user level');
  const email=username+'@wellmartdip.com';
  if(!DB) initFirebase();
  let secondary=null;
@@ -1491,23 +1558,37 @@ async function createStaffUser(){
   const cred=await secondary.auth().createUserWithEmailAndPassword(email,pass);
   const uid=cred.user.uid;
   await secondary.auth().signOut();
-  const role=desig.includes('Admin')?'admin':'staff';
-  await DB.collection('pettycash').doc('staff-access-'+uid).set({uid:uid,email:email,username:username,name:name,role:role,designations:desig,active:true,mustChangePassword:true,createdAt:Date.now()});
+  const role=(level==='Owner'||level==='Admin')?'admin':'staff';
+  await DB.collection('pettycash').doc('staff-access-'+uid).set({uid:uid,email:email,username:username,name:name,role:role,designations:desig,level:level,active:true,mustChangePassword:true,createdAt:Date.now()});
   await loadStaffConfig();
-  const profile={}; PROFILE_KEYS.forEach(k=>profile[k]='');
-  profile.fullName=name; profile.email=email; profile.position=desig.join(' + ');
-  const ex=STAFF_CONFIG.find(x=>(x.email||'').toLowerCase()===email);
-  if(ex){ ex.name=name; ex.username=username; ex.uid=uid; ex.designations=desig; ex.profile=Object.assign({},ex.profile,profile); }
-  else STAFF_CONFIG.push({name:name,email:email,username:username,uid:uid,added:true,designations:desig,profile:profile});
+  const profile={}; PROFILE_KEYS.forEach(k=>profile[k]=(opts.profile&&opts.profile[k])||'');
+  if(!profile.fullName)profile.fullName=name;
+  profile.email=email; profile.position=desig[0];
+  const ex=STAFF_CONFIG.find(x=>(x.email||'').toLowerCase()===email)
+        || STAFF_CONFIG.find(x=>String(x.name||'').toLowerCase()===name.toLowerCase()&&!x.uid);
+  if(ex){ ex.name=name; ex.email=email; ex.username=username; ex.uid=uid; ex.designations=desig; ex.level=level; ex.profile=Object.assign({},ex.profile,profile); }
+  else STAFF_CONFIG.push({name:name,email:email,username:username,uid:uid,added:true,designations:desig,level:level,profile:profile});
   await saveStaffConfig();
+  return {email:email,uid:uid,level:level,designation:desig[0]};
+ }finally{ if(secondary){ try{ await secondary.delete(); }catch(e){} } }
+}
+async function createStaffUser(){
+ if(ownerViewOnly()) return;
+ try{
+  const r=await createStaffUserCore({
+   username:document.getElementById('cuUsername')?.value||'',
+   name:document.getElementById('cuName')?.value||'',
+   pass:document.getElementById('cuPassword')?.value||'',
+   designation:document.getElementById('cuDesignation')?.value||'',
+   level:document.getElementById('cuLevel')?.value||''});
   document.getElementById('cuUsername').value='';document.getElementById('cuName').value='';document.getElementById('cuPassword').value='';
-  const cd=document.getElementById('cuDesignation'); if(cd)cd.value='';
+  ['cuDesignation','cuLevel'].forEach(id=>{const el=document.getElementById(id); if(el)el.value='';});
   renderStaffList();
-  showToast('✅ User created: '+email+' ('+desig.join(' + ')+')');
+  showToast('✅ User created: '+r.email+' ('+r.designation+' • Level: '+r.level+')');
  }catch(e){
   console.error(e);
-  showToast(e.code==='auth/email-already-in-use'?'Username already exists':'Could not create user. Check details and try again');
- }finally{ if(secondary){ try{ await secondary.delete(); }catch(e){} } }
+  showToast(e.code==='auth/email-already-in-use'?'Username already exists':(e.message&&!/VIEW ONLY/.test(e.message)?e.message:'Could not create user. Check details and try again'));
+ }
 }
 
 
@@ -1549,7 +1630,7 @@ function renderAttendance(){
  const mine=day[attKey(HOME_EMAIL)];
  const me=document.getElementById('attMine');
  if(me) me.textContent=mine?('Your status today: '+(mine.status==='PRESENT'?'✅ PRESENT':'🏖️ LEAVE')):'You have not marked today yet';
- const isAdmin=CURRENT_ROLE==='admin';
+ const isAdmin=CURRENT_ROLE==='admin'&&CURRENT_LEVEL!=='Owner';
  const badge=st=>st==='PRESENT'
   ?'<span class="px-3 py-1 rounded-full text-xs font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">✅ PRESENT</span>'
   :st==='LEAVE'
@@ -1574,6 +1655,7 @@ function renderAttendance(){
 }
 async function markAttendance(status){ return markAttendanceFor(HOME_EMAIL,CURRENT_STAFF,status); }
 async function markAttendanceFor(email,name,status){
+ if(ownerViewOnly()) return;
  if(!email){ showToast('Login first'); return; }
  if(!DB) initFirebase();
  const today=attToday(), month=today.slice(0,7), key=attKey(email);
@@ -1596,7 +1678,7 @@ const PROFILE_FIELDS=[
  ['fullName','Full Name (as per Passport)','text','1. Personal Details'],['dob','Date of Birth / Age','date'],['nationality','Nationality','select:India,Pakistan,Bangladesh,Nepal,Sri Lanka,Philippines,Indonesia,Egypt,Ethiopia,Kenya,Uganda,Nigeria,Ghana,Myanmar,China,Vietnam,Thailand,Afghanistan,Sudan,Yemen,Jordan,Syria,Lebanon,Morocco,United Arab Emirates,Other'],['marital','Marital Status','select:Single,Married'],['languages','Languages Known','text'],
  ['uaeMobile','UAE Mobile','tel','2. Contact Details'],['whatsapp','WhatsApp Number','tel'],['email','Email ID','email'],['homeCode','Home Country Code','text'],['homeMobile','Home Country Mobile Number','tel'],['homeAddress','Home Country Address','text'],['emergencyUae','Emergency Contact UAE','text'],['emergencyHome','Emergency Contact Home','text'],
  ['passport','Passport Number (optional)','text','3. Documents & Visa'],['passportExpiry','Passport Expiry Date','date'],['emiratesId','Emirates ID Number (optional)','text'],['eidExpiry','Emirates ID Expiry Date','date'],['visaStatus','Current Visa Status','select:Visit,Cancelled,Own,Family,Golden Visa'],['visaExpiry','Visa Expiry Date','date'],['uid','Unified Number / UID (optional)','text'],['joining','Notice Period / Joining Date','text'],
- ['position','Designation','select:Admin,Manager,Cashier,Salesman,Delivery Boy,Store Keeper,Butcher,Fisher,Vegetable Section,Cosmetic Section,Accountant,Staff,Accountant + Admin,Cashier + Delivery Boy','4. Job & Experience Details'],['education','Highest Educational Qualification','text'],['experience','Previous Work Experience','text'],['skills','Skills','text'],['reference','Reference','text']];
+ ['position','Designation','select:Admin,Manager,Cashier,Salesman,Delivery Boy,Store Keeper,Butcher,Fisher,Vegetable Section,Cosmetic Section,Accountant,Staff','4. Job & Experience Details'],['education','Highest Educational Qualification','text'],['experience','Previous Work Experience','text'],['skills','Skills','text'],['reference','Reference','text']];
 let MY_PROFILE_REQUEST=null, MY_APPROVED_PROFILE=null, PROFILE_BUSY=false;
 function profileRequestId(){ return 'staff-profile-request-'+(CURRENT_UID||HOME_EMAIL.replace(/[^a-z0-9]/gi,'-')); }
 function approvedStaffRecord(){
@@ -1631,6 +1713,11 @@ function renderProfileHome(){
   if(pending)status='<button class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d">⏳ PENDING APPROVAL</button>';
   else if(req&&req.status==='approved')status='<button class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">✅ APPROVED</button>';
   else if(req&&req.status==='rejected')status='<button class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">❌ REJECTED</button>';
+  if(CURRENT_LEVEL==='Owner'){
+    home.innerHTML='<div class="w-full py-3.5 rounded-full font-black tracking-wide text-center" style="background:#fef3c7;color:#92400e;border:2px solid #f59e0b">👁 VIEW ONLY</div>'
+      +(created?'<button onclick="toggleProfileView()" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">👤 VIEW PROFILE</button>'+status:'<div class="text-center text-sm text-slate-400 py-2">No profile saved yet.</div>');
+    return;
+  }
   home.innerHTML=created
     ? '<button onclick="toggleProfileView()" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">👤 VIEW PROFILE</button>'+status
     : '<button onclick="toggleProfileEdit(true)" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">➕ CREATE PROFILE</button>';
@@ -1642,6 +1729,7 @@ function toggleProfileView(){
     const p=(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.status==='pending'&&MY_PROFILE_REQUEST.profile)||MY_APPROVED_PROFILE||(MY_PROFILE_REQUEST&&MY_PROFILE_REQUEST.profile);
     document.getElementById('profileApproved').innerHTML=profileSummary(p);
     document.getElementById('profileEditForm').classList.add('hidden');
+    const eb=v.querySelector('button'); if(eb) eb.style.display=CURRENT_LEVEL==='Owner'?'none':'';
   }
   v.classList.toggle('hidden',!show);
 }
@@ -1654,11 +1742,11 @@ async function loadMyProfile(){
     const doc=await DB.collection('pettycash').doc(profileRequestId()).get();
     MY_PROFILE_REQUEST=doc.exists?doc.data():null;
     renderProfileHome(); updateProfileBadge();
-    if(CURRENT_ROLE==='admin') loadProfileRequests('profileAdminQueue');
-    else { const q=document.getElementById('profileAdminQueue'); if(q)q.innerHTML=''; }
+    { const q=document.getElementById('profileAdminQueue'); if(q)q.innerHTML=''; }
   }catch(e){ showToast('Could not load profile. Check internet and try again.'); }
 }
 function toggleProfileEdit(force){
+  if(force&&ownerViewOnly()) return;
   const form=document.getElementById('profileEditForm'); if(!form)return;
   const show=force!==undefined?force:form.classList.contains('hidden');
   if(show){
@@ -1671,6 +1759,7 @@ function toggleProfileEdit(force){
   }else form.classList.add('hidden');
 }
 async function submitProfileRequest(){
+  if(ownerViewOnly())return;
   if(PROFILE_BUSY||!canOpenStaffProfile())return;
   const profile={}; PROFILE_KEYS.forEach(k=>profile[k]=(document.getElementById('sp_'+k)?.value||'').trim());
   if(!profile.fullName){showToast('Enter Full Name');return;}
@@ -1719,6 +1808,7 @@ async function loadProfileRequests(targetId){
   }catch(e){el.innerHTML='<div class="text-sm text-red-400">Could not load profile requests.</div>';}
 }
 async function reviewProfileRequest(id,approve,btn){
+  if(ownerViewOnly())return;
   if(PROFILE_BUSY||CURRENT_ROLE!=='admin')return; PROFILE_BUSY=true;
   if(btn){btn.disabled=true;btn.textContent='⏳ PLEASE WAIT…';}
   try{
@@ -1737,10 +1827,165 @@ async function reviewProfileRequest(id,approve,btn){
     }
     await ref.set({status:approve?'approved':'rejected',reviewedAt:Date.now(),reviewedBy:HOME_EMAIL},{merge:true});
     showToast(approve?'✅ Profile approved and saved':'❌ Profile request rejected');
-    await loadProfileRequests('adminProfileQueue'); await loadProfileRequests('profileAdminQueue');
+    await loadProfileRequests('adminProfileQueue'); refreshNotifBadge();
     if(!document.getElementById('profileScreen').classList.contains('hidden')) loadMyProfile();
   }catch(e){showToast('Could not review request. Try again.');}
   finally{PROFILE_BUSY=false;}
+}
+
+
+/* ===== NEW STAFF PROFILE (public, login page) -> admin creates ID =====
+   Submit writes pettycash/new-staff-request-<ts>-<random> and appends
+   its id to pettycash/new-staff-request-index. No account is created.
+   Duplicate name/mobile (existing staff or pending request) warns
+   first; tapping SEND ANYWAY still sends. Admin approves inside
+   Admin > Staff Management > NEW STAFF REQUEST. */
+let NS_DUP_CONFIRMED=false, NS_BUSY=false;
+function designationOptionsHtml(sel){
+  return '<option value="">Select designation</option>'+DESIGNATIONS.map(d=>'<option '+(d===sel?'selected':'')+'>'+escHtml(d)+'</option>').join('');
+}
+function levelOptionsHtml(sel){
+  return '<option value="">Select user level</option>'+USER_LEVELS.map(l=>'<option '+(l===sel?'selected':'')+'>'+l+'</option>').join('');
+}
+function buildNewStaffFields(){
+  const el=document.getElementById('nsFields'); if(!el||el.innerHTML) return;
+  el.innerHTML=PROFILE_FIELDS.map(f=>{
+    const head=f[3]?'<div class="font-black text-emerald-500 text-sm pt-3">'+escHtml(f[3])+'</div>':'';
+    let input='';
+    if(f[2].startsWith('select:')){
+      const opts=f[2].slice(7).split(',');
+      input='<select id="ns_'+f[0]+'" class="w-full bg-slate-700 text-white rounded-xl px-3 py-2.5 outline-none text-sm"><option value="">Select</option>'+opts.map(o=>'<option>'+escHtml(o)+'</option>').join('')+'</select>';
+    }else input='<input id="ns_'+f[0]+'" type="'+f[2]+'" '+(f[0]==='uaeMobile'?'inputmode="numeric" maxlength="10" placeholder="050 / 052 / 055 / 058..."':'')+' class="w-full bg-slate-700 text-white rounded-xl px-3 py-2.5 outline-none text-sm">';
+    return head+'<label class="block text-[11px] font-bold mt-1.5" style="opacity:.7">'+escHtml(f[1])+'</label>'+input;
+  }).join('');
+}
+function toggleNewStaffForm(force){
+  const f=document.getElementById('newStaffForm'); if(!f) return;
+  const show=force!==undefined?force:f.classList.contains('hidden');
+  if(show){ buildNewStaffFields(); NS_DUP_CONFIRMED=false;
+    const w=document.getElementById('nsWarn'); if(w)w.classList.add('hidden');
+    const b=document.getElementById('nsSubmitBtn'); if(b)b.textContent='SEND STAFF PROFILE';
+    f.classList.remove('hidden'); f.scrollIntoView({behavior:'smooth'});
+  }else f.classList.add('hidden');
+}
+function nsMobileKey(m){ return String(m||'').replace(/\D/g,'').replace(/^971/,'').replace(/^0/,''); }
+async function fetchNewStaffRequests(){
+  if(!DB) initFirebase();
+  const idx=await DB.collection('pettycash').doc('new-staff-request-index').get();
+  const ids=(idx.exists&&idx.data().ids)||[];
+  const out=[];
+  for(const id of ids){ const d=await DB.collection('pettycash').doc(id).get(); if(d.exists)out.push({id:id,...d.data()}); }
+  return out.sort((x,y)=>(y.submittedAt||0)-(x.submittedAt||0));
+}
+async function submitNewStaffRequest(){
+  if(NS_BUSY) return;
+  const profile={}; PROFILE_KEYS.forEach(k=>profile[k]=(document.getElementById('ns_'+k)?.value||'').trim());
+  if(!profile.fullName){ showToast('Enter Full Name'); return; }
+  const uae=profile.uaeMobile.replace(/\s/g,'');
+  if(uae&&!/^05[0258]\d{7}$/.test(uae)){ showToast('UAE mobile must start with 050/052/055/058 (10 digits)'); return; }
+  profile.uaeMobile=uae;
+  NS_BUSY=true; const sb=document.getElementById('nsSubmitBtn'); if(sb)sb.disabled=true;
+  try{
+    if(!DB) initFirebase();
+    if(!NS_DUP_CONFIRMED){
+      const nameKey=profile.fullName.trim().toLowerCase(), mobKey=nsMobileKey(uae||profile.whatsapp);
+      let dup='';
+      try{
+        await loadStaffConfig();
+        const hit=(STAFF_CONFIG||[]).find(x=>String(x.name||'').trim().toLowerCase()===nameKey
+          ||(mobKey&&[x.profile&&x.profile.uaeMobile,x.profile&&x.profile.whatsapp].some(m=>nsMobileKey(m)===mobKey)));
+        if(hit) dup='existing staff "'+(hit.name||profile.fullName)+'"';
+      }catch(e){}
+      if(!dup){
+        try{
+          const pend=(await fetchNewStaffRequests()).filter(r=>r.status==='pending');
+          const hit=pend.find(r=>String((r.profile&&r.profile.fullName)||r.name||'').trim().toLowerCase()===nameKey
+            ||(mobKey&&[r.profile&&r.profile.uaeMobile,r.profile&&r.profile.whatsapp].some(m=>nsMobileKey(m)===mobKey)));
+          if(hit) dup='a pending new staff request for "'+((hit.profile&&hit.profile.fullName)||hit.name||profile.fullName)+'"';
+        }catch(e){}
+      }
+      if(dup){
+        NS_DUP_CONFIRMED=true;
+        const w=document.getElementById('nsWarn');
+        if(w){ w.textContent='⚠️ Duplicate warning: this name/mobile matches '+dup+'. Check before sending. Tap SEND ANYWAY only if this is a different person.'; w.classList.remove('hidden'); }
+        if(sb)sb.textContent='⚠️ SEND ANYWAY';
+        showToast('⚠️ Duplicate warning - check, then SEND ANYWAY if correct');
+        return;
+      }
+    }
+    const id='new-staff-request-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+    await DB.collection('pettycash').doc(id).set({profile:profile,name:profile.fullName,mobile:uae||profile.whatsapp||'',status:'pending',submittedAt:Date.now(),reviewedAt:0,reviewedBy:''});
+    const idxRef=DB.collection('pettycash').doc('new-staff-request-index');
+    await DB.runTransaction(async tx=>{ const d=await tx.get(idxRef); const ids=(d.exists&&d.data().ids)||[]; if(!ids.includes(id))ids.push(id); tx.set(idxRef,{ids:ids}); });
+    PROFILE_KEYS.forEach(k=>{const el=document.getElementById('ns_'+k); if(el)el.value='';});
+    toggleNewStaffForm(false);
+    showToast('✅ Staff profile sent. Admin will create your login ID.');
+  }catch(e){ console.error(e); showToast('Could not send staff profile. Try again.'); }
+  finally{ NS_BUSY=false; if(sb)sb.disabled=false; }
+}
+async function loadNewStaffRequests(){
+  const el=document.getElementById('newStaffQueue'); if(!el||CURRENT_ROLE!=='admin')return;
+  try{
+    const reqs=(await fetchNewStaffRequests()).filter(r=>r.status==='pending');
+    if(!reqs.length){ el.innerHTML='<div class="text-sm text-slate-400 py-1">No new staff requests.</div>'; return; }
+    el.innerHTML=reqs.map(r=>{
+      const p=r.profile||{};
+      const suggest=String(p.fullName||r.name||'').trim().toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9._-]/g,'');
+      const desig=parseDesignations(p.position)[0]||'';
+      return '<div class="bg-slate-800 border border-emerald-500/50 rounded-2xl p-3 mb-2">'
+        +'<div class="font-black">🆕 '+escHtml(p.fullName||r.name||'New staff')+' <span class="text-amber-400 text-xs">⏳ PENDING</span></div>'
+        +'<div class="text-[11px] text-slate-400">'+(r.submittedAt?new Date(r.submittedAt).toLocaleString():'')+'</div>'
+        +'<div class="mt-2 text-sm text-slate-300">'+profileSummary(p)+'</div>'
+        +'<div class="font-black text-sm pt-3">✅ APPROVE - CREATE USER ID</div>'
+        +'<label class="block text-[11px] font-bold text-slate-400 mt-1">Username (login ID)</label>'
+        +'<div class="flex items-center gap-1"><input id="nsr_user_'+r.id+'" value="'+escHtml(suggest)+'" autocomplete="off" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><span class="text-xs font-bold text-slate-400">@wellmartdip.com</span></div>'
+        +'<label class="block text-[11px] font-bold text-slate-400 mt-1.5">Designation (label only)</label>'
+        +'<select id="nsr_desig_'+r.id+'" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold">'+designationOptionsHtml(desig)+'</select>'
+        +'<label class="block text-[11px] font-bold text-slate-400 mt-1.5">User Level (rights come from level)</label>'
+        +'<select id="nsr_level_'+r.id+'" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold">'+levelOptionsHtml('Staff')+'</select>'
+        +'<label class="block text-[11px] font-bold text-slate-400 mt-1.5">Temporary Password (staff must change at first login)</label>'
+        +'<input id="nsr_pass_'+r.id+'" type="text" placeholder="Temporary password" autocomplete="off" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">'
+        +'<div class="flex gap-2 mt-3"><button onclick="approveNewStaffRequest(\''+r.id+'\',this)" class="flex-1 py-2.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-xs">➕ CREATE USER ID</button>'
+        +'<button onclick="rejectNewStaffRequest(\''+r.id+'\',this)" class="flex-1 py-2.5 rounded-full bg-red-100 text-red-800 border border-red-300 font-black text-xs">❌ REJECT</button></div></div>';
+    }).join('');
+  }catch(e){ console.error(e); el.innerHTML='<div class="text-sm text-red-400">Could not load new staff requests.</div>'; }
+}
+async function approveNewStaffRequest(id,btn){
+  if(ownerViewOnly())return;
+  if(PROFILE_BUSY||CURRENT_ROLE!=='admin')return; PROFILE_BUSY=true;
+  if(btn){btn.disabled=true;btn.textContent='⏳ PLEASE WAIT…';}
+  try{
+    if(!DB)initFirebase();
+    const ref=DB.collection('pettycash').doc(id); const doc=await ref.get();
+    if(!doc.exists||doc.data().status!=='pending'){ showToast('Request already reviewed'); return; }
+    const r=doc.data(), p=r.profile||{};
+    const created=await createStaffUserCore({
+      username:document.getElementById('nsr_user_'+id)?.value||'',
+      name:p.fullName||r.name||'',
+      pass:document.getElementById('nsr_pass_'+id)?.value||'',
+      designation:document.getElementById('nsr_desig_'+id)?.value||'',
+      level:document.getElementById('nsr_level_'+id)?.value||'',
+      profile:p});
+    await ref.set({status:'approved',username:created.email,level:created.level,designation:created.designation,reviewedAt:Date.now(),reviewedBy:HOME_EMAIL},{merge:true});
+    showToast('✅ User ID created: '+created.email+' (Level: '+created.level+')');
+    await loadNewStaffRequests(); renderStaffList(); refreshNotifBadge();
+  }catch(e){
+    console.error(e);
+    showToast(e.code==='auth/email-already-in-use'?'Username already exists':(e.message&&!/VIEW ONLY/.test(e.message)?e.message:'Could not create user ID. Try again.'));
+    if(btn){btn.disabled=false;btn.textContent='➕ CREATE USER ID';}
+  }finally{ PROFILE_BUSY=false; }
+}
+async function rejectNewStaffRequest(id,btn){
+  if(ownerViewOnly())return;
+  if(PROFILE_BUSY||CURRENT_ROLE!=='admin')return; PROFILE_BUSY=true;
+  if(btn){btn.disabled=true;btn.textContent='⏳ PLEASE WAIT…';}
+  try{
+    if(!DB)initFirebase();
+    await DB.collection('pettycash').doc(id).set({status:'rejected',reviewedAt:Date.now(),reviewedBy:HOME_EMAIL},{merge:true});
+    showToast('❌ New staff request rejected');
+    await loadNewStaffRequests(); refreshNotifBadge();
+  }catch(e){ showToast('Could not reject request. Try again.'); if(btn)btn.disabled=false; }
+  finally{ PROFILE_BUSY=false; }
 }
 
 /* First-login forced password change */
@@ -2102,22 +2347,18 @@ function designationsForName(name){
 const CASH_TABS_ALL=['main','income','bank','counter','close'];
 function dailySaleTabsForUser(name,designations){
   const rec=staffRecordForName(name);
-  const explicit=rec&&(rec.dailySaleTabs||rec.cashTabs);
-  if(Array.isArray(explicit)){
-    const tabs=CASH_TABS_ALL.filter(t=>explicit.includes(t));
-    if(tabs.length) return tabs;
-  }
-  const perms=rec&&rec.permissions;
-  if(perms&&['cashMain','cashOther','cashBank','cashCounter','cashClose'].some(k=>perms[k]!==undefined)){
-    const map={main:'cashMain',income:'cashOther',bank:'cashBank',counter:'cashCounter',close:'cashClose'};
-    const tabs=CASH_TABS_ALL.filter(t=>perms[map[t]]===true);
-    if(tabs.length) return tabs;
-  }
+  // Level governs (z178): Cashier = Payments + Close Counter only,
+  // Admin/Owner = all tabs, Delivery/Staff = no Daily Sale tabs.
+  let level=rec?levelForStaffRecord(rec,name):'';
+  if(CURRENT_LEVEL&&String(name||'').trim().toLowerCase()===String(CURRENT_STAFF||'').trim().toLowerCase()) level=CURRENT_LEVEL;
+  if(!level&&!rec) level=levelForIdentity('',name,null);
+  if(level==='Admin'||level==='Owner') return [...CASH_TABS_ALL];
+  if(level==='Cashier') return ['main','counter'];
+  if(level) return [];
+  // Combined designation, no level: old designation logic.
   const desig=designations&&designations.length?designations:designationsForName(name);
   if(desig.some(d=>['Admin','Manager','Accountant'].includes(d))) return [...CASH_TABS_ALL];
   if(desig.includes('Cashier')) return ['main','counter'];
-  const n=String(name||'').trim().toLowerCase();
-  if(n==='sruthi'||n==='faroon') return ['main','counter'];
   if(desig.length) return ['main','counter'];
   return [...CASH_TABS_ALL];
 }
@@ -5522,6 +5763,7 @@ async function guardTestModeEntry(){
   }
 }
 function toggleTestMode(){
+  if(ownerViewOnly()) return;
   if(adminViewBlocked()) return;
   if(!testModeAdmin()){ showToast('TEST MODE is admin only'); return; }
   const turningOn=!TEST_MODE.on;
@@ -5569,6 +5811,7 @@ function toggleTestMode(){
 }
 
 async function saveCash(){
+  if(ownerViewOnly()) throw new Error('VIEW ONLY');
   await guardTestModeEntry();
   if(Array.isArray(CASH.incomes)) CASH.income=incomeCashTotal();
   recomputeShifts();
@@ -5658,7 +5901,6 @@ function cashTabAllowed(t){
   const ctx=adminShiftContext();
   if(ctx) return dailySaleTabsForUser(ctx.name).includes(t);
   if(isAdminLike()) return true;
-  if(HOME_EMAIL==='sruthi@wellmartdip.com') return t==='main'||t==='counter';
   return dailySaleTabsForUser(CURRENT_STAFF,CURRENT_DESIGNATIONS).includes(t);
 }
 function applyCashTabPermissions(){
@@ -7918,7 +8160,7 @@ async function fetchNotificationItems(){
   const dbOk=!!initFirebase();
   const getDoc=id=>dbOk?DB.collection('pettycash').doc(id).get():Promise.reject(new Error('No connection'));
   const docIds=['notifications','crm-feedback','customer-orders','staff-profile-request-index',
-    ...NOTIF_SHOP_BIZS.map(b=>b.doc),...NOTIF_SHOP_BIZS.map(b=>b.index)];
+    ...NOTIF_SHOP_BIZS.map(b=>b.doc),...NOTIF_SHOP_BIZS.map(b=>b.index),'new-staff-request-index'];
   const settled=await Promise.allSettled([...docIds.map(getDoc),fetchAppUpdateNotif()]);
   const dataOf=i=>{
     const r=settled[i];
@@ -7960,6 +8202,22 @@ async function fetchNotificationItems(){
     }).filter(Boolean);
   }catch(e){ console.error(e); }
 
+  // 2b) Pending NEW STAFF requests (public CREATE STAFF PROFILE).
+  let newStaffReqs=[];
+  try{
+    const ids=Array.isArray(dataOf(10).ids)?dataOf(10).ids.filter(id=>typeof id==='string'&&id):[];
+    const reqDocs=await Promise.allSettled(ids.map(getDoc));
+    newStaffReqs=reqDocs.map((r,i)=>{
+      if(r.status!=='fulfilled'||!r.value||!r.value.exists) return null;
+      const req=r.value.data()||{};
+      if(req.status!=='pending') return null;
+      return {_kind:'new-staff-request',id:ids[i],
+        name:(req.profile&&req.profile.fullName)||req.name||'',
+        mobile:req.mobile||(req.profile&&req.profile.uaeMobile)||'',
+        t:Number(req.submittedAt||0)};
+    }).filter(Boolean);
+  }catch(e){ console.error(e); }
+
   // 3) Offers expiring within 24h + 4) live items without a photo,
   //    one grouped card each across Market / Cafe / Gadgets.
   const now=Date.now(),expiring=[],noPhoto=[];
@@ -7990,18 +8248,19 @@ async function fetchNotificationItems(){
   // Complaints / profile requests sort by time desc mixed with the
   // stored types; grouped + app-update cards stay at the end.
   const endRank=x=>x._kind==='offer-expiring'?1:x._kind==='no-photo'?2:x._kind==='app-update'?3:0;
-  return [...sup,...fb,...complaints,...profileReqs,...grouped]
+  return [...sup,...fb,...complaints,...profileReqs,...newStaffReqs,...grouped]
     .sort((a,b)=>(endRank(a)-endRank(b))||(Number(b.t||0)-Number(a.t||0)));
 }
-function openNotifProfileRequests(){
+function openNotifStaffQueue(queueId){
   openSection('admin');
   const adm=document.getElementById('adminScreen');
   if(!adm||adm.classList.contains('hidden')) return;
-  ADMIN_OPEN_SECTION='';
-  toggleAdminSection('requests');
-  const sec=document.getElementById('adminSecRequestsBtn');
+  if(ADMIN_OPEN_SECTION!=='staff'){ ADMIN_OPEN_SECTION=''; toggleAdminSection('staff'); }
+  const sec=document.getElementById(queueId);
   if(sec) setTimeout(()=>sec.scrollIntoView({behavior:'smooth',block:'start'}),80);
 }
+function openNotifProfileRequests(){ openNotifStaffQueue('adminProfileQueue'); }
+function openNotifNewStaffRequests(){ openNotifStaffQueue('newStaffQueue'); }
 let NOTIF_BADGE_BUSY=false;
 async function refreshNotifBadge(){
   if(!notifAdminAllowed()){ paintNotifBadge(0); return; }
@@ -8051,6 +8310,16 @@ function notifCardHtml(x){
       +when
       +'<button type="button" onclick="openNotifProfileRequests()" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">📝 OPEN UPDATE REQUEST</button>'
       +clearsNote('Approve or reject the request - this card clears automatically.')
+      +'</div>';
+  }
+  if(x._kind==='new-staff-request'){
+    return '<div class="bg-slate-800 border border-emerald-500/50 rounded-2xl p-3">'
+      +'<div class="font-black text-sm">🆕 NEW STAFF REQUEST</div>'
+      +'<div class="font-black mt-1">'+escHtml(x.name||'New staff')+'</div>'
+      +(x.mobile?'<div class="text-sm font-bold text-slate-300">📱 '+escHtml(x.mobile)+'</div>':'')
+      +when
+      +'<button type="button" onclick="openNotifNewStaffRequests()" class="w-full mt-3 py-2.5 rounded-full font-black text-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">🆕 OPEN NEW STAFF REQUEST</button>'
+      +clearsNote('Create the user ID or reject the request in Staff Management - this card clears automatically.')
       +'</div>';
   }
   if(x._kind==='offer-expiring'){
@@ -8157,6 +8426,7 @@ async function loadNotifications(){
   }
 }
 async function markNotifDone(kind,encId,btn){
+  if(ownerViewOnly()) return;
   const id=decodeURIComponent(encId||'');
   if(btn) btn.disabled=true;
   try{
@@ -10473,6 +10743,7 @@ function renderOrders(){
 }
 function loggedOrderer(){ return CURRENT_STAFF||(CURRENT_ROLE==='admin'?'Muhsin':''); }
 async function openPlaceOrder(){
+  if(ownerViewOnly()) return;
   if(!LIST.length){ showToast('List is empty'); return; }
   if(!loggedOrderer()){ showToast('Login first'); return; }
   document.getElementById('poSupplier').value='';
@@ -10501,6 +10772,7 @@ function sameItem(a,b){
 }
 function isActiveOrder(o){ return o.status==='ordered' || (o.status==='pending' && effectiveMarker(o)!=='notreceived'); }
 async function saveListOnline(nameArg,supplierArg){
+  if(ownerViewOnly()) return;
   if(PLACING) return; PLACING=true;
   try{ await saveListOnlineInner(nameArg,supplierArg); } finally { PLACING=false; }
 }
@@ -10533,6 +10805,7 @@ async function saveListOnlineInner(nameArg,supplierArg){
 }
 function closeDup(){ const m=document.getElementById('dupModal'); m.classList.add('hidden'); m.classList.remove('flex'); PENDING_ORDER=null; }
 async function dupChoice(mode){
+  if(ownerViewOnly()) return;
   if(!PENDING_ORDER) return;
   const {name,supplier,dupIdx,existingIds}=PENDING_ORDER;
   closeDup();
@@ -10554,6 +10827,7 @@ async function dupChoice(mode){
   }
 }
 async function writeOrder(name,supplier){
+  if(ownerViewOnly()) return;
   supplier=(supplier||'').trim();
   try{
     const counterRef=DB.collection('pettycash').doc('order-counter');
@@ -10577,6 +10851,7 @@ async function writeOrder(name,supplier){
   }catch(e){ console.error(e); showToast('Could not save. Try again'); }
 }
 function orderQty(id,delta){
+  if(ownerViewOnly()) return;
   const o=ORDERS.find(x=>x.id===id); if(!o) return;
   const qty=(o.qty||1)+delta;
   if(qty<=0){ deleteOrder(id); return; }
@@ -10584,22 +10859,26 @@ function orderQty(id,delta){
 }
 function setStockSel(id,val){ STOCK_SEL[id]=val; renderOrders(); }
 function reOrderItem(id){
+  if(ownerViewOnly()) return;
   const cur=ORDERS.find(x=>x.id===id);
   DB.collection('orders').doc(id).update({status:'pending',marker:'new',badge:cur?badgeOf(cur):'',reordered:true,noStockSince:0,escalated:false,supplier:'',updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:CURRENT_STAFF||CURRENT_ROLE,action:'re order'})});
   showToast('✅ Re-ordered as new');
 }
 function receivedItem(id){
+  if(ownerViewOnly()) return;
   DB.collection('orders').doc(id).update({status:'received',marker:'',badge:'',reordered:false,noStockSince:0,escalated:false,receivedAt:Date.now(),updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:loggedOrderer()||CURRENT_ROLE,action:'received'})});
   showToast('✅ Received');
 }
 function notReceivedItem(id){
+  if(ownerViewOnly()) return;
   DB.collection('orders').doc(id).update({status:'pending',marker:'notreceived',badge:'notreceived',noStockSince:0,escalated:false,supplier:'',updatedAt:Date.now(),
     history:firebase.firestore.FieldValue.arrayUnion({t:Date.now(),by:loggedOrderer()||CURRENT_ROLE,action:'not received'})});
   showToast('🔴 Marked as not received');
 }
 function deleteOrder(id){
+  if(ownerViewOnly()) return;
   confirmEdit('Delete this item?',async()=>{ DB.collection('orders').doc(id).delete(); });
 }
 /* ===== ORDER STATUS (Item View, below MY LIST) + ORDER HISTORY (Utility) ===== */
@@ -10665,6 +10944,7 @@ function renderOrderStatus(){
       :'<div class="text-center text-slate-400 text-sm py-6">No '+(ORDER_STATUS_TAB==='placed'?'placed':'pending')+' items</div>');
 }
 async function addPendingToList(id){
+  if(ownerViewOnly()) return;
   const o=ORDERS.find(x=>x.id===id); if(!o||!DB) return;
   const qty=Number(o.qty)||1;
   const bc=String(o.barcode||'').trim(), nm=String(o.name||'').trim().toUpperCase();
@@ -10685,6 +10965,7 @@ async function addPendingToList(id){
   catch(e){ console.error(e); showToast('Added to MY LIST, but pending item could not be cleared'); }
 }
 function clearPendingItem(id){
+  if(ownerViewOnly()) return;
   const o=ORDERS.find(x=>x.id===id); if(!o||!DB) return;
   confirmEdit('Clear this item? '+(o.name||''),async()=>{
     try{ await DB.collection('orders').doc(id).delete();
@@ -10728,6 +11009,7 @@ function updateAssignBtn(){
     : 'background:#dcfce7;color:#166534;border:1px solid #86efac');
 }
 async function assignSelected(){
+  if(ownerViewOnly()) return;
   if(CURRENT_ROLE!=='admin'){ showToast('Admin only'); return; }
   const supplier=(document.getElementById('supplierName').value||'').trim();
   const singleId=singleNoStockId();

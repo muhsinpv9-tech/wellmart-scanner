@@ -199,6 +199,15 @@ button:active{filter:brightness(1.25)}
     <div id="homeLoginErr" class="hidden text-xs font-bold mt-3 text-center"></div>
     <div id="homeLoginMsg" class="hidden text-xs font-bold mt-3 text-center"></div>
     <button id="homeLoginBtn" onclick="homeLogin()" class="w-full mt-6 py-3.5 rounded-2xl font-black tracking-widest">LOGIN</button>
+    <button type="button" onclick="toggleNewStaffForm()" class="w-full mt-3 py-3.5 rounded-2xl font-black tracking-widest" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">➕ CREATE STAFF PROFILE</button>
+    <div id="newStaffForm" class="hidden mt-4 text-left" oninput="NS_DUP_CONFIRMED=false">
+      <div class="font-black text-center tracking-wide">CREATE STAFF PROFILE</div>
+      <div class="text-[11px] text-center" style="opacity:.75">Fill your profile and send. Admin will check and create your login ID. No account is created now.</div>
+      <div id="nsFields"></div>
+      <div id="nsWarn" class="hidden text-xs font-black mt-2" style="color:#b45309"></div>
+      <button id="nsSubmitBtn" type="button" onclick="submitNewStaffRequest()" class="w-full mt-3 py-3.5 rounded-full font-black tracking-wide" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">SEND STAFF PROFILE</button>
+      <button type="button" onclick="toggleNewStaffForm(false)" class="w-full mt-2 py-3 rounded-full font-black tracking-wide" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">CANCEL</button>
+    </div>
   </div>
   <div id="homeUser" class="hidden w-full max-w-sm mb-4 flex items-center justify-between rounded-2xl px-4 py-3"><span class="font-black text-sm">WELLMART</span><span class="flex gap-2"><button type="button" onclick="startRefreshSpin(this);location.reload()" title="Refresh" aria-label="Refresh" class="wmRefresh w-11 h-11 rounded-full font-black text-xl">↻</button><button id="homeLogoutBtn" onclick="homeLogout()" title="Logout" aria-label="Logout" class="w-11 h-11 rounded-full font-black text-xl">⏻</button></span></div>
   <div class="w-full max-w-sm space-y-3">
@@ -209,6 +218,9 @@ button:active{filter:brightness(1.25)}
     <button data-tab="notifications" onclick="openSection('notifications')" class="w-full py-4 rounded-2xl font-black tracking-widest active:scale-[0.98] transition-transform">🔔 NOTIFICATIONS<span id="notifBadge" style="display:none;background:#dc2626;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;margin-left:8px;vertical-align:2px"></span></button>
     <button data-tab="delivery" onclick="openSection('delivery')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">🛵 DELIVERY MANAGEMENT</button>
     <button data-tab="utility" onclick="openSection('utility')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">🧰 UTILITY</button>
+    <button data-tab="profile" onclick="openSection('profile')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">👤 PROFILE</button>
+    <button data-tab="attendance" onclick="openSection('attendance')" class="w-full py-4 rounded-2xl font-black tracking-widest shadow-lg active:scale-[0.98] transition-transform">🗓️ ATTENDANCE</button>
+    <div id="ownerViewLabel" class="hidden w-full py-3 rounded-2xl font-black tracking-widest text-center" style="background:#fef3c7;color:#92400e;border:2px solid #f59e0b">👁 VIEW ONLY</div>
   </div>
   <div id="homeVersion" class="text-center mt-5 text-xs font-bold" style="opacity:.65">Wellmart Manage v2.23<div id="homeUpdateAvail" class="hidden"></div><div>Created By MUHSIN</div></div>
   <script>fetch('app-version.json?t='+Date.now()).then(function(r){return r.json()}).then(function(j){var v=(j&&(j.android||j.ios))||'';if(v&&v!=='2.23'){var e=document.getElementById('homeUpdateAvail');e.textContent='Update Available v'+v;e.classList.remove('hidden');}}).catch(function(){});</script>
@@ -221,14 +233,14 @@ button:active{filter:brightness(1.25)}
     <button data-util="viewonly" onclick="openSection('viewonly')" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#dcfce7;color:#166534;border:1px solid #86efac">👁 ITEM VIEW ONLY</button>
     <button data-util="check" onclick="openSection('check')" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">🔎 ITEM CHECK</button>
     <button data-util="customer" onclick="openSection('customer')" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#e2e8f0;color:#334155;border:1px solid #cbd5e1">👁️ CUSTOMER PREVIEW</button>
-    <button onclick="openAttendance()" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d">🗓️ ATTENDANCE</button>
-    <button onclick="openOrderHistory()" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🧾 ORDER HISTORY</button>
+    <button data-util="attendance" onclick="openAttendance()" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d">🗓️ ATTENDANCE</button>
+    <button data-util="utility" onclick="openOrderHistory()" class="w-full py-3.5 rounded-full font-black tracking-wide active:scale-[0.98] transition-transform" style="background:#dcfce7;color:#166534;border:1px solid #86efac">🧾 ORDER HISTORY</button>
   </div></div>
 </div>
 
 <!-- ATTENDANCE -->
 <div id="attendanceScreen" class="fixed inset-0 z-[75] bg-slate-900 hidden flex-col">
-  <div class="px-4 pt-4 pb-1 flex items-center gap-3"><button type="button" onclick="backUtility()" title="Back" aria-label="Back" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button><div class="font-black tracking-wide text-xl">🗓️ ATTENDANCE</div></div>
+  <div class="px-4 pt-4 pb-1 flex items-center gap-3"><button type="button" onclick="backFromAttendance()" title="Back" aria-label="Back" class="w-11 h-11 shrink-0 rounded-full font-black text-xl" style="width:44px;height:44px;background:#dcfce7;color:#15803d;border:1px solid #86efac">←</button><div class="font-black tracking-wide text-xl">🗓️ ATTENDANCE</div></div>
   <div class="flex-1 overflow-y-auto p-4"><div class="max-w-3xl mx-auto space-y-3">
     <div id="attDate" class="text-center font-black"></div>
     <div class="flex gap-2">
@@ -356,10 +368,12 @@ button:active{filter:brightness(1.25)}
 <div class="flex items-center gap-1"><input id="cuUsername" placeholder="e.g. rahim" autocomplete="off" class="flex-1 min-w-0 bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm"><span class="text-xs font-bold text-slate-400">@wellmartdip.com</span></div>
 <label class="block text-[11px] font-bold text-slate-400">Name</label><input id="cuName" placeholder="Staff name" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Temporary Password (staff must change at first login)</label><input id="cuPassword" type="text" placeholder="Temporary password" autocomplete="off" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
-<label class="block text-[11px] font-bold text-slate-400">Designation (rights come from designation)</label>
+<label class="block text-[11px] font-bold text-slate-400">Designation (label only)</label>
 <select id="cuDesignation" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold"><option value="">Select designation</option><option>Admin</option><option>Manager</option><option>Cashier</option><option>Salesman</option><option>Delivery Boy</option><option>Store Keeper</option><option>Butcher</option><option>Fisher</option><option>Vegetable Section</option><option>Cosmetic Section</option><option>Accountant</option><option>Staff</option></select>
+<label class="block text-[11px] font-bold text-slate-400">User Level (rights come from level)</label>
+<select id="cuLevel" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold"><option value="">Select user level</option><option>Owner</option><option>Admin</option><option>Delivery</option><option>Cashier</option><option>Staff</option></select>
 <button onclick="createStaffUser()" class="w-full py-3 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">➕ CREATE USER + PROFILE</button>
-<div class="text-[11px] text-slate-400 text-center">User account and staff profile are connected. Rights come from the designation selected.</div>
+<div class="text-[11px] text-slate-400 text-center">User account and staff profile are connected. Designation is a label only; rights come from the User Level selected.</div>
 <div class="border-t border-slate-700 my-2"></div>
 <div class="font-black text-center tracking-wide">EMPLOYEE PROFILE FORM</div>
 <label class="block text-[11px] font-bold text-slate-400">Username</label><input id="newStaffName" placeholder="Username" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
@@ -387,7 +401,8 @@ button:active{filter:brightness(1.25)}
 <label class="block text-[11px] font-bold text-slate-400">Unified Number (UID)</label><input id="pf_uid" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Notice Period / Joining Date</label><input id="pf_joining" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <div class="font-black text-emerald-400 text-sm pt-2">4. Job & Experience Details</div>
-<label class="block text-[11px] font-bold text-slate-400">Designation</label><select id="pf_position" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold"><option value="">Select designation</option><option>Admin</option><option>Manager</option><option>Cashier</option><option>Salesman</option><option>Delivery Boy</option><option>Store Keeper</option><option>Butcher</option><option>Fisher</option><option>Vegetable Section</option><option>Cosmetic Section</option><option>Accountant</option><option>Staff</option><option>Accountant + Admin</option><option>Cashier + Delivery Boy</option></select>
+<label class="block text-[11px] font-bold text-slate-400">Designation</label><select id="pf_position" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold"><option value="">Select designation</option><option>Admin</option><option>Manager</option><option>Cashier</option><option>Salesman</option><option>Delivery Boy</option><option>Store Keeper</option><option>Butcher</option><option>Fisher</option><option>Vegetable Section</option><option>Cosmetic Section</option><option>Accountant</option><option>Staff</option></select>
+<label class="block text-[11px] font-bold text-slate-400">User Level (rights come from level)</label><select id="pf_level" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm font-bold"><option value="">Select user level</option><option>Owner</option><option>Admin</option><option>Delivery</option><option>Cashier</option><option>Staff</option></select>
 <label class="block text-[11px] font-bold text-slate-400">Highest Educational Qualification</label><input id="pf_education" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Previous Work Experience (Company, Role & Duration)</label><input id="pf_experience" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
 <label class="block text-[11px] font-bold text-slate-400">Skills (POS System, Billing, Excel, Customer Service, etc.)</label><input id="pf_skills" type="text" class="w-full bg-slate-700 rounded-xl px-3 py-2.5 outline-none text-sm">
@@ -395,13 +410,12 @@ button:active{filter:brightness(1.25)}
 <button onclick="addStaff()" class="w-full py-3 rounded-full font-black" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">SAVE PROFILE</button>
       </div>
       <div id="staffList" class="space-y-1.5"></div>
+      <button onclick="openStaffProfileFromAdmin()" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">👤 STAFF PROFILE <span id="profileBadge"></span></button>
+      <div class="font-black tracking-wide pt-2">📝 UPDATE REQUEST</div>
+      <div id="adminProfileQueue" class="space-y-2"></div>
+      <div class="font-black tracking-wide pt-2">🆕 NEW STAFF REQUEST</div>
+      <div id="newStaffQueue" class="space-y-2"></div>
       </div>
-      <button id="adminSecProfileBtn" onclick="toggleAdminSection('profile')" class="w-full py-3.5 rounded-full font-black tracking-wide text-left px-4" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">👁 👤 STAFF PROFILE</button>
-      <div id="adminSecProfile" class="hidden space-y-2">
-        <button onclick="openStaffProfileFromAdmin()" class="w-full py-3.5 rounded-full font-black tracking-wide" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">👤 STAFF PROFILE <span id="profileBadge"></span></button>
-      </div>
-      <button id="adminSecRequestsBtn" onclick="toggleAdminSection('requests')" class="w-full py-3.5 rounded-full font-black tracking-wide text-left px-4" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d">👁 📝 UPDATE REQUEST</button>
-      <div id="adminSecRequests" class="hidden space-y-2"><div id="adminProfileQueue" class="space-y-2"></div></div>
       <button id="adminSecCustomerBtn" onclick="toggleAdminSection('customer')" class="w-full py-3.5 rounded-full font-black tracking-wide text-left px-4" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">👁 🧑 CUSTOMER MANAGEMENT</button>
       <div id="adminSecCustomer" class="hidden space-y-2">
         <div class="flex gap-2">
@@ -911,7 +925,7 @@ button:active{filter:brightness(1.25)}
   </div>
 </div>
 
-<script src="app.js?v=20261226z177"></script>
+<script src="app.js?v=20261226z178"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
