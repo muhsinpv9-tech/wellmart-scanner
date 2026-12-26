@@ -2912,6 +2912,46 @@ function inShiftCtx(e,tVal,ctx,kind){
 function sumCtx(list,ctx,tKey,kind){
   return (list||[]).filter(e=>inShiftCtx(e,e[tKey||'t'],ctx,kind)).reduce((a,e)=>a+Number(e.amount||0),0);
 }
+// Opening difference (Muhsin, 2026-12-26): forwarded opening
+// petty (previous Day Close physical / openingPettyNext) vs
+// cashier typed/received at first shift open. Cashier tally
+// uses received only; difference is Admin Shift accountability
+// display, never an extra tally amount.
+function prevDayCloseRec(){
+  const bd=businessDateStr();
+  const days=(CASH.days||[]).filter(d=>!(d.businessDate&&d.businessDate===bd));
+  return days.length?days.reduce((a,d)=>Number(d.t||0)>Number(a.t||0)?d:a,days[0]):null;
+}
+function openingDiffInfo(starts,live){
+  const list=[...(starts||[])].sort((a,b)=>Number(a.t||0)-Number(b.t||0));
+  if(!list.length) return null;
+  const first=list[0];
+  const received=first.cashierReceivedOpening!=null
+    ?Number(first.cashierReceivedOpening):Number(first.givenCash||0);
+  let forwarded,prevT=null;
+  if(first.forwardedOpeningPetty!=null){
+    forwarded=Number(first.forwardedOpeningPetty);
+    if(live){ const prev=prevDayCloseRec(); if(prev) prevT=prev.t; }
+  }else if(live){
+    const prev=prevDayCloseRec();
+    if(!prev||Number(first.t||0)<=Number(prev.t||0)) return null;
+    forwarded=prev.openingPettyNext!=null
+      ?Number(prev.openingPettyNext):Number(prev.physicalCash||0);
+    prevT=prev.t;
+  }else return null;
+  const diff=round2(received-forwarded);
+  if(Math.abs(diff)<0.005) return null;
+  return {forwarded:round2(forwarded),received:round2(received),diff,prevT};
+}
+function openingDiffLinesHtml(od,live,isAdmin){
+  if(!od) return '';
+  return cdHead('OPENING DIFFERENCE - ADMIN SHIFT')
+    +cdSub('Forwarded Opening Petty',od.forwarded)
+    +cdSub('Cashier Received',od.received)
+    +`<div class="flex justify-between gap-3 font-black text-[13px] ${od.diff<0?'text-red-400':'text-amber-400'} pl-4 pt-1"><span>Difference ${od.diff<0?'SHORT':'EXCESS'} - ADMIN SHIFT</span><span class="shrink-0">AED ${fmt(Math.abs(od.diff))}</span></div>`
+    +(live&&isAdmin&&od.prevT
+      ?`<button type="button" onclick="openDayCloseModal(${Number(od.prevT)},'edit')" class="w-full py-3 mt-2 rounded-full font-black text-xs" style="background:#e0f2fe;color:#155e86;border:1px solid #7cc4ee">✏️ EDIT PREVIOUS DAY CLOSE</button>`:'');
+}
 // Close-counter decomposition (main-cash formula, see
 // counter-change-main above): closing cash is MAIN cash only and
 // counter change never enters the tally:
@@ -3199,10 +3239,14 @@ function startShift(n){
       }
       const now=Date.now();
       const firstStart=!CASH.dayOpen;
+      const firstStarted=todayShiftStarts().length===0;
+      const forwardedOpening=Number(CASH.petty||0);
       if(firstStart){ CASH.petty=Number(v.given); CASH.businessDate=defaultBusinessDate(now); CASH.dayStartT=now-1; CASH.lastCounterCloseT=now-1; }
       CASH.dayOpen=true;
       CASH.openingChange=Number(v.change);
       CASH.shiftStarts=[...(CASH.shiftStarts||[]),{shift:n,name,counterChange:Number(v.change),givenCash:Number(v.given),t:now,
+        ...(firstStarted?{forwardedOpeningPetty:forwardedOpening,
+          cashierReceivedOpening:Number(v.given)}:{}),
         ...(prev?{prevCloseTotal,prevMainCash,startDiff}:{})}];
       // Given cash after a close, or handed over from a paused shift, is the
       // cash-to-counter for this shift (minus column), tagged to this shift.
@@ -3391,6 +3435,8 @@ async function confirmAdminOpenShift(n,prefix){
   const prevMainCash=prev?closeMainCash(prev,CASH.openingChange):null;
   const prevCloseTotal=prev?round2(prevMainCash+prevChange):null;
   const rec2={shift:n,name:user,counterChange:change,givenCash:given,t:now,
+    ...(firstStart?{forwardedOpeningPetty:Number(CASH.petty||0),
+      cashierReceivedOpening:given}:{}),
     adminWork:true,adminBy:CURRENT_STAFF||'',
     ...(prev?{prevCloseTotal,prevMainCash,
       startDiff:round2(given+change-prevCloseTotal)}:{})};
@@ -4400,7 +4446,18 @@ function dailyReportSections(dayT){
   const admCats=isAdminLike()?categoryTotals(R.adminEntries||[],adminCategoryLabel):[];
   const bankMainMain=H?H.bankMainMain:cdBankMainMainEntries(CASH.bankMainEntries);
   const adminLoans=H?H.adminLoans:adminLoanEventLines();
+  const odRep=H?openingDiffInfo((H.snapshot&&H.snapshot.shiftStarts)||[],false)
+    :openingDiffInfo(todayShiftStarts(),true);
   sec('ADMIN SHIFT',[
+    ...(odRep?[head('OPENING DIFFERENCE - ADMIN SHIFT'),
+      ['Forwarded Opening Petty',odRep.forwarded],
+      ['Cashier Received',odRep.received],
+      ['Opening Difference '+(odRep.diff<0?'SHORT':'EXCESS')
+        +' - ADMIN SHIFT',Math.abs(odRep.diff),1]]:[]),
+    ...(H&&H.dayCloseDiff!=null&&Math.abs(H.dayCloseDiff)>=0.005
+      ?[head('DAY CLOSE DIFFERENCE - ADMIN SHIFT'),
+        ['Day Close '+(H.dayCloseDiff<0?'SHORT':'EXCESS')
+          +' - ADMIN SHIFT',Math.abs(H.dayCloseDiff),1]]:[]),
     head('OTHER INCOME (ADMIN SHIFT)'),
     ...admIncomes.map(e=>[incomeDetailLabel(e)+adminSuffix(e),e.amount]),
     ['OTHER INCOME (ADMIN SHIFT) TOTAL',R.incomeAdminGross,1],
@@ -4656,7 +4713,8 @@ function historyReportContext(dayT){
       expectedCash:cashOffice,change:M.change,phys,
       totalCash:phys==null?null:round2(phys+Number(M.change||0)),
       diff:physDiff,status:physDiff==null?null:physicalStatusOf(physDiff)},
-    loansGet,loansGive,incomes:snInc,
+    loansGet,loansGive,incomes:snInc,snapshot:sn,
+    dayCloseDiff:d.physicalDiff!=null?Number(d.physicalDiff):physDiff,
     admIncomes:adminShiftIncomes(snInc,snStarts),
     adminInvoice:snExp.filter(e=>e.supplierSupportInvoice&&isAdminShiftEntry(e,snStarts)),
     adminBankPays:[],
@@ -4888,6 +4946,7 @@ function closeDayModelLive(R){
     bankToMain:R.bankToMain,bankToMainDayClose:R.bankToMainDayClose,
     adminLoans:adminLoanEventLines(),adminCardReturn:R.adminCardReturn||0,
     shifts,startDiffs:shiftStartDiffs(),banks:R.banks,
+    openingDiff:openingDiffInfo(todayShiftStarts(),true),
     grand:dispBal(R.grand),direct:expenseDirectTotal(R),supplierPayments:supplierPaymentsTotal(R),indirect:expenseIndirectTotal(R),
     totalExp:R.totalExp,totalExpCash:R.totalExpCash,cardMag:R.cardMag,cardNet:R.cardNet,card:R.card,
     system:R.system,totalSale:R.shifts.reduce((a,x)=>a+(x.cashTotal!=null?x.cashTotal:x.total),0)+R.card,
@@ -4986,6 +5045,8 @@ function closeDayModelDay(d,workingExpenses){
     bankToMain:Number(d.bankToMain||0),bankToMainDayClose:Number(d.bankToMainDayClose||0),
     adminLoans:[],adminCardReturn:0,
     shifts,startDiffs:[],
+    openingDiff:openingDiffInfo(sn.shiftStarts||[],false),
+    dayCloseDiff:d.physicalDiff!=null?Number(d.physicalDiff):null,
     banks:[bankOf('magnetic','Magnetic (RAK Bank)',Number(d.bankMagBalance||0),Number(d.cardMag||0)),
       bankOf('network','Network (Mashreq)',Number(d.bankNetBalance||0),Number(d.cardNet||0))],
     grand:Number(rep.grand||0),
@@ -5092,6 +5153,11 @@ function closeDayPanelHtml(M,tab,opts){
   }
   if(tab==='admin'){
     let h='';
+    if(M.isAdmin) h+=openingDiffLinesHtml(M.openingDiff,
+      !!opts.live,M.isAdmin);
+    if(M.dayCloseDiff!=null&&cdNz(M.dayCloseDiff))
+      h+=cdHead('DAY CLOSE DIFFERENCE - ADMIN SHIFT')
+        +`<div class="flex justify-between gap-3 font-black text-[13px] ${M.dayCloseDiff<0?'text-red-400':'text-amber-400'} pl-4 pt-1"><span>Day Close ${M.dayCloseDiff<0?'SHORT':'EXCESS'} - ADMIN SHIFT</span><span class="shrink-0">AED ${fmt(Math.abs(M.dayCloseDiff))}</span></div>`;
     if(M.incomes.length||(M.adminInvoiceDetails||[]).length||cdNz(M.incomeAdminGross))
       h+=cdHead('OTHER INCOME (ADMIN SHIFT)')+cdEntryLines(M.incomes)
         +cdLine('OTHER INCOME (ADMIN SHIFT) TOTAL',M.incomeAdminGross,true)
@@ -6610,22 +6676,34 @@ function openDayCloseModal(t,mode){
       if(rec.counterChange!=null) CASH.openingChange=Number(rec.counterChange);
       cascadeMsg=' • Next opening petty AED '+fmt(newPhys);
     }else if(isLast&&CASH.dayOpen){
-      // Current day already opened from the old physical: shift its
-      // opening petty and first shift given by the same delta.
-      // startDiff is unchanged (given and prevCloseTotal both move);
-      // recomputeShifts() in saveCash recalculates a closed Shift 1.
-      // Shift 2 petty is Shift 1 closing main cash (physical main,
-      // unchanged) and its prevCloseTotal stays Shift 1 closing total,
-      // so nothing is double-counted.
-      CASH.petty=round2(Number(CASH.petty||0)+deltaPhys);
       const first=todayShiftStarts()[0]||null;
-      if(first){
-        first.givenCash=round2(Number(first.givenCash||0)+deltaPhys);
-        if(first.prevCloseTotal!=null) first.prevCloseTotal=round2(Number(first.prevCloseTotal)+deltaPhys);
-        if(first.prevMainCash!=null) first.prevMainCash=round2(Number(first.prevMainCash)+deltaPhys);
+      const odBefore=openingDiffInfo(todayShiftStarts(),true);
+      if(odBefore&&first){
+        // Opening difference exists: previous Day Close edit
+        // changes forwarded only; cashier received/given stays
+        // as typed (1500 never becomes 1450). Admin Shift
+        // difference clears when forwarded reaches received.
+        first.forwardedOpeningPetty=newPhys;
+        if(first.cashierReceivedOpening==null)
+          first.cashierReceivedOpening=Number(first.givenCash||0);
+        CASH.petty=Number(first.givenCash||0);
+        cascadeMsg=' • Forwarded opening petty AED '+fmt(newPhys)
+          +' • Cashier received AED '+fmt(first.cashierReceivedOpening)+' unchanged';
+      }else{
+        // No opening difference: shift opening petty and first
+        // shift given by the same delta. Shift 2 petty is
+        // Shift 1 closing main cash, unchanged.
+        CASH.petty=round2(Number(CASH.petty||0)+deltaPhys);
+        if(first){
+          first.givenCash=round2(Number(first.givenCash||0)+deltaPhys);
+          first.forwardedOpeningPetty=newPhys;
+          first.cashierReceivedOpening=first.givenCash;
+          if(first.prevCloseTotal!=null) first.prevCloseTotal=round2(Number(first.prevCloseTotal)+deltaPhys);
+          if(first.prevMainCash!=null) first.prevMainCash=round2(Number(first.prevMainCash)+deltaPhys);
+        }
+        cascadeMsg=' • Current opening petty adjusted '+(deltaPhys<0?'-':'+')+'AED '+fmt(Math.abs(deltaPhys))
+          +(first?' • Shift '+first.shift+' given updated':'');
       }
-      cascadeMsg=' • Current opening petty adjusted '+(deltaPhys<0?'-':'+')+'AED '+fmt(Math.abs(deltaPhys))
-        +(first?' • Shift '+first.shift+' given updated':'');
     }else{
       cascadeMsg=' • ⚠️ Older day close: record only, no cascade to current petty (not last day close)';
     }
@@ -9030,6 +9108,11 @@ function applyShiftOpening(orec,openName,openChange,openGiven){
   const oldGiven=Number(orec.givenCash||0);
   const firstStarted=isFirstStartedRec(orec);
   orec.name=openName; orec.counterChange=openChange; orec.givenCash=openGiven;
+  if(firstStarted){ orec.cashierReceivedOpening=openGiven;
+    if(orec.forwardedOpeningPetty==null){
+      const od=openingDiffInfo(todayShiftStarts(),true);
+      if(od) orec.forwardedOpeningPetty=od.forwarded;
+    } }
   if(orec.prevCloseTotal!=null) orec.startDiff=Math.round((openGiven+openChange-Number(orec.prevCloseTotal))*100)/100;
   const add=(CASH.counterAdds||[]).find(e=>e.shiftStartT!=null&&Number(e.shiftStartT)===Number(orec.t))
     ||(CASH.counterAdds||[]).find(e=>Number(e.t)===Number(orec.t));
