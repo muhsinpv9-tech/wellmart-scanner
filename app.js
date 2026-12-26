@@ -1361,16 +1361,7 @@ function openSection(name){
   if(name==='profile'?!canOpenStaffProfile():!permAllowed(TAB_PERM[name],mappedForEmail(HOME_EMAIL))){ showToast('Access is not allowed for this account.'); return; }
   proceedSection(name);
 }
-function openStaffProfileFromAdmin(){
-  if(!canOpenStaffProfile()){ showToast('Access is not allowed for this account.'); return; }
-  proceedSection('profile');
-}
-function backFromProfile(){
-  if(window.WMNative&&WMNative.goAdmin&&permAllowed('admin',mappedForEmail(HOME_EMAIL))){ WMNative.goAdmin(); return; }
-  hideNativeLoading();
-  if(permAllowed('admin',mappedForEmail(HOME_EMAIL))){ showScreen('adminScreen'); loadProfileRequests('adminProfileQueue'); loadNewStaffRequests(); }
-  else backHome();
-}
+function backFromProfile(){ backHome(); }
 function backFromAttendance(){
   if(permAllowed('utility',mappedForEmail(HOME_EMAIL))) backUtility(); else backHome();
 }
