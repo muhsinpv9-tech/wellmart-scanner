@@ -179,16 +179,17 @@ button:active{filter:brightness(1.25)}
 #homeScreen>div.w-full.max-w-sm.space-y-3{max-width:760px}
 #homeUser{max-width:760px}
 }
-/* MY PROFILE = login CREATE STAFF PROFILE style exactly */
+/* ONE staff profile form: login CREATE STAFF PROFILE and
+   MY PROFILE share this exact CSS (Android native sizes). */
 #profileScreen{background:var(--wm-bg)!important;color:var(--wm-ink)!important}
 #profileScreen .max-w-3xl{max-width:560px}
-#profileFormTitle{font-size:22px!important;text-align:center;margin:6px 0 4px!important;line-height:1.25}
-#profileEditForm>div:nth-child(2){font-size:13px!important;text-align:center;color:var(--wm-grey)!important;opacity:1!important;margin-bottom:14px}
-#profileFields .text-emerald-400{color:#16a34a!important;font-size:14px!important;padding-top:14px!important;margin-bottom:4px}
-#profileFields label{font-size:11px!important;color:var(--wm-grey)!important;margin-top:8px!important}
-#profileFields input,#profileFields select,#profileFields textarea{width:100%;min-height:48px;border-radius:999px!important;padding:0 20px!important;background:var(--wm-soft)!important;color:var(--wm-ink)!important;border:1px solid var(--wm-border)!important;font-size:14px!important;appearance:none;-webkit-appearance:none}
-#profileFields select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%)!important;background-position:calc(100% - 24px) 55%,calc(100% - 18px) 55%!important;background-size:6px 6px!important;background-repeat:no-repeat!important;padding-right:40px!important}
-#profileHome button,#profileSubmitBtn,#profileEditForm>button{min-height:52px;border-radius:999px!important}
+#profileFormTitle,#newStaffForm>div:first-child{font-size:22px!important;font-weight:900;text-align:center;margin:6px 0 4px!important;line-height:1.25}
+#profileEditForm>div:nth-child(2),#newStaffForm>div:nth-child(2){font-size:13px!important;text-align:center;color:var(--wm-grey)!important;opacity:1!important;margin-bottom:14px}
+#profileFields .text-emerald-400,#nsFields .text-emerald-400{color:#16a34a!important;font-size:14px!important;padding-top:14px!important;margin-bottom:4px}
+#profileFields label,#nsFields label{display:block;font-size:11px!important;font-weight:700;color:var(--wm-grey)!important;margin-top:8px!important}
+#profileFields input,#profileFields select,#profileFields textarea,#profileFields button,#nsFields input,#nsFields select,#nsFields textarea,#nsFields button{width:100%;height:48px;min-height:48px;border-radius:999px!important;padding:0 20px!important;background:var(--wm-soft)!important;color:var(--wm-ink)!important;border:1px solid var(--wm-border)!important;font-size:16px!important;appearance:none;-webkit-appearance:none;text-align:left}
+#profileFields select,#nsFields select{font-size:13px!important}
+#profileHome button,#profileSubmitBtn,#profileEditForm>button,#nsSubmitBtn{min-height:54px;border-radius:999px!important}
 </style></head>
 <body class="bg-slate-900 min-h-screen pb-24 text-white">
 <div id="nativeLoading"><div class="spin"></div><div>LOADING…</div></div>
@@ -212,7 +213,7 @@ button:active{filter:brightness(1.25)}
     <button type="button" onclick="toggleNewStaffForm()" class="w-full mt-3 py-3.5 rounded-2xl font-black tracking-widest" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">➕ CREATE STAFF PROFILE</button>
     <div id="newStaffForm" class="hidden mt-4 text-left" oninput="NS_DUP_CONFIRMED=false">
       <div class="font-black text-center tracking-wide">CREATE STAFF PROFILE</div>
-      <div class="text-[11px] text-center" style="opacity:.75">Fill your profile and send. Admin will check and create your login ID. No account is created now.</div>
+      <div class="text-[11px] text-center" style="opacity:.75">Fill your details. Admin will review and create your login ID after approval.</div>
       <div id="nsFields"></div>
       <div id="nsWarn" class="hidden text-xs font-black mt-2" style="color:#b45309"></div>
       <button id="nsSubmitBtn" type="button" onclick="submitNewStaffRequest()" class="w-full mt-3 py-3.5 rounded-full font-black tracking-wide" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">SEND STAFF PROFILE</button>
@@ -924,7 +925,7 @@ button:active{filter:brightness(1.25)}
   </div>
 </div>
 
-<script src="app.js?v=20261226z184"></script>
+<script src="app.js?v=20261226z185"></script>
 
 <!-- EXPORT MODAL -->
 <div id="exportModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/70 p-3">
